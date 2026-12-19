@@ -18,7 +18,7 @@ function texture(name,channel){
 export function surface(name,opts={}){
  if(!names.includes(name))throw new RangeError('Unknown natural material');
  const {relief=.65,...rest}=opts;
- return new T.MeshStandardMaterial({roughness:1,metalness:0,
+ return new T.MeshStandardMaterial({name:'natural:'+name,roughness:1,metalness:0,
   map:texture(name,'color'),normalMap:texture(name,'normal'),roughnessMap:texture(name,'rough'),
   normalScale:new T.Vector2(relief,relief),...rest});
 }

@@ -44,3 +44,25 @@ Node verifies the five positions are dry and stable and that shore/dusk have
 exactly the same camera and ripple time. Managed browser verified dusk at
 17:27, H retains pose/time, and T returns to regular play at 23:00, in Canvas.
 This does not pass the visual gate; no new production deployment.
+
+## Offline geometry check, not a browser capture
+
+When WebGL is unavailable, the accompanying scripts can render the actual
+terrain and visible level-of-detail meshes from the same camera poses in
+Blender. This is for silhouettes, intersections and composition only:
+it uses a simple water material and separate lighting, not the game shaders,
+wet-contact shading, character/vehicle, sky or hardware performance.
+
+```sh
+out=$(mktemp -d)
+node tools/export-review.mjs shore "$out/shore.json"
+blender -b -t 4 --python-exit-code 21 --python tools/render-review.py -- "$out/shore.json" "$out/shore.png"
+```
+
+Repeat with `roots` for the footpath. The two sampled exports contained
+264,176 shore and 321,790 roots triangles, with view culling and active
+forest tiers. These are offline counts, not browser draw calls or FPS.
+First review: the shoreline boulder shapes read better, but the close
+needles and tall grass still resolve into visible triangle ribbons.
+The far headwall silhouette also reads as a series of smooth peaks;
+add irregular scree and break up the headwall before broadening the map.
