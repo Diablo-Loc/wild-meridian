@@ -24,3 +24,20 @@ Three.js frustum math, not GPU timing. One crown per tree and 11 tests pass.
 The managed browser opened the game and verified start, Bến Sương travel and
 third-person switch in Canvas only. Real WebGL appearance and frame time are
 still unverified. The private release was not changed.
+
+### Lake water and coast · 20 December 01:45 ICT
+
+The water shader now samples a terrain-derived bathymetry grid plus a finer
+grid at Bến Sương. The fine grid follows the terrain within 2.5 cm at the six
+test points along a transect from the lookout into the lake. The two grids
+add 640 KiB of generated texture data and no download. View angle, depth-tinted
+transmission, directional ripples, and fog now determine the surface color;
+waterlogged ground gets a darker band. The shader still reflects the sky,
+not the actual nearby trees or ridges. The design follows the small-wave
+normal and depth attenuation ideas in [NVIDIA GPU Gems, Chapter 1](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models).
+
+13 Node tests pass. The water shaders compile and link in an isolated native
+OpenGL ES smoke test with Mesa llvmpipe, not a browser WebGL test. The managed
+browser verified entering the game, arriving at Bến Sương and changing to
+daylight in Canvas only. Final appearance and hardware timing are unverified;
+no production deployment was made.
