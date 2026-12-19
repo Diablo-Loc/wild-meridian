@@ -1,0 +1,22 @@
+# Wild Meridian · mốc đồ họa
+
+## Nguồn tham khảo, không sao chép
+- [Grand Teton](https://noahesbjerg.github.io/grand-teton/) và [repo của tác giả](https://github.com/noahesbjerg/grand-teton): điểm ngắm cảnh, đi quanh hồ, thời tiết và menu ảnh. Tác giả báo làm bằng GPT-6.3 Astra Ultra. License game không cho tự ý phân phối lại; chỉ tham khảo trải nghiệm.
+- [Afterlight](https://developers.openai.com/blog/building-afterlight-with-astra): Three.js, vật liệu, ánh sáng dội dựng trước, phản chiếu theo góc nhìn. Nắng cố định làm bake hữu dụng; không áp y nguyên cho ngày-đêm ngoài trời.
+- [Void Explorer](https://developers.openai.com/blog/how-to-build-games-with-astra): chia địa hình thành ô, chuyển sinh địa hình sang worker khi cần, mốc tái hiện cố định và bộ đếm draw calls/triangles.
+- [Three.js InstancedMesh](https://threejs.org/docs/pages/InstancedMesh.html): gộp cây/đá dùng chung mesh, kết hợp LOD và culling theo ô sau khi đo.
+- [Poly Haven](https://polyhaven.com/license): ưu tiên vật liệu và mesh CC0 cho bờ hồ; lưu URL, tên tác giả nếu có, license và đường dẫn từng tài nguyên. Không lấy artwork, nhạc hoặc địa hình chưa rõ quyền sử dụng.
+
+## Khung hình chuẩn thử đầu tiên
+Giữ map 4,6 × 4,6 km, chọn một đoạn ven hồ để tăng chất lượng trước khi tăng diện tích. Cố định vị trí và góc máy ở 4 mẫu: từ đường nhìn ngang mặt hồ lúc hoàng hôn, cận mép đường và đất/đá, dưới tán cây nhìn ra vùng sáng, đêm trong nhìn dải Ngân Hà. So sánh cùng vị trí trước/sau, ở 1080p nếu có trình duyệt GPU. Cảnh phải đứng được cả khi đi bộ sát vật thể, không chỉ khi chụp xa.
+
+Ưu tiên làm vật liệu PBR riêng cho đá/đất/đường, chuyển vật liệu không lộ ô lặp, bóng tiếp xúc rõ, phản chiếu nước ổn theo góc camera và theo giờ. Kế đến phân tầng cây theo khoảng cách; đo draw calls, texture memory ước lượng và frame time trước khi đề xuất mở rộng. Không dùng Canvas fallback làm bằng chứng chất lượng 3D. Nếu nơi kiểm thử thiếu WebGL, báo giới hạn và giữ build nhẹ; không hứa FPS hay ngang AAA.
+
+## Art pass: phản hồi của người chơi
+Người chơi muốn trải nghiệm đi bộ kiểu Grand Teton nhưng chê cả hai bản hiện tại nhìn nhựa. Dùng Grand Teton để đối chiếu hướng đi, điểm dừng và nhịp khám phá, không lấy làm chuẩn đồ họa. Mục tiêu đầu: **đường ven hồ đủ thật khi nhìn từ tầm mắt và cúi sát đất**, không phải thêm màu và hiệu ứng phủ lên mô hình thô.
+
+- [Electric Dreams Forest / Epic](https://dev.epicgames.com/documentation/en-us/unreal-engine/electric-dreams-environment-in-unreal-engine): tham khảo cách phân lớp cây lớn, tầng cây thấp, rêu và đá ven nước; không nhập asset dành riêng cho Unreal. Bố trí theo độ dốc, độ ẩm, vùng sáng, cụm cây và khoảng trống, không rải cùng mật độ.
+- [Naughty Dog / SIGGRAPH](https://www.naughtydog.com/blog/naughty_dog_at_siggraph_2020): tham khảo sương theo chiều sâu và ưu tiên ngân sách hiệu năng. Gần camera phải rõ, núi xa tách lớp; tránh phủ một màu sương đều cả bản đồ.
+- Tài nguyên ứng viên CC0: [Forest Ground 03](https://polyhaven.com/a/forrest_ground_03) cho thảm lá thông, [Ground 086](https://ambientcg.com/view?id=Ground086) cho đường đất đá, [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) cho đá/rêu. Lấy bản 1K/2K theo diện tích hiển thị, tải về kiểm giấy phép và ghi nguồn. Phân albedo sRGB và normal/roughness linear; đường, đất, đá không được cùng độ bóng.
+- **Thứ tự triển khai:** (1) bỏ độ bóng đều và hoạ tiết ô lặp trên một đoạn đường; thay texture và thêm đá/rêu cận cảnh. (2) đổi tán cây hình nón ở gần thành nhiều thế cây có cành bất đối xứng; bổ sung cây thấp, cỏ, thân đổ và bóng tiếp xúc. (3) phản chiếu bờ đối diện trên nước, dùng gợn và Fresnel để tách vùng nước nông/sâu, Reflection pass giới hạn ở chế độ đẹp. (4) cập nhật lớp trời lúc hoàng hôn/đêm, thêm âm thanh và thời tiết sau khi cảnh căn bản đứng được.
+- **Cổng chất lượng:** ảnh trước/sau phải từ camera trong game, tại cùng pose, hai giờ (ban ngày và hoàng hôn); kiểm riêng tầm mắt, mặt đất sát chân, đường phản chiếu và cảnh đêm. Không dùng ảnh concept hoặc Canvas dự phòng để chứng minh WebGL. Nếu cloud thiếu WebGL, chỉ báo phần đã kiểm chứng, không ghi hình "như thật" hay bịa FPS. Đo frame time và tải tài nguyên trước khi nâng kích thước map.
