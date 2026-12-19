@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk} from './world.mjs';
 import {surface} from './materials.mjs';
+import {tuftGeometry,shoreTufts} from './understory.mjs';
 import {buildForest} from './forest.mjs';
 import {stoneGeometry,coastalStones,rockClearance} from './stone.mjs';
 import {contactRegion,makeContactAtlas,stoneContact,rootContact,applyGroundContact} from './ground-contact.mjs';
@@ -60,10 +61,21 @@ export function createLand(scene){
  // Rust-coloured trail markers at the overlooks give a human scale in both camera modes.
  for(const stop of stops){let z=stop.z-8,x=roadX(z)+6.4,y=terrain(x,z),pole=obj(new T.CylinderGeometry(.11,.16,2.85,8),mat(0x584235),x,y+1.43,z,scene);obj(new T.BoxGeometry(2.1,.79,.15),mat(0x936043),x,y+2.30,z,scene)}
  addLakesideWalk(scene);
- // Painted foliage fringe: repeated bunches of irregular grass blades near the scenic road.
- let gg=new T.BufferGeometry(),gp=[],gc=[];for(let j=0;j<19;j++){let a=rand()*Math.PI*2,r=rand()*.35,x=Math.sin(a)*r,z=Math.cos(a)*r,w=.025+rand()*.038,h=.22+rand()*.7;gp.push(x-w,0,z,x+w,0,z,x+.13,h,z+.08);gc.push(.13,.18,.07,.16,.18,.08,.41,.43,.20)}gg.setAttribute('position',new T.Float32BufferAttribute(gp,3));gg.setAttribute('color',new T.Float32BufferAttribute(gc,3));gg.computeVertexNormals();
- for(let i=0;i<6200;i++){let z=(rand()*2-1)*HALF,x=roadX(z)+(rand()<.5?-1:1)*(5.7+rand()**2*65),y=terrain(x,z);if(y<WATER+1)continue;let s=.7+rand()*2;grass.push([x,y-.04,z,s,rand()*6.28,s])}addInst(scene,gg,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),grass);
- return {updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ // Lighter curved grasses for the broad roadside, hand-shaped foreground at the lookout.
+ const blades=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
+ const localTufts=shoreTufts(shoreWalk,nearShore);
+ for(let i=0;i<4760;i++){
+  const z=(rand()*2-1)*HALF,x=roadX(z)+(rand()<.5?-1:1)*(6.6+rand()**2*65),y=terrain(x,z);
+  if(y<WATER+1||(Math.abs(z-shoreWalk[0].z)<30&&Math.abs(x-shoreWalk.at(-1).x)<40))continue;
+  const sx=.70+rand()*.9,sy=.50+rand()*1.03;
+  grass.push([x,y-.04,z,sx,rand()*6.28,sy,.82+.20*rand()]);
+ }
+ const roadside=addInst(scene,tuftGeometry(0,true),blades,grass,0xffffff);roadside.name='Roadside grass';
+ for(let i=0;i<3;i++){
+  const patch=addInst(scene,tuftGeometry(i),blades,localTufts.filter((_,j)=>j%3===i),0xffffff);
+  if(patch)patch.name='Lakeside sedges '+i;
+ }
+ return {updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene){
  const points=lakeWalk(), positions=[],uv=[],indices=[];

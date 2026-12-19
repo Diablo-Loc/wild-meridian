@@ -71,3 +71,17 @@ reads the mask only inside the lakeside bounds.
 and contact-map body and edge behavior. The GPU appearance is not verified:
 the previous browser run established that the Cloud Chrome GL backend is
 disabled. No redundant browser probe or production deployment was performed.
+
+### Lakeside grasses · 20 December 06:45 ICT
+
+The large straight grass triangles identified in the offline review are now
+narrower curved blades with staggered heights and green/straw tips. 257
+hand-clustered tufts frame the Bến Sương trail and stones while leaving dry
+walking surfaces clear. A cheaper version is distributed along the road.
+The total authored grass-triangle count is capped at the former renderer's
+117,800-triangle upper bound. No asset download.
+
+A Blender still at the identical roots camera confirms the large blades
+no longer stand above the stones in the foreground. This is a geometry check,
+not a WebGL frame; the near tree shapes and across-lake headwall still need
+work. 20 Node tests pass. No production deployment.
