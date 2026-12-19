@@ -42,7 +42,7 @@ function frame(ts){requestAnimationFrame(frame);if(document.hidden)return;let ca
  hero.position.set(p.x,terrain(p.x,p.z)+.08,p.z);hero.rotation.y=-p.yaw;hero.visible=mode==='walk'&&!first;hero.userData.step(footsteps,Math.min(1,swift/3))}
  if(first){let k=mode==='drive'?.42:0;goal.set(a.x+Math.sin(ang)*k,ground+(mode==='drive'?1.84:1.76)+.045*Math.sin(footsteps)*Math.min(1,swift/2),a.z-Math.cos(ang)*k)}else{let back=mode==='drive'?8.2:4.7;goal.set(a.x-fx*back,ground+(mode==='drive'?3.7:2.8)-Math.sin(pitch)*back*.67,a.z-fz*back);goal.y=Math.max(goal.y,terrain(goal.x,goal.z)+1.1)}
  let ff=cameraInit||first?1:1-Math.exp(-dt*9);camera.x=mix(camera.x,goal.x,ff);camera.y=mix(camera.y,goal.y,ff);camera.z=mix(camera.z,goal.z,ff);cameraInit=false;
- let viewPitch=first?pitch:pitch-.16;if(render){cam.position.set(camera.x,camera.y,camera.z);look.set(camera.x+fx*Math.cos(viewPitch)*100,camera.y+Math.sin(viewPitch)*100,camera.z+fz*Math.cos(viewPitch)*100);cam.lookAt(look);daylight=atmo(clock,hour,cam);render.render(scene,cam)}else fallback(clock,hour,camera,freeYaw,viewPitch,mode,first,car,p.x,p.z);
+ let viewPitch=first?pitch:pitch-.16;if(render){cam.position.set(camera.x,camera.y,camera.z);look.set(camera.x+fx*Math.cos(viewPitch)*100,camera.y+Math.sin(viewPitch)*100,camera.z+fz*Math.cos(viewPitch)*100);cam.lookAt(look);daylight=atmo(clock,hour,cam);stats.updateForest(camera.x,camera.z);render.render(scene,cam)}else fallback(clock,hour,camera,freeYaw,viewPitch,mode,first,car,p.x,p.z);
  if(ts>nextHUD){hud();nextHUD=ts+160}if(ts>noteUntil)$('status').classList.remove('shown')}
 setup();addEventListener('resize',()=>dirty=true);requestAnimationFrame(frame);
 

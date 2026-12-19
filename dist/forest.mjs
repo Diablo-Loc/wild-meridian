@@ -1,0 +1,177 @@
+import * as T from './vendor/three.module.min.js';
+import { seedRand } from './world.mjs';
+import { surface } from './materials.mjs';
+
+const TAU = Math.PI * 2, CELL = 192;
+const near = new T.Color(0x2a493b), underside = new T.Color(0x162b23);
+const tip = new T.Color(0x3d5741), wood = new T.Vector3(0,1,0);
+
+// A tree is scaled by height at instancing time. Separate boughs, varying
+// collars and hanging branchlets leave irregular negative space in the crown.
+export function spruceGeometry(level, seed = 72) {
+ const rng = seedRand(seed), position = [], colors = [], woodPos = [], uv=[];
+ const fan = (a,b,c,ca,cb,cc) => {
+  position.push(...a,...b,...c); colors.push(ca.r,ca.g,ca.b,cb.r,cb.g,cb.b,cc.r,cc.g,cc.b);
+ };
+ const point = (a,x,y,z=0) => [Math.cos(a)*x-Math.sin(a)*z,y,Math.sin(a)*x+Math.cos(a)*z];
+ const tube = (a,b,base,top,n) => {
+  const one=new T.Vector3(...a),two=new T.Vector3(...b),heading=two.clone().sub(one).normalize();
+  const norm=new T.Vector3().crossVectors(heading,Math.abs(heading.y)<.95?wood:new T.Vector3(1,0,0)).normalize();
+  const bi=new T.Vector3().crossVectors(heading,norm);
+  const get=(center,r,i)=>center.clone().addScaledVector(norm,r*Math.cos(TAU*i/n)).addScaledVector(bi,r*Math.sin(TAU*i/n)).toArray();
+  for(let i=0;i<n;i++){
+   woodPos.push(...get(one,base,i),...get(one,base,i+1),...get(two,top,i),...get(one,base,i+1),...get(two,top,i+1),...get(two,top,i));
+   const u=i/n,v=(i+1)/n;
+   uv.push(u,0,v,0,u,4,v,0,v,4,u,4);
+  }
+ };
+ if(level===0){
+  tube([0,-.016,0],[.005,.34,.002],.022,.012,8);
+  tube([.005,.34,.002],[-.006,.71,.005],.012,.006,8);
+  tube([-.006,.71,.005],[0,1.01,0],.006,.0009,8);
+  for(let k=0;k<5;k++){
+   const a=k*TAU/5+.36*rng();
+   tube(point(a,.011,.033),point(a,.052+rng()*.038,-.009),.013,.001,5);
+  }
+ }
+ const tiers=level===0?11:level===1?7:4;
+ for(let k=0;k<tiers;k++){
+  const y=.17+k*(.77/(tiers-1))+rng()*.014;
+  const branches=level===0?5+(k%2):level===1?5:3;
+  const offset=rng()*TAU;
+  for(let j=0;j<branches;j++){
+   const a=offset+TAU*j/branches+(rng()-.5)*.27;
+   const len=.225*(1-y)**.86*(.69+rng()*.47);
+   const lengthEnd=y+.008-(.021*(1-y))+.016*rng();
+   const base=point(a,.006,y);
+   const center=point(a,len*.54,y+.018);
+   const end=point(a,len,lengthEnd);
+   const w=len*(.19+rng()*.13);
+   const le=point(a,len*.61,y-.007,w),ri=point(a,len*.57,y-.015,-w);
+   if(level!==0){
+    fan(base,le,end,underside,near,tip);fan(base,end,ri,underside,tip,near);
+   }else{
+    fan(base,le,center,underside,near,near);fan(center,le,end,near,near,tip);
+    fan(base,center,ri,underside,near,near);fan(center,end,ri,near,tip,near);
+   }
+   if(level===0){
+    if(k<5)tube(base,point(a,len*.7,y+.007),.005*(1-y),.0005,3);
+    for(const side of [-1,1])for(let s=0;s<4;s++){
+     const d=.26+s*.155, spread=w*(.95-rng()*.25)*(1.18-.6*d);
+     const start=point(a,len*d,y+.012,side*w*.19);
+     const outer=point(a,len*(d+.12+rng()*.08),y-.025-(1-y)*.031*rng(),side*spread);
+     const ridge=point(a,len*(d+.06),y-.009,side*w*.77);
+     const fork=point(a,len*(d+.19),y-.021,side*w*.63);
+     fan(start,ridge,outer,near,near,tip);fan(start,outer,fork,near,tip,underside);
+    }
+   }
+  }
+ }
+ for(let i=0;i<4;i++){
+  const a=i*TAU/4;
+  fan(point(a,.025,.91),[0,1.012,0],point(a+TAU/4,.017,.926),near,tip,underside);
+ }
+ const foliage = new T.BufferGeometry();
+ foliage.setAttribute('position',new T.Float32BufferAttribute(position,3));
+ foliage.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ foliage.computeVertexNormals();
+ let bark=null;
+ if(woodPos.length){
+  bark=new T.BufferGeometry();
+  bark.setAttribute('position',new T.Float32BufferAttribute(woodPos,3));
+  bark.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  bark.computeVertexNormals();
+ }
+ return { foliage, bark };
+}
+
+// Modest hysteresis prevents foliage jumping between LODs when standing on
+// a threshold. Distance to the cell's edge keeps specimen trees detailed.
+export function spruceLevel(distance,last=-1) {
+ const n=last===0 ? 119 : 93;
+ const m=last===2 ? 420 : 480;
+ return distance<n?0:distance<m?1:2;
+}
+export function buildForest(scene,trees) {
+ const cells = new Map(), districts = new Map();
+ for(const tree of trees){
+  const ix=Math.floor(tree[0]/CELL), iz=Math.floor(tree[2]/CELL);
+  const key=ix+':'+iz;
+  if(!cells.has(key))cells.set(key,{ix,iz,trees:[],last:-1});
+  cells.get(key).trees.push(tree);
+ }
+ const instances = [], leaf = new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
+ const branch = surface('pine_bark',{color:0xad9f89,relief:.6});
+ // Trunks remain present at middle distance; at long range the crown alone
+ // is enough. Reuse three silhouettes so adjacent trees aren't clones.
+ const variants=Array.from({length:3},(_,j)=>[
+  spruceGeometry(0,72+j*7129),spruceGeometry(1,72+j*7129),spruceGeometry(2,72+j*7129)]);
+ const midBark=new T.CylinderGeometry(.006,.019,.75,5).translate(0,.36,0);
+ const p=new T.Vector3(),scale=new T.Vector3(), mat=new T.Matrix4(), q=new T.Quaternion(), col=new T.Color();
+ function make(cell,geom,material,name,tint=false) {
+  const mesh=new T.InstancedMesh(geom,material,cell.trees.length); mesh.name=name;
+  for(let i=0;i<cell.trees.length;i++){
+   const [x,y,z,h,r,sy=h,c=1]=cell.trees[i];
+   q.setFromAxisAngle(wood,r);
+   mesh.setMatrixAt(i,mat.compose(p.set(x,y,z),q,scale.set(h,sy,h)));
+   if(tint)mesh.setColorAt(i,col.setRGB(c,c,c));
+  }
+  mesh.computeBoundingSphere();scene.add(mesh);return mesh;
+ }
+ for(const cell of cells.values()){
+  const variant=variants[Math.abs(cell.ix*7+cell.iz*13)%3];
+  cell.minX=Math.min(...cell.trees.map(t=>t[0]));cell.maxX=Math.max(...cell.trees.map(t=>t[0]));
+  cell.minZ=Math.min(...cell.trees.map(t=>t[2]));cell.maxZ=Math.max(...cell.trees.map(t=>t[2]));
+  cell.lod=variant.slice(0,2).map((g,level)=>[
+   make(cell,g.foliage,leaf,'Spruce crown '+level,true),
+   make(cell,g.bark??midBark,branch,'Spruce bark '+level),
+  ]);
+  for(const level of cell.lod)for(const mesh of level)mesh.visible=false;
+  const bx=Math.floor(cell.ix/3),bz=Math.floor(cell.iz/3),key=bx+':'+bz;
+  if(!districts.has(key))districts.set(key,{bx,bz,cells:[]});
+  cell.district=districts.get(key);
+  cell.district.cells.push(cell);
+  instances.push(cell);
+ }
+ for(const district of districts.values()){
+  const variant=variants[Math.abs(district.bx*11+district.bz*5)%3];
+  district.mesh=make({trees:district.cells.flatMap(c=>c.trees)},variant[2].foliage,leaf,'Spruce crown 2',true);
+  // Keep the larger immutable bounds, even when some subcells are near.
+  district.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  district.mesh.count=0;
+ }
+ let lastX=Infinity,lastZ=Infinity;
+ function update(x,z) {
+  if(Math.hypot(x-lastX,z-lastZ)<7)return;
+  lastX=x;lastZ=z;
+  const dirty=new Set();
+  for(const cell of instances){
+   const dx=Math.max(cell.minX-x,0,x-cell.maxX);
+   const dz=Math.max(cell.minZ-z,0,z-cell.maxZ);
+   const lod=spruceLevel(Math.hypot(dx,dz),cell.last);
+   if(lod===cell.last)continue;
+   if(cell.last>=0&&cell.last<2)for(const mesh of cell.lod[cell.last])mesh.visible=false;
+   if(lod<2)for(const mesh of cell.lod[lod])mesh.visible=true;
+   if(lod===2||cell.last===2)dirty.add(cell.district);
+   cell.last=lod;
+  }
+  for(const district of dirty){
+   const mesh=district.mesh;
+   let i=0;
+   for(const cell of district.cells){
+    if(cell.last!==2)continue;
+    // The close-crown instances share transforms and tint with the far geometry.
+    const source=cell.lod[0][0];
+    for(let j=0;j<source.count;j++,i++){
+     source.getMatrixAt(j,mat);mesh.setMatrixAt(i,mat);
+     source.getColorAt(j,col);mesh.setColorAt(i,col);
+    }
+   }
+   mesh.count=i;
+   mesh.visible=i>0;
+   mesh.instanceMatrix.needsUpdate=true;
+   mesh.instanceColor.needsUpdate=true;
+  }
+ }
+ return {update,cellCount:cells.size};
+}
