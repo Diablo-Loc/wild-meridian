@@ -20,3 +20,27 @@ Người chơi muốn trải nghiệm đi bộ kiểu Grand Teton nhưng chê c�
 - Tài nguyên ứng viên CC0: [Forest Ground 03](https://polyhaven.com/a/forrest_ground_03) cho thảm lá thông, [Ground 086](https://ambientcg.com/view?id=Ground086) cho đường đất đá, [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) cho đá/rêu. Lấy bản 1K/2K theo diện tích hiển thị, tải về kiểm giấy phép và ghi nguồn. Phân albedo sRGB và normal/roughness linear; đường, đất, đá không được cùng độ bóng.
 - **Thứ tự triển khai:** (1) bỏ độ bóng đều và hoạ tiết ô lặp trên một đoạn đường; thay texture và thêm đá/rêu cận cảnh. (2) đổi tán cây hình nón ở gần thành nhiều thế cây có cành bất đối xứng; bổ sung cây thấp, cỏ, thân đổ và bóng tiếp xúc. (3) phản chiếu bờ đối diện trên nước, dùng gợn và Fresnel để tách vùng nước nông/sâu, Reflection pass giới hạn ở chế độ đẹp. (4) cập nhật lớp trời lúc hoàng hôn/đêm, thêm âm thanh và thời tiết sau khi cảnh căn bản đứng được.
 - **Cổng chất lượng:** ảnh trước/sau phải từ camera trong game, tại cùng pose, hai giờ (ban ngày và hoàng hôn); kiểm riêng tầm mắt, mặt đất sát chân, đường phản chiếu và cảnh đêm. Không dùng ảnh concept hoặc Canvas dự phòng để chứng minh WebGL. Nếu cloud thiếu WebGL, chỉ báo phần đã kiểm chứng, không ghi hình "như thật" hay bịa FPS. Đo frame time và tải tài nguyên trước khi nâng kích thước map.
+
+## Repeatable camera checks (environment branch)
+
+Append one of these query strings to the game entry point:
+
+| Query | What the frame exercises |
+| --- | --- |
+| `?view=drive` | downhill road, ridge parallax, tree spacing |
+| `?view=roots` | eye-level bark, roots and gravel at the trail |
+| `?view=shore` | shallow/deep water and far headwall in daylight |
+| `?view=dusk` | same shore camera and ripple time, sunset lighting |
+| `?view=stars` | sky at the northern pass, raised eye-level camera |
+
+The pose holds camera and game clocks at fixed values and starts with HUD
+hidden. H shows the HUD without leaving the pose. Camera, walking, travel,
+vehicle or time input returns to ordinary play; reload to reset. Keep viewport,
+DPR, quality setting, and commit visible in the QA record. Before recording
+evidence, confirm the journal's renderer is Three.js (also
+`#game[data-renderer="webgl"]`); Canvas is only a fallback-controls check.
+
+Node verifies the five positions are dry and stable and that shore/dusk have
+exactly the same camera and ripple time. Managed browser verified dusk at
+17:27, H retains pose/time, and T returns to regular play at 23:00, in Canvas.
+This does not pass the visual gate; no new production deployment.
