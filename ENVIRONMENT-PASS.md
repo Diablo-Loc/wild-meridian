@@ -56,3 +56,18 @@ mossy rock textures are reused; no new network payload.
 browser verified start, Bến Sương and vehicle entry only in Canvas. Its GL
 backend is disabled at context creation, before game geometry runs. No
 3D appearance or hardware performance was verified; private release unchanged.
+
+### Ground contact · 20 December 03:45 ICT
+
+The ground now receives a static contact mask under 113 rock or trunk
+footprints in the Bến Sương view. It is terrain-space shading to help the
+rocks and roots look seated, not a directional sun shadow. Footprints fade to
+zero at the mask boundary; dense overlaps use the strongest local footprint
+instead of turning the ground black. One generated 512×512 RGBA8 texture
+(1 MiB unpacked), no network transfer and no extra draw calls. The material
+reads the mask only inside the lakeside bounds.
+
+17 Node tests pass, including the material shader hooks, resource disposal,
+and contact-map body and edge behavior. The GPU appearance is not verified:
+the previous browser run established that the Cloud Chrome GL backend is
+disabled. No redundant browser probe or production deployment was performed.
