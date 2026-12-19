@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk} from './world.mjs';
 import {surface} from './materials.mjs';
 import {buildForest} from './forest.mjs';
+import {stoneGeometry,coastalStones,rockClearance} from './stone.mjs';
 const rand=seedRand(280720),color=new T.Color(),v=new T.Vector3(),q=new T.Quaternion(),axis=new T.Vector3(0,1,0),m=new T.Matrix4(),sz=new T.Vector3();
 const mat=(col)=>new T.MeshStandardMaterial({color:col,roughness:.94});function obj(geo,ma,x,y,z,g){let a=new T.Mesh(geo,ma);a.position.set(x,y,z);g.add(a);return a}
 // Use the same world coordinates at every LOD. The base mesh spends
@@ -37,8 +38,21 @@ export function createLand(scene){
  }
  const forest=buildForest(scene,trees);
  forest.update(roadX(stops[0].z),stops[0].z);
- for(let i=0;i<2700;i++){let X=(rand()*2-1)*2000,Z=(rand()*2-1)*2000,y=terrain(X,Z);if(y<WATER-1||Math.abs(X-roadX(Z))<8)continue;let s=(.7+rand()**2*8)*(y<WATER+7?1.6:1);rocks.push([X,y+s*.10,Z,s,rand()*6.28,s*(.45+.52*rand()),.68+.4*rand()])}
- addInst(scene,new T.IcosahedronGeometry(1,1),surface('mossy_rock',{color:0xbbbcaa,relief:.62}),rocks,0xffffff);
+ const shoreWalk=lakeWalk(), nearShore=coastalStones(shoreWalk);
+ for(let i=0;i<2700;i++){
+  const x=(rand()*2-1)*2000,z=(rand()*2-1)*2000,y=terrain(x,z);
+  if(y<WATER-1||Math.abs(x-roadX(z))<8)continue;
+  const r=(.7+rand()**2*8)*(y<WATER+7?1.38:1),turn=rand()*6.28,sy=r*(.45+.52*rand()),tint=.68+.4*rand();
+  if(!rockClearance(x,z,r,shoreWalk))continue;
+  if(Math.abs(z-shoreWalk[0].z)<34&&Math.abs(x-shoreWalk.at(-1).x)<43)continue;
+  rocks.push([x,y,z,r,turn,sy,tint]);
+ }
+ rocks.push(...nearShore);
+ const strata=surface('mossy_rock',{color:0xd8d4be,relief:.54,vertexColors:true});
+ for(let j=0;j<3;j++){
+  const obj=addInst(scene,stoneGeometry(j),strata,rocks.filter((_,i)=>i%3===j),0xffffff);
+  if(obj)obj.name='Stratified rock '+j;
+ }
  for(let z=-HALF+10;z<HALF;z+=38)for(let side of [-1,1]){let x=roadX(z)+side*5.2;posts.push([x,terrain(x,z)+.48,z,.17,0,1.02])}addInst(scene,new T.BoxGeometry(1,1,1),mat(0xc6c8ba),posts);
  // Rust-coloured trail markers at the overlooks give a human scale in both camera modes.
  for(const stop of stops){let z=stop.z-8,x=roadX(z)+6.4,y=terrain(x,z),pole=obj(new T.CylinderGeometry(.11,.16,2.85,8),mat(0x584235),x,y+1.43,z,scene);obj(new T.BoxGeometry(2.1,.79,.15),mat(0x936043),x,y+2.30,z,scene)}
@@ -46,7 +60,7 @@ export function createLand(scene){
  // Painted foliage fringe: repeated bunches of irregular grass blades near the scenic road.
  let gg=new T.BufferGeometry(),gp=[],gc=[];for(let j=0;j<19;j++){let a=rand()*Math.PI*2,r=rand()*.35,x=Math.sin(a)*r,z=Math.cos(a)*r,w=.025+rand()*.038,h=.22+rand()*.7;gp.push(x-w,0,z,x+w,0,z,x+.13,h,z+.08);gc.push(.13,.18,.07,.16,.18,.08,.41,.43,.20)}gg.setAttribute('position',new T.Float32BufferAttribute(gp,3));gg.setAttribute('color',new T.Float32BufferAttribute(gc,3));gg.computeVertexNormals();
  for(let i=0;i<6200;i++){let z=(rand()*2-1)*HALF,x=roadX(z)+(rand()<.5?-1:1)*(5.7+rand()**2*65),y=terrain(x,z);if(y<WATER+1)continue;let s=.7+rand()*2;grass.push([x,y-.04,z,s,rand()*6.28,s])}addInst(scene,gg,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),grass);
- return {updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ return {updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene){
  const points=lakeWalk(), positions=[],uv=[],indices=[];
@@ -76,11 +90,7 @@ function addLakesideWalk(scene){
  }
  const cx=end.x-2.45,rz=end.z+1.47;
  obj(new T.BoxGeometry(4.1,.105,.12),b0,cx,terrain(cx,rz)+.99,rz,deck);
- for(const side of [-1,1]){
-  const z=end.z+side*5.9,x=end.x-1.4,y=terrain(x,z);
-  const b=obj(new T.IcosahedronGeometry(1,2),surface('mossy_rock',{relief:.74}),x,y+.45,z,deck);
-  b.scale.set(1.65,.93,1.07);b.rotation.y=side*.82;
- }
+
 }
 export function makeCar(scene){const g=new T.Group(),chassis=mat(0xc7a678),dark=mat(0x262c30),chrome=mat(0x818580),glass=new T.MeshStandardMaterial({color:0x40545c,roughness:.23,metalness:.3}),lamp=new T.MeshStandardMaterial({color:0xffdab4,emissive:0xf6b778,emissiveIntensity:.55});
  const box=(w,h,d,x,y,z,ma)=>obj(new T.BoxGeometry(w,h,d),ma,x,y,z,g);

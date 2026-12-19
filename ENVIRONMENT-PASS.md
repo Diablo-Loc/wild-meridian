@@ -41,3 +41,18 @@ OpenGL ES smoke test with Mesa llvmpipe, not a browser WebGL test. The managed
 browser verified entering the game, arriving at Bến Sương and changing to
 daylight in Canvas only. Final appearance and hardware timing are unverified;
 no production deployment was made.
+
+### Broken stone and scree · 20 December 02:45 ICT
+
+Replaced spherical placeholder boulders with three low-poly fractured shells:
+slabs, blockier joints, tilted caps, flat faces and buried lower heels. The
+karst reference is [Dolomites UNESCO: Dolomitic Landscape](https://www.dolomitiunesco.info/en/the-dolomites-unesco-world-heritage-site/outstanding-universal-value/landscape/dolomitic-landscape),
+especially ledges and talus below cliffs. Placement combines five larger
+shoreline pieces with 99 clustered smaller rocks and gravel. Rock coordinates
+sample the terrain and leave the Bến Sương path and road clear. Existing CC0
+mossy rock textures are reused; no new network payload.
+
+15 tests pass, including closed mesh edges and route clearances. The managed
+browser verified start, Bến Sương and vehicle entry only in Canvas. Its GL
+backend is disabled at context creation, before game geometry runs. No
+3D appearance or hardware performance was verified; private release unchanged.
