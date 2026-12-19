@@ -1,14 +1,20 @@
-import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops} from './world.mjs';
+import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk} from './world.mjs';
+import {surface} from './materials.mjs';
 const rand=seedRand(280720),color=new T.Color(),v=new T.Vector3(),q=new T.Quaternion(),axis=new T.Vector3(0,1,0),m=new T.Matrix4(),sz=new T.Vector3();
 const mat=(col)=>new T.MeshStandardMaterial({color:col,roughness:.94});function obj(geo,ma,x,y,z,g){let a=new T.Mesh(geo,ma);a.position.set(x,y,z);g.add(a);return a}
-function planeMesh(n,extent,getY,getColor){let p=[],c=[],idx=[];for(let z=0;z<=n;z++)for(let x=0;x<=n;x++){let X=(x/n*2-1)*extent,Z=(z/n*2-1)*extent,Y=getY(X,Z);p.push(X,Y,Z);getColor(X,Y,Z,color);c.push(color.r,color.g,color.b);if(x<n&&z<n){let i=z*(n+1)+x;idx.push(i,i+n+1,i+1,i+1,i+n+1,i+n+2)}}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(idx);geo.computeVertexNormals();return geo}
+// Use the same world coordinates at every LOD. The base mesh spends
+// vertices near the walking area instead of repeating a 20 m grid at the bank.
+function focusAxis(i,n,extent,center){
+ const a=Math.round(n*.27),b=Math.round(n*.73),lo=center-205,hi=center+205;
+ return i<a?-extent+(lo+extent)*i/a:i<b?lo+(hi-lo)*(i-a)/(b-a):hi+(extent-hi)*(i-b)/(n-b);
+}
+function planeMesh(n,extent,getY,getColor){let p=[],c=[],idx=[];for(let z=0;z<=n;z++)for(let x=0;x<=n;x++){let X=focusAxis(x,n,extent,-275),Z=focusAxis(z,n,extent,-85),Y=getY(X,Z);p.push(X,Y,Z);getColor(X,Y,Z,color);c.push(color.r,color.g,color.b);if(x<n&&z<n){let i=z*(n+1)+x;idx.push(i,i+n+1,i+1,i+1,i+n+1,i+n+2)}}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(idx);geo.computeVertexNormals();return geo}
 function barkCrown(){let f=[],cols=[];for(let tier=0;tier<9;tier++){let y=.11+tier*.088,R=(1-tier*.097)*.25,L=.27-tier*.013;let j=12;for(let i=0;i<j;i++){let a=i/j*Math.PI*2+tier*1.37,b=(i+1)/j*Math.PI*2+tier*1.37,r=R*(.83+.22*rand()), s=R*(.80+.20*rand());let l=.02*rand(),t=.05*rand();let points=[Math.cos(a)*r,y-l,Math.sin(a)*r,Math.cos((a+b)/2)*R*.13,y+L,Math.sin((a+b)/2)*R*.13,Math.cos(b)*s,y-t,Math.sin(b)*s];f.push(...points);for(const k of [.65,1.03,.82]){let c=new T.Color().setRGB(.085*k,.162*k,.113*k);cols.push(c.r,c.g,c.b)}}}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(f,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.computeVertexNormals();return geo}
 function addInst(scene,geo,material,arr,base){if(!arr.length)return;let o=new T.InstancedMesh(geo,material,arr.length);arr.forEach(([x,y,z,h,r,sy=h,k=1],i)=>{q.setFromAxisAngle(axis,r);sz.set(h,sy,h);o.setMatrixAt(i,m.compose(v.set(x,y,z),q,sz));if(base){color.set(base).multiplyScalar(k);o.setColorAt(i,color)}});o.computeBoundingSphere();scene.add(o);return o}
 export function createLand(scene){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),shore=new T.Color(0xaaa78e),snow=new T.Color(0xd0d4cc);
- const texdata=new Uint8Array(128*128*4);for(let z=0;z<128;z++)for(let x=0;x<128;x++){let i=(z*128+x)*4;let g=clamp(211+36*(rand()-.5)+22*(noise(x*.12,z*.12)-.5),0,255);texdata.set([g,g,g,255],i)}let tex=new T.DataTexture(texdata,128,128);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{let k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83).lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y)).lerp(snow,smooth(290,380,y)*.6).multiplyScalar(.76+.39*k)});
- let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/18,P.getZ(i)/18);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));scene.add(new T.Mesh(ground,new T.MeshStandardMaterial({vertexColors:true,roughness:.97,map:tex})));
+ let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));scene.add(new T.Mesh(ground,surface('forest_ground_04',{vertexColors:true,color:0xd4cdbe,relief:.66})));
  // Several independently seeded ridge faces; attenuated by aerial perspective.
  let mp=[],mc=[],mi=[];for(let ring=0;ring<3;ring++){let n=192,rows=13;for(let l=0;l<=rows;l++)for(let j=0;j<=n;j++){let a=j/n*Math.PI*2,rr=2350+ring*690+l*82;let dx=Math.cos(a),dz=Math.sin(a), px=dx*(3.6+ring*.6)+ring*14,pz=dz*4.35+20+ring*5, peak=365+ring*95+Math.max(.03,fb(px,pz))**1.48*1550+Math.abs(Math.sin(a*8+ring)+.7*Math.cos(a*13+3))*135;
  let y=-145+peak*.71*(l/rows)**.94+((noise(dx*35+l*.27+ring*4,dz*38+l*.19)-.5)*165)*(l/rows);let X=dx*rr,Z=dz*rr;mp.push(X,y,Z);
@@ -19,16 +25,51 @@ export function createLand(scene){
  const ribbon=(offset,width,ma,chunk=false)=>{let p=[],idx=[];for(let i=0;i<940;i++){if(chunk&&(i%7>2))continue;let z=-HALF+i*5;if(z>=HALF)break;let j=p.length/3;for(const Z of [z,z+5])for(const d of [-.5,.5]){let X=roadX(Z)+offset+width*d;p.push(X,terrain(X,Z)+.11+(chunk?.035:Math.abs(offset)>2?.025:0),Z)}idx.push(j,j+2,j+1,j+1,j+2,j+3)}let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();scene.add(new T.Mesh(g,ma))};ribbon(0,11.0,mat(0x8a8878));ribbon(0,8.0,mat(0x4b4c49));ribbon(-3.57,.12,mat(0xd8cfc1));ribbon(3.57,.12,mat(0xd8cfc1));ribbon(0,.13,mat(0xe1cca2),true);
  let trees=[],trunks=[],rocks=[],posts=[],grass=[];const place=(x,z)=>{let y=terrain(x,z);if((x>roadX(z)+5&&Math.abs(z-635)<105&&x<roadX(z)+190)||y<WATER+2.1||Math.abs(x-roadX(z))<12||Math.abs(x-roadX(z))<24&&Math.abs(z-635)<22)return;let k=fb(x/280+17,z/280),h=(6+rand()*10)*(k+.55),r=rand()*6.28;if(k<.34||rand()<.12)return;trees.push([x,y-.45,z,h,r,h,.75+.35*rand()]);trunks.push([x,y+h*.2-.1,z,h*.02,r,h*.40])};
  for(let i=0;i<9600;i++)place((rand()*2-1)*HALF,(rand()*2-1)*HALF);for(let i=0;i<1400;i++){let z=(rand()*2-1)*2100;place(roadX(z)+(rand()<.5?-1:1)*(12+rand()*126),z)}
- addInst(scene,barkCrown(),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1}),trees,0xffffff);addInst(scene,new T.CylinderGeometry(.65,1,1,5),mat(0x594c3c),trunks);
+ addInst(scene,barkCrown(),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1}),trees,0xffffff);addInst(scene,new T.CylinderGeometry(.65,1,1,7),surface('pine_bark',{color:0xafa697,relief:.55}),trunks);
  for(let i=0;i<2700;i++){let X=(rand()*2-1)*2000,Z=(rand()*2-1)*2000,y=terrain(X,Z);if(y<WATER-1||Math.abs(X-roadX(Z))<8)continue;let s=(.7+rand()**2*8)*(y<WATER+7?1.6:1);rocks.push([X,y+s*.10,Z,s,rand()*6.28,s*(.45+.52*rand()),.68+.4*rand()])}
- addInst(scene,new T.IcosahedronGeometry(1,0),mat(0x85877c),rocks,0xffffff);
+ addInst(scene,new T.IcosahedronGeometry(1,1),surface('mossy_rock',{color:0xbbbcaa,relief:.62}),rocks,0xffffff);
  for(let z=-HALF+10;z<HALF;z+=38)for(let side of [-1,1]){let x=roadX(z)+side*5.2;posts.push([x,terrain(x,z)+.48,z,.17,0,1.02])}addInst(scene,new T.BoxGeometry(1,1,1),mat(0xc6c8ba),posts);
  // Rust-coloured trail markers at the overlooks give a human scale in both camera modes.
  for(const stop of stops){let z=stop.z-8,x=roadX(z)+6.4,y=terrain(x,z),pole=obj(new T.CylinderGeometry(.11,.16,2.85,8),mat(0x584235),x,y+1.43,z,scene);obj(new T.BoxGeometry(2.1,.79,.15),mat(0x936043),x,y+2.30,z,scene)}
+ addLakesideWalk(scene);
  // Painted foliage fringe: repeated bunches of irregular grass blades near the scenic road.
  let gg=new T.BufferGeometry(),gp=[],gc=[];for(let j=0;j<19;j++){let a=rand()*Math.PI*2,r=rand()*.35,x=Math.sin(a)*r,z=Math.cos(a)*r,w=.025+rand()*.038,h=.22+rand()*.7;gp.push(x-w,0,z,x+w,0,z,x+.13,h,z+.08);gc.push(.13,.18,.07,.16,.18,.08,.41,.43,.20)}gg.setAttribute('position',new T.Float32BufferAttribute(gp,3));gg.setAttribute('color',new T.Float32BufferAttribute(gc,3));gg.computeVertexNormals();
  for(let i=0;i<6200;i++){let z=(rand()*2-1)*HALF,x=roadX(z)+(rand()<.5?-1:1)*(5.7+rand()**2*65),y=terrain(x,z);if(y<WATER+1)continue;let s=.7+rand()*2;grass.push([x,y-.04,z,s,rand()*6.28,s])}addInst(scene,gg,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),grass);
- return {treeCount:trees.length,rockCount:rocks.length}
+ return {treeCount:trees.length,rockCount:rocks.length,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+}
+function addLakesideWalk(scene){
+ const points=lakeWalk(), positions=[],uv=[],indices=[];
+ for(let i=0;i<points.length;i++){
+  const {x,z}=points[i];
+  for(const k of [-1,1]){
+   const zz=z+k*(.76+.12*Math.sin(i*.81));
+   positions.push(x,terrain(x,zz)+.04,zz);uv.push(x/2.4,zz/2.4);
+  }
+  if(i>0){const j=(i-1)*2;indices.push(j,j+1,j+2,j+1,j+3,j+2)}
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ geo.setIndex(indices);geo.computeVertexNormals();
+ scene.add(new T.Mesh(geo,surface('mossy_rock',{color:0xa7a291,relief:.32,side:T.DoubleSide})));
+ // Low viewing deck, kept on land; swimming/boat mechanics are not implied.
+ const end=points.at(-1), deck=new T.Group();deck.name='Lakeside lookout';scene.add(deck);
+ const b0=mat(0x685341),b1=mat(0x75604c),post=mat(0x4c3f33);
+ for(let i=0;i<18;i++){
+  const x=end.x-4.6+i*.248,z=end.z;
+  obj(new T.BoxGeometry(.237,.09,2.9),i%4===0?b0:b1,x,terrain(x,z)+.09,z,deck);
+ }
+ for(const i of [0,1,2,3]){
+  const x=end.x-4.35+i*1.27,z=end.z+1.47,y=terrain(x,z);
+  obj(new T.BoxGeometry(.13,1.05,.13),post,x,y+.56,z,deck);
+ }
+ const cx=end.x-2.45,rz=end.z+1.47;
+ obj(new T.BoxGeometry(4.1,.105,.12),b0,cx,terrain(cx,rz)+.99,rz,deck);
+ for(const side of [-1,1]){
+  const z=end.z+side*5.9,x=end.x-1.4,y=terrain(x,z);
+  const b=obj(new T.IcosahedronGeometry(1,2),surface('mossy_rock',{relief:.74}),x,y+.45,z,deck);
+  b.scale.set(1.65,.93,1.07);b.rotation.y=side*.82;
+ }
 }
 export function makeCar(scene){const g=new T.Group(),chassis=mat(0xc7a678),dark=mat(0x262c30),chrome=mat(0x818580),glass=new T.MeshStandardMaterial({color:0x40545c,roughness:.23,metalness:.3}),lamp=new T.MeshStandardMaterial({color:0xffdab4,emissive:0xf6b778,emissiveIntensity:.55});
  const box=(w,h,d,x,y,z,ma)=>obj(new T.BoxGeometry(w,h,d),ma,x,y,z,g);

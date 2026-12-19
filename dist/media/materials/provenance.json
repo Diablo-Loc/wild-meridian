@@ -1,0 +1,69 @@
+{
+  "license": "CC0-1.0",
+  "resized": "768 x 768 WebP",
+  "files": [
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_diff_1k.jpg",
+      "upstream_md5": "6ad9df4d731a238299806f739a26af83",
+      "file": "dist/media/materials/forest_ground_04-color.webp",
+      "sha256": "48bb673f57496ac63bdffc90cb5e9c12df45e2e4c8e09c0500c60bd9cf7184d0",
+      "bytes": 247214
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_nor_gl_1k.jpg",
+      "upstream_md5": "a010a0802c2d9a930c6f00d3b1f196d2",
+      "file": "dist/media/materials/forest_ground_04-normal.webp",
+      "sha256": "bc79eb2f31591b8ec6ff3944ffdb433f8a1557edad026869f11ba7fcd0272aa6",
+      "bytes": 283254
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_04/forest_ground_04_rough_1k.jpg",
+      "upstream_md5": "b5c7ba5c16f00261e9a765d52cf7e0ac",
+      "file": "dist/media/materials/forest_ground_04-rough.webp",
+      "sha256": "36c3d104246a3e4c9e21877392e8941dd0a01656a1542ae4d8d474ea858d7cb2",
+      "bytes": 116612
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_diff_1k.jpg",
+      "upstream_md5": "a57fbbf55269eb64f8d40708fe3af26c",
+      "file": "dist/media/materials/mossy_rock-color.webp",
+      "sha256": "2620d6be3edb1d2deb6c4c543850ee671f10d867a16f91b45771614deb8b6e30",
+      "bytes": 249240
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_nor_gl_1k.jpg",
+      "upstream_md5": "59370f9b3d068271c2bccfb414dc325b",
+      "file": "dist/media/materials/mossy_rock-normal.webp",
+      "sha256": "d50781f35ba82e70591d084382634c0fdab73702d31538a96caf2530a79b7874",
+      "bytes": 183038
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_rough_1k.jpg",
+      "upstream_md5": "7eadb38815ad2569104d827ad8ac1572",
+      "file": "dist/media/materials/mossy_rock-rough.webp",
+      "sha256": "183a39c40d915d0c96434233384793cbc173d77b9423f6e79954bb0da3327b30",
+      "bytes": 183142
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_diff_1k.jpg",
+      "upstream_md5": "7bb38cccfc647aeaf2f5b6488c815e75",
+      "file": "dist/media/materials/pine_bark-color.webp",
+      "sha256": "ae70696bc0abe711f27453899f46c280dc85cbbec729e62e8f7ddc9de3078012",
+      "bytes": 153416
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_nor_gl_1k.jpg",
+      "upstream_md5": "7b971070fc986e517b5d2795cec0f4e0",
+      "file": "dist/media/materials/pine_bark-normal.webp",
+      "sha256": "c251bc89ce5185b5054298511d7a19c2bd676e1f297805ed52645f7b06b7b381",
+      "bytes": 248400
+    },
+    {
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/pine_bark/pine_bark_rough_1k.jpg",
+      "upstream_md5": "f5ba950ee648056809153e0506f8a2e2",
+      "file": "dist/media/materials/pine_bark-rough.webp",
+      "sha256": "4d1a89fd471a42d831eb7083f7c74a52cbd6dc1c67332c43cd5819d256750218",
+      "bytes": 59426
+    }
+  ]
+}
