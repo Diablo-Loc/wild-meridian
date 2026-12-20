@@ -4,7 +4,7 @@ import {surface} from './materials.mjs';
 import {addRidges} from './ridges.mjs';
 import {shoreGrove} from './fir.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
-import {tuftGeometry,shoreTufts} from './understory.mjs';
+import {tuftGeometry,shoreTufts,westMeadow,meadowLeafGeometry} from './understory.mjs';
 import {buildForest} from './forest.mjs';
 import {stoneGeometry,coastalStones,rockClearance} from './stone.mjs';
 import {contactRegion,makeContactAtlas,stoneContact,rootContact,applyGroundContact} from './ground-contact.mjs';
@@ -76,7 +76,13 @@ export function createLand(scene){
   const patch=addInst(scene,tuftGeometry(i),blades,localTufts.filter((_,j)=>j%3===i),0xffffff);
   if(patch)patch.name='Lakeside sedges '+i;
  }
- return {updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ const west=westMeadow(shoreWalk,rocks);
+ const meadowMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide,color:0xe3e5d6});
+ const drift=addInst(scene,tuftGeometry(2,true),meadowMat,west.tufts,0xffffff);
+ if(drift)drift.name='West meadow tussocks';
+ const leaves=addInst(scene,meadowLeafGeometry(),meadowMat,west.forbs,0xffffff);
+ if(leaves)leaves.name='West meadow rosettes';
+ return {westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene){
  const points=lakeWalk(), positions=[],uv=[],indices=[];

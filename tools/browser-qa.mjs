@@ -202,6 +202,31 @@ try {
   assert.ok(vehicleDiff/vehiclePixels>4&&visibleFootprint>=18,'the wagon has no recognizable pixel footprint in its parked review view');
   console.log('PASS wagon geometry in the near review pose');
 
+  const westRoi=async()=>{
+   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   return await page.evaluate(async b64=>{
+    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
+    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;
+    const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,160,90);bitmap.close();
+    return Array.from(ctx.getImageData(24,48,112,32).data);
+   },png.toString('base64'));
+  };
+  await capture('bay-west');const plantedWest=await westRoi();
+  const hideMeadow=async route=>{
+   const res=await route.fetch(),src=await res.text();
+   assert.ok(src.includes('westMeadow(shoreWalk,rocks)'));
+   await route.fulfill({response:res,body:src.replace('westMeadow(shoreWalk,rocks)','{tufts:[],forbs:[]}')});
+  };
+  await page.route('**/landscape.mjs',hideMeadow);
+  await capture('bay-west');const bareWest=await westRoi();
+  await page.unroute('**/landscape.mjs',hideMeadow);
+  let cells=0;const rows=new Set();
+  for(let i=0;i<plantedWest.length;i+=4){
+   const change=[0,1,2].reduce((s,c)=>s+Math.abs(plantedWest[i+c]-bareWest[i+c]),0)/3;
+   if(change>4){cells++;rows.add(Math.floor(i/(4*112)));}
+  }
+  console.log('Same-pose west meadow contribution:',cells,'foreground pixels across',rows.size,'rows');
+  assert.ok(cells>=24&&rows.size>=4,'the meadow is not visible across the west foreground');
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();

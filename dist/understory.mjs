@@ -50,3 +50,46 @@ export function shoreTufts(path=lakeWalk(),rocks=[]){
  }
  return out;
 }
+
+// Deliberately leave corridors of bare gravel and open meadow between the
+// west-side drifts. Distances are perpendicular offsets from the road.
+export function westMeadow(path=lakeWalk(),rocks=[]){
+ const random=seedRand(456143),z0=path[0].z,tufts=[],forbs=[],bins=new Set();
+ const drifts=[
+  [9,-5,2.5,7,42],[13,10,5,8,46],[18,-16,6,7,52],
+  [24,7,9,11,63],[35,-7,12,12,75],[40,29,11,14,44],
+  [51,-25,13,16,63],[60,9,12,11,52],[77,-11,18,14,46],
+  [96,19,17,18,39],[110,-35,16,15,30],
+ ];
+ for(const [distance,dz,w,l,count] of drifts)for(let i=0;i<count;i++){
+  const a=random()*2*Math.PI,r=Math.sqrt(random()),z=z0+dz+Math.sin(a)*r*l;
+  const x=roadX(z)-distance-Math.cos(a)*r*w,y=terrain(x,z);
+  const breadth=.75+random()*1.65,height=.68+random()*.88,turn=random()*2*Math.PI,tint=.79+random()*.34;
+  if(roadX(z)-x<6.65||y<WATER+.65||Math.abs(terrain(x+1,z)-y)+Math.abs(terrain(x,z+1)-y)>.72)continue;
+  if(rocks.some(([rx,,rz,rs])=>Math.abs(rx-x)<rs+.45&&Math.hypot(x-rx,z-rz)<rs+.45))continue;
+  const key=Math.floor(x/.48)+':'+Math.floor(z/.48);
+  if(bins.has(key))continue;bins.add(key);
+  if(forbs.length<115&&random()<.20&&roadX(z)-x>8)forbs.push([x,y-.045,z,breadth,turn,height,tint]);
+  else tufts.push([x,y-.045,z,breadth,turn,height,tint]);
+ }
+ return {tufts,forbs};
+}
+
+// Broad low leaves distinguish these native-looking meadow rosettes from
+// turf. A crossed lamina with a fold catches light from walking height.
+export function meadowLeafGeometry(){
+ const rnd=seedRand(87231),p=[],c=[];
+ const leaf=new T.Color(0x819257),base=new T.Color(0x4c5a33),tip=new T.Color(0xa9a46c);
+ function vertex(pt,col){p.push(...pt);c.push(col.r,col.g,col.b);}
+ function tri(a,b,d,ca,cb,cd){vertex(a,ca);vertex(b,cb);vertex(d,cd);}
+ for(let i=0;i<18;i++){
+  const a=rnd()*Math.PI*2,l=.14+rnd()*.15,h=.09+rnd()*.27,w=.023+rnd()*.030,dx=Math.cos(a),dz=Math.sin(a);
+  const root=[dx*.022,.013,dz*.022],spine=[dx*l*.47,h*.77,dz*l*.47],end=[dx*l,h,dz*l];
+  const left=[spine[0]-dz*w,spine[1]-.012,spine[2]+dx*w];
+  const right=[spine[0]+dz*w,spine[1]-.012,spine[2]-dx*w];
+  tri(root,left,spine,base,leaf,leaf);tri(left,end,spine,leaf,tip,leaf);
+  tri(root,spine,right,base,leaf,base);tri(spine,end,right,leaf,tip,base);
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();return g;
+}
