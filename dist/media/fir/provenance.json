@@ -1,0 +1,51 @@
+{
+  "asset": "Fir Sapling Medium, variant C LOD2",
+  "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+  ],
+  "page": "https://polyhaven.com/a/fir_sapling_medium",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "triangles": 8393,
+  "textures_pixels": 512,
+  "sources": [
+    {
+      "name": "1K Blender",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/fir_sapling_medium/fir_sapling_medium_1k.blend",
+      "sha256": "478c8aae188fadcbc32db31fa3bd4ecc8ef9250754bf692af3bff4356eee1d3a"
+    },
+    {
+      "name": "textures/fir_sapling_medium_branches_diff_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_sapling_medium/fir_sapling_medium_branches_diff_1k.png",
+      "sha256": "508ca0a40d118beec98e8375b4611e8a16123eec94b5d2b4870617cf4d24e6fa"
+    },
+    {
+      "name": "textures/fir_sapling_medium_twigs_alpha_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_sapling_medium/fir_sapling_medium_twigs_alpha_1k.png",
+      "sha256": "3f399629337e7ac3af27a01b08ffb9c0d60224a9dd374a1427761a5c2eea9d6e"
+    },
+    {
+      "name": "textures/fir_sapling_medium_twigs_diff_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_sapling_medium/fir_sapling_medium_twigs_diff_1k.png",
+      "sha256": "581df52e36fa3ea1d348df6b84e276fb3c88ee33cc182c2987eff61bf3daa513"
+    }
+  ],
+  "files": [
+    {
+      "name": "bark.webp",
+      "bytes": 37592,
+      "sha256": "1383c02945bd4c0f68b36ea3bc0207524c5bee9c440b52f09be4385475d9fe1d"
+    },
+    {
+      "name": "needles.webp",
+      "bytes": 85994,
+      "sha256": "063b21f3ff8330563115c747bd11b79cf2de26d1c73a55240631cbe37da9288e"
+    },
+    {
+      "name": "tree.bin",
+      "bytes": 175830,
+      "sha256": "cd83b7e70a15a0e39a4859f7073aa12081febe7ec613c1d6e3821ef7e3090804"
+    }
+  ]
+}

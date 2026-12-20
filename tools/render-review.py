@@ -46,13 +46,20 @@ def material(g):
         tree.links.new(out, b.inputs[1]); tree.links.new(col.outputs["Color"], b.inputs[2])
         out = b.outputs[0]
     if g["uv"] and g["texture"]:
-        source = asset_home / (g["texture"] + "-color.webp")
+        fir_name = g["texture"].removeprefix("fir:") if g["texture"].startswith("fir:") else None
+        source = asset_home.parent / "fir" / (fir_name + ".webp") if fir_name else asset_home / (g["texture"] + "-color.webp")
         tex = tree.nodes.new("ShaderNodeTexImage")
         tex.image = bpy.data.images.load(str(source), check_existing=True)
         b = tree.nodes.new("ShaderNodeMixRGB")
         b.blend_type = "MULTIPLY"
         b.inputs[0].default_value = 1
         tree.links.new(out, b.inputs[1]); tree.links.new(tex.outputs["Color"], b.inputs[2])
+        if fir_name == "needles":
+            threshold = tree.nodes.new("ShaderNodeMath")
+            threshold.operation = "GREATER_THAN"
+            threshold.inputs[1].default_value = .46
+            tree.links.new(tex.outputs["Alpha"], threshold.inputs[0])
+            tree.links.new(threshold.outputs[0], bsdf.inputs["Alpha"])
         out = b.outputs[0]
     tree.links.new(out, bsdf.inputs["Base Color"])
     return mat

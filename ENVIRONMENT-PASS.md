@@ -144,3 +144,28 @@ blender -b -t 4 --python-exit-code 21 --python tools/render-review.py -- /tmp/fi
 The Python tool only appends the named mesh; it replaces source materials
 with simple diffuse/alpha nodes. These are offline geometry and cutout
 comparisons, not WebGL or performance validation. No live code changed.
+
+### Packed near-field fir · 20 December 10:45 ICT
+
+One fir sapling is now integrated off the walking trail in the development
+build. A procedural tree stands in until the two-material model is loaded.
+The game makes no fir requests until the camera is within 95 m, and uses
+the cheaper tree again beyond 135 m. Missing assets retain the fallback.
+The two 512px WebPs and quantized indexed mesh total 299,416 bytes before
+any transport compression. The source files and per-file checksums are
+listed in `dist/media/fir/provenance.json`.
+
+To reproduce the pack from the three verified maps and the 1K Blender
+source above:
+
+```sh
+blender -b -t 4 --python-exit-code 21 --python tools/pack-fir-mesh.py -- /path/to/fir-source.blend dist/media/fir/tree.bin
+python3 tools/pack-fir-textures.py /path/to/textures dist/media/fir
+node tools/export-review.mjs roots /tmp/packed-fir.json packed
+blender -b -t 4 --python-exit-code 21 --python tools/render-review.py -- /tmp/packed-fir.json /tmp/packed-fir.png
+```
+
+The same-camera offline render of the packed files retains the source
+sapling's fine silhouette. This is not a WebGL or frame-rate check.
+25 Node tests pass, including geometry bounds, byte budget, lazy loading,
+near/far switching and missing-file fallback. The live game is unchanged.
