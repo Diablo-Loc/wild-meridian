@@ -5,6 +5,7 @@ import {renderEvidence} from './qa.mjs';
 import {followMist,basinMist} from './weather.mjs';
 import {createAmbience} from './ambience.mjs';
 import {visualCheck} from './visual-check.mjs';
+import {westFootWeight} from './west-footing.mjs';
 const $=s=>document.getElementById(s),world=$('world'),game=$('game'),dlg=$('journal'),p=spawn(),car={x:roadX(START_Z+3)+1,z:START_Z+3,yaw:.05},keys=new Set();let canvas=document.createElement('canvas');world.append(canvas);
 let scene,render,cam,atmo,cmesh,hero,fallback,quality=1,daylight=1,freeYaw=p.yaw,pitch=.032,mode='walk',first=true,active=false,hour=6.3,swift=0,speed=0,footsteps=0,clock=0,last=0,dirty=true,timeIdx=0,noteUntil=0,nextHUD=0,nextFrame=0,cameraInit=true,visited=new Set([0]),quiet=false,stats=null;
 let camera={x:p.x,y:terrain(p.x,p.z)+1.76,z:p.z};const point=new T.Vector3(),goal=new T.Vector3(),look=new T.Vector3();
@@ -19,12 +20,20 @@ const ambience=createAmbience({notify:state=>{
  soundState.textContent={off:'Đang tắt',starting:'Đang kết nối âm thanh…',on:'Đang bật',paused:'Tạm dừng',retry:'Chưa phát được. Bấm để thử lại.',unavailable:'Trình duyệt không phát được âm thanh.'}[state];
 }});
 soundButton.onclick=()=>{const a=mode==='drive'?car:p;ambience.update(Math.hypot(a.x-shoreSound.x,a.z-shoreSound.z),speed,performance.now());ambience.toggle();};
-function reportFrame(ts){
+function walkerGround(x,z){
+ const base=terrain(x,z),weight=render&&stats?westFootWeight(x,z):0;
+ return weight?mix(base,stats.groundSurface(x,z)??base,weight):base;
+}
+function reportFrame(ts,ground){
  const e=renderEvidence(render,stats?.fir?.readiness??'idle');
  const a=mode==='drive'?car:p;
  Object.assign(game.dataset,{
   drawn:e.draw,fir:e.fir,qaFirs:String(stats?.fir?.visibleDetail??0),drawCalls:String(e.calls??0),drawTriangles:String(e.triangles??0),
-  qaMode:mode,qaPerspective:first?'first':'third',qaMist:mist.toFixed(2),qaX:a.x.toFixed(2),qaZ:a.z.toFixed(2),qaSpeed:speed.toFixed(2)
+  qaMode:mode,qaPerspective:first?'first':'third',qaMist:mist.toFixed(2),qaX:a.x.toFixed(2),qaZ:a.z.toFixed(2),qaSpeed:speed.toFixed(2),
+  qaGround:ground.toFixed(3),qaAnalytic:terrain(a.x,a.z).toFixed(3),
+  qaFootY:render&&mode==='walk'?hero.position.y.toFixed(3):'',
+  qaMeshY:render&&mode==='walk'&&westFootWeight(a.x,a.z)?stats.groundSurface(a.x,a.z).toFixed(3):'',
+  qaCameraY:camera.y.toFixed(3),qaCameraBase:(mode==='walk'?walkerGround(camera.x,camera.z):terrain(camera.x,camera.z)).toFixed(3)
  });
  nextReport=ts+120;
 }
@@ -60,17 +69,18 @@ function update(dt){let fw=Number(k('KeyW','ArrowUp'))-Number(k('KeyS','ArrowDow
  }else{let yaw=p.yaw=freeYaw;if(k('ArrowLeft','ArrowRight')){freeYaw+=turn*dt*1.35;turn=0}let norm=Math.max(1,Math.hypot(fw,turn)),s=k('ShiftLeft','ShiftRight')?6.6:3.15;let dx=(Math.sin(yaw)*fw+Math.cos(yaw)*turn)*s*dt/norm,dz=(-Math.cos(yaw)*fw+Math.sin(yaw)*turn)*s*dt/norm;if(ok(p.x+dx,p.z,false))p.x+=dx;if(ok(p.x,p.z+dz,false))p.z+=dz;swift=Math.hypot(dx,dz)/Math.max(.001,dt);footsteps+=swift*dt*2.2}
 }
 function nearest(){let a=mode==='drive'?car:p,idx=0,best=Infinity;for(let i=0;i<stops.length;i++){let d=Math.hypot(a.x-roadX(stops[i].z),a.z-stops[i].z);if(d<best){idx=i;best=d}}if(best<45&&!visited.has(idx)){visited.add(idx);message('Điểm đến mới: '+stops[idx].name)}return [idx,best]}
-function hud(){let [i,dist]=nearest(),loc=mode==='drive'?car:p,h=Math.floor(hour),min=Math.floor((hour-h)*60+.001);$('period').textContent=times[timeIdx].name;$('time').textContent=String(h).padStart(2,'0')+':'+String(min).padStart(2,'0');let deg=((freeYaw*180/Math.PI%360)+360)%360;$('heading').textContent=['BẮC','ĐÔNG BẮC','ĐÔNG','ĐÔNG NAM','NAM','TÂY NAM','TÂY','TÂY BẮC'][Math.round(deg/45)%8]+' · '+String(Math.round(deg)%360).padStart(3,'0')+'°';$('kind').textContent=dist<90?stops[i].kind:'TRÊN ĐƯỜNG · GẦN';$('place').textContent=stops[i].name;$('mode').textContent=mode==='drive'?'Lái xe':'Đi bộ';$('height').textContent=Math.round(terrain(loc.x,loc.z))+' m';$('velocity').textContent=Math.round(3.6*(mode==='drive'?Math.abs(speed):swift))+' km/h';$('vehicle').lastElementChild.textContent=mode==='drive'?'Xuống xe':'Lên xe';$('vehicle').title=mode==='drive'?'Dừng xe trước khi xuống':'Cách xe '+Math.round(Math.hypot(p.x-car.x,p.z-car.z))+' m'}
+function hud(){let [i,dist]=nearest(),loc=mode==='drive'?car:p,h=Math.floor(hour),min=Math.floor((hour-h)*60+.001);$('period').textContent=times[timeIdx].name;$('time').textContent=String(h).padStart(2,'0')+':'+String(min).padStart(2,'0');let deg=((freeYaw*180/Math.PI%360)+360)%360;$('heading').textContent=['BẮC','ĐÔNG BẮC','ĐÔNG','ĐÔNG NAM','NAM','TÂY NAM','TÂY','TÂY BẮC'][Math.round(deg/45)%8]+' · '+String(Math.round(deg)%360).padStart(3,'0')+'°';$('kind').textContent=dist<90?stops[i].kind:'TRÊN ĐƯỜNG · GẦN';$('place').textContent=stops[i].name;$('mode').textContent=mode==='drive'?'Lái xe':'Đi bộ';$('height').textContent=Math.round(mode==='walk'?walkerGround(loc.x,loc.z):terrain(loc.x,loc.z))+' m';$('velocity').textContent=Math.round(3.6*(mode==='drive'?Math.abs(speed):swift))+' km/h';$('vehicle').lastElementChild.textContent=mode==='drive'?'Xuống xe':'Lên xe';$('vehicle').title=mode==='drive'?'Dừng xe trước khi xuống':'Cách xe '+Math.round(Math.hypot(p.x-car.x,p.z-car.z))+' m'}
 function frame(ts){requestAnimationFrame(frame);if(document.hidden)return;let cap=quality<1?30:60;if(ts<nextFrame)return;nextFrame=ts+1000/cap-1.1;let dt=last?clamp((ts-last)/1000,0,.09):0;last=ts;if(!fixedView)clock+=dt;mist=followMist(mist,mistTarget,dt,reducedMotion.matches);
  if(dirty)size();if(active&&!dlg.open&&!fixedView){update(dt);hour=(hour+dt/165)%24;timeIdx=hour<5||hour>=19?3:hour<8?0:hour<16?1:2}else{swift=0}
- let a=mode==='drive'?car:p,ang=mode==='drive'?car.yaw:p.yaw,ground=terrain(a.x,a.z),fx=Math.sin(freeYaw),fz=-Math.cos(freeYaw);
+ let a=mode==='drive'?car:p,ang=mode==='drive'?car.yaw:p.yaw,ground=mode==='walk'?walkerGround(a.x,a.z):terrain(a.x,a.z),fx=Math.sin(freeYaw),fz=-Math.cos(freeYaw);
  if(render){let carGround=terrain(car.x,car.z);cmesh.position.set(car.x,carGround+.12,car.z);cmesh.rotation.set(0,-car.yaw,0);cmesh.rotateX(Math.atan2(terrain(car.x+Math.sin(car.yaw)*1.6,car.z-Math.cos(car.yaw)*1.6)-terrain(car.x-Math.sin(car.yaw)*1.6,car.z+Math.cos(car.yaw)*1.6),3.2));cmesh.visible=!(mode==='drive'&&first);
- hero.position.set(p.x,terrain(p.x,p.z)+.08,p.z);hero.rotation.y=-p.yaw;hero.visible=mode==='walk'&&!first;hero.userData.step(footsteps,Math.min(1,swift/3))}
- if(first){let k=mode==='drive'?.42:0;goal.set(a.x+Math.sin(ang)*k,ground+(mode==='drive'?1.84:1.76)+.045*Math.sin(footsteps)*Math.min(1,swift/2),a.z-Math.cos(ang)*k)}else{let back=mode==='drive'?8.2:4.7;goal.set(a.x-fx*back,ground+(mode==='drive'?3.7:2.8)-Math.sin(pitch)*back*.67,a.z-fz*back);goal.y=Math.max(goal.y,terrain(goal.x,goal.z)+1.1)}
+ hero.position.set(p.x,(mode==='walk'?ground:terrain(p.x,p.z))+.08,p.z);hero.rotation.y=-p.yaw;hero.visible=mode==='walk'&&!first;hero.userData.step(footsteps,Math.min(1,swift/3))}
+ if(first){let k=mode==='drive'?.42:0;goal.set(a.x+Math.sin(ang)*k,ground+(mode==='drive'?1.84:1.76)+.045*Math.sin(footsteps)*Math.min(1,swift/2),a.z-Math.cos(ang)*k)}else{let back=mode==='drive'?8.2:4.7;goal.set(a.x-fx*back,ground+(mode==='drive'?3.7:2.8)-Math.sin(pitch)*back*.67,a.z-fz*back);goal.y=Math.max(goal.y,(mode==='walk'?walkerGround(goal.x,goal.z):terrain(goal.x,goal.z))+1.1)}
  let ff=cameraInit||first?1:1-Math.exp(-dt*9);camera.x=mix(camera.x,goal.x,ff);camera.y=mix(camera.y,goal.y,ff);camera.z=mix(camera.z,goal.z,ff);cameraInit=false;
+ if(render&&mode==='walk'&&!first&&westFootWeight(camera.x,camera.z))camera.y=Math.max(camera.y,walkerGround(camera.x,camera.z)+1.1);
  let viewPitch=first?pitch:pitch-.16,fog=basinMist(mist,camera.y,smooth(-.15,.14,Math.sin((hour-6)*Math.PI/12)));if(render){cam.position.set(camera.x,camera.y,camera.z);look.set(camera.x+fx*Math.cos(viewPitch)*100,camera.y+Math.sin(viewPitch)*100,camera.z+fz*Math.cos(viewPitch)*100);cam.lookAt(look);daylight=atmo(clock,hour,cam,fog);stats.updateForest(camera.x,camera.z);stats.fir.update(camera.x,camera.z);render.render(scene,cam)}else fallback(clock,hour,camera,freeYaw,viewPitch,mode,first,car,p.x,p.z,fog);
  if(ambience.status()==='on'){const a=mode==='drive'?car:p;ambience.update(Math.hypot(a.x-shoreSound.x,a.z-shoreSound.z),speed,ts)}
- if(qa&&ts>nextReport)reportFrame(ts);
+ if(qa&&ts>nextReport)reportFrame(ts,ground);
  if(ts>nextHUD){hud();nextHUD=ts+160}if(ts>noteUntil)$('status').classList.remove('shown')}
 setup();
 if(fixedView){

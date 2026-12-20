@@ -58,6 +58,11 @@ try {
  await page.goto(url+'/?qa=1&renderer=relief&view=drive');
  await page.locator('#game[data-drawn="canvas"][data-draw-calls="0"]').waitFor({timeout:12000});
  console.log('PASS forced Canvas does not pass the 3D check');
+ await page.goto(url+'/?qa=1&renderer=relief&view=west-foot');
+ const westCanvas=page.locator('#game[data-drawn="canvas"][data-qa-x="-1400.00"]');
+ await westCanvas.waitFor({timeout:12000});
+ assert.equal(await westCanvas.getAttribute('data-qa-ground'),await westCanvas.getAttribute('data-qa-analytic'));
+ console.log('PASS off-road Canvas keeps its own continuous height');
  await page.goto('about:blank');
  const capability=await page.evaluate(()=>{
   const gl=document.createElement('canvas').getContext('webgl2');
@@ -416,6 +421,30 @@ try {
   await page.waitForFunction(()=>document.querySelector('#period').textContent==='Ngân Hà'
    && document.querySelector('#game').dataset.drawn==='webgl',undefined,{timeout:12000});
   console.log('PASS map travel, lakeside walking and live Milky Way selection');
+  await page.goto(url+'/?qa=1&view=west-foot');
+  const westGame=page.locator('#game[data-drawn="webgl"][data-qa-mode="walk"]');
+  await westGame.waitFor({timeout:15000});
+  const westernGround=async()=>westGame.evaluate(({dataset:d})=>({
+   x:+d.qaX,ground:+d.qaGround,mesh:+d.qaMeshY,analytic:+d.qaAnalytic,foot:+d.qaFootY,
+   eye:+d.qaCameraY,eyeBase:+d.qaCameraBase}));
+  const startWest=await westernGround();
+  assert.ok(startWest.mesh-startWest.analytic>2,'test pose must exercise the coarse-mesh height mismatch');
+  assert.ok(Math.abs(startWest.ground-startWest.mesh)<.005);
+  assert.ok(Math.abs(startWest.foot-startWest.mesh-.08)<.005);
+  assert.ok(Math.abs(startWest.eye-startWest.mesh-1.76)<.01);
+  await page.keyboard.down('KeyW');
+  try{
+   await page.waitForFunction(x=>Number(document.querySelector('#game').dataset.qaX)<x-6,startWest.x,{timeout:15000});
+  }finally{await page.keyboard.up('KeyW');}
+  const travelWest=await westernGround();
+  assert.ok(Math.abs(travelWest.foot-travelWest.mesh-.08)<.005);
+  assert.ok(travelWest.eye-travelWest.mesh>1.7&&travelWest.eye-travelWest.mesh<1.82);
+  await page.keyboard.press('KeyC');
+  await page.locator('#game[data-drawn="webgl"][data-qa-perspective="third"]').waitFor({timeout:12000});
+  const thirdWest=await westernGround();
+  assert.ok(thirdWest.eye-thirdWest.eyeBase>=1.099);
+  assert.ok(Math.abs(thirdWest.foot-thirdWest.mesh-.08)<.005);
+  console.log('PASS west foothill walking and camera clearance:',(startWest.mesh-startWest.analytic).toFixed(2),'m corrected at the fixed pose;', (startWest.x-travelWest.x).toFixed(2),'m walked');
  }
  // Audio can be verified even if the runner lacks WebGL.
  await page.goto(url+'/?renderer=relief');
