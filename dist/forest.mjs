@@ -8,7 +8,7 @@ const tip = new T.Color(0x3d5741), wood = new T.Vector3(0,1,0);
 
 // A tree is scaled by height at instancing time. Separate boughs, varying
 // collars and hanging branchlets leave irregular negative space in the crown.
-export function spruceGeometry(level, seed = 72) {
+export function spruceGeometry(level, seed = 72, mature = false) {
  const rng = seedRand(seed), position = [], colors = [], woodPos = [], uv=[];
  const fan = (a,b,c,ca,cb,cc) => {
   position.push(...a,...b,...c); colors.push(ca.r,ca.g,ca.b,cb.r,cb.g,cb.b,cc.r,cc.g,cc.b);
@@ -35,7 +35,7 @@ export function spruceGeometry(level, seed = 72) {
   }
  }
  const shootTip=new T.Color(0x52654a), shootShade=new T.Color(0x304635);
- const whorlHeights=[.155,.248,.309,.393,.462,.523,.617,.674,.767,.852,.925];
+ const whorlHeights=mature?[.215,.277,.344,.404,.465,.526,.578,.629,.688,.741,.792,.848,.899,.943]:[.155,.248,.309,.393,.462,.523,.617,.674,.767,.852,.925];
  const tiers=level===0?whorlHeights.length:level===1?7:4;
  for(let k=0;k<tiers;k++){
   const y=(level===0?whorlHeights[k]:.17+k*(.77/(tiers-1)))+rng()*.014;
@@ -43,8 +43,8 @@ export function spruceGeometry(level, seed = 72) {
   const offset=rng()*TAU;
   for(let j=0;j<branches;j++){
    const a=offset+TAU*j/branches+(rng()-.5)*(level===0?.67:.27);
-   const len=.225*(1-y)**.86*(.69+rng()*.47);
-   const lengthEnd=y+.008-(.021*(1-y))+.016*rng();
+   const len=.225*(1-y)**.86*(.69+rng()*.47)*(mature?1.24+.23*Math.sin(2*a+seed):1);
+   const lengthEnd=y+.008-((mature?.061:.021)*(1-y))+.016*rng();
    const w=len*(.19+rng()*.13);
    if(level!==0){
     const base=point(a,.006,y),end=point(a,len,lengthEnd);
@@ -58,7 +58,7 @@ export function spruceGeometry(level, seed = 72) {
     const stem=point(a,.007,y0);
     const spine=point(a,len*.53,axisY(.53)+.004);
     const shootEnd=point(a,len*1.05,axisY(1)+.010,w*.08);
-    const cover=y>.52?1.42:1.04;
+    const cover=mature?1.48:y>.52?1.42:1.04;
     const topL=point(a,len*.53,axisY(.53),w*.25*cover);
     const topR=point(a,len*.57,axisY(.57)-.003,-w*.23*cover);
     fan(stem,topL,spine,underside,near,tip);fan(stem,spine,topR,underside,near,near);
@@ -75,6 +75,12 @@ export function spruceGeometry(level, seed = 72) {
      const lower=point(a,len*(r+.073),axisY(r)-drop*.69,side*breadth*.52);
      fan(start,shoulder,end2,near,tip,shootTip);
      fan(start,end2,lower,shootShade,shootTip,underside);
+     if(mature&&s<3){
+      const fork=point(a,len*(d+reach*.45),axisY(d+reach*.45)-drop*.4,side*breadth*.50);
+      const leaf=point(a,len*(d+reach*.79),axisY(d+reach*.79)-drop*.76,side*breadth*(1.04+.14*rng()));
+      const tiplet=point(a,len*(d+reach*1.05),axisY(d+reach)-drop*1.38,side*breadth*1.33);
+      fan(fork,leaf,tiplet,near,shootShade,shootTip);
+     }
     }
    }
   }

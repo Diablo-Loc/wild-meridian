@@ -5,7 +5,7 @@ import {addRidges} from './ridges.mjs';
 import {shoreGrove} from './fir.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
 import {tuftGeometry,shoreTufts,westMeadow,meadowLeafGeometry} from './understory.mjs';
-import {buildForest} from './forest.mjs';
+import {buildForest,spruceGeometry} from './forest.mjs';
 import {stoneGeometry,coastalStones,rockClearance} from './stone.mjs';
 import {contactRegion,makeContactAtlas,stoneContact,rootContact,applyGroundContact} from './ground-contact.mjs';
 const rand=seedRand(280720),color=new T.Color(),v=new T.Vector3(),q=new T.Quaternion(),axis=new T.Vector3(0,1,0),m=new T.Matrix4(),sz=new T.Vector3();
@@ -18,7 +18,14 @@ function focusAxis(i,n,extent,center){
 }
 function planeMesh(n,extent,getY,getColor){const xs=Array.from({length:n+1},(_,i)=>focusAxis(i,n,extent,-275)),zs=Array.from({length:n+1},(_,i)=>focusAxis(i,n,extent,-85)),grade=roadGroundGrader(xs,zs);let p=[],c=[],idx=[];for(let z=0;z<=n;z++)for(let x=0;x<=n;x++){let X=xs[x],Z=zs[z],Y=getY(X,Z);p.push(X,grade(x,z,Y),Z);getColor(X,Y,Z,color);c.push(color.r,color.g,color.b);if(x<n&&z<n){let i=z*(n+1)+x;idx.push(i,i+n+1,i+1,i+1,i+n+1,i+n+2)}}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(idx);geo.computeVertexNormals();return geo}
 function addInst(scene,geo,material,arr,base){if(!arr.length)return;let o=new T.InstancedMesh(geo,material,arr.length);arr.forEach(([x,y,z,h,r,sy=h,k=1],i)=>{q.setFromAxisAngle(axis,r);sz.set(h,sy,h);o.setMatrixAt(i,m.compose(v.set(x,y,z),q,sz));if(base){color.set(base).multiplyScalar(k);o.setColorAt(i,color)}});o.computeBoundingSphere();scene.add(o);return o}
-export function createLand(scene){
+// Same planting positions as v4; even the broader crowns keep their spruce shape by
+// keeping a clear central leader and separate spruce boughs.
+export const matureGrove=Object.freeze([
+ Object.freeze({dx:6,dz:-8,height:10.8,width:11.9,seed:7261}),
+ Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
+ Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137}),
+]);
+export function createLand(scene,{matureTrees=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{let k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83).lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y)).lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6).lerp(dolomite,dolomiteColorWeight(x,y,z,s)).multiplyScalar(.76+.39*k)});
  let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
@@ -28,15 +35,32 @@ export function createLand(scene){
  for(let i=0;i<9600;i++)place((rand()*2-1)*HALF,(rand()*2-1)*HALF);for(let i=0;i<1400;i++){let z=(rand()*2-1)*2100;place(roadX(z)+(rand()<.5?-1:1)*(12+rand()*126),z)}
  // Open up the footpath and lake view, frame it with asymmetrical groups
  // rather than random stems on the deck or an evenly planted avenue.
- const start=lakeWalk()[0], groveRoots=[];
+ const start=lakeWalk()[0], groveRoots=[],grove=[];
  for(const [dx,dz,h,r] of [
   [6,-8,14,1.3],[11,-15,18,2.6],[14,-20,10,4.2],[3,-24,16,5.8],
   [6,11,10,3.7],[10,17,15,5.2],[17,20,12,1.7],[8,24,18,4.8],
  ]){
   const x=start.x+dx,z=start.z+dz,y=terrain(x,z);
   const replaced=shoreGrove.find(p=>p.dx===dx&&p.dz===dz);
+  const mature=matureTrees&&matureGrove.find(p=>p.dx===dx&&p.dz===dz);
   if(replaced)groveRoots.push(rootContact([x,y,z,replaced.height,r]));
-  else if(y>WATER+1)trees.push([x,y-.015,z,h,r,h,.88+.12*Math.sin(r)]);
+  else if(mature&&y>WATER+1){
+   grove.push({...mature,x,z,y,r});
+   groveRoots.push(rootContact([x,y,z,mature.width,r]));
+  }else if(y>WATER+1)trees.push([x,y-.015,z,h,r,h,.88+.12*Math.sin(r)]);
+ }
+ let matureTriangles=0;
+ if(grove.length){
+  const foliage=new T.MeshStandardMaterial({name:'Original mature spruce foliage',vertexColors:true,roughness:1,side:T.DoubleSide});
+  const bark=surface('pine_bark',{color:0xb4a48b,relief:.6});
+  for(const t of grove){
+   const g=spruceGeometry(0,t.seed,true);
+   for(const [mesh,material,name] of [[g.foliage,foliage,'Mature spruce boughs'],[g.bark,bark,'Mature spruce trunk']]){
+    const a=obj(mesh,material,t.x,t.y-.008,t.z,scene);
+    a.rotation.y=t.r;a.scale.set(t.width,t.height/1.012,t.width*.93);a.name=name;
+    matureTriangles+=mesh.attributes.position.count/3;
+   }
+  }
  }
  const forest=buildForest(scene,trees);
  forest.update(roadX(stops[0].z),stops[0].z);
@@ -82,7 +106,7 @@ export function createLand(scene){
  if(drift)drift.name='West meadow tussocks';
  const leaves=addInst(scene,meadowLeafGeometry(),meadowMat,west.forbs,0xffffff);
  if(leaves)leaves.name='West meadow rosettes';
- return {westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ return {matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene){
  const points=lakeWalk(), positions=[],uv=[],indices=[];

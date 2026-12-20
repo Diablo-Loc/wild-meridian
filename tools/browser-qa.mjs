@@ -178,6 +178,24 @@ try {
   }
   await page.unroute('**/media/fir/tree.bin',failFoliage);
   console.log('PASS four nearby fir specimens with an intact offline fallback');
+  const restoreSpindles=async route=>{
+   const res=await route.fetch(),src=await res.text();
+   assert.ok(src.includes('createLand(scene);'));
+   await route.fulfill({response:res,body:src.replace('createLand(scene);','createLand(scene,{matureTrees:false});')});
+  };
+  await page.route('**/game.mjs',restoreSpindles);
+  for(const view of ['bay-north','bay-east']){
+   await capture(view);
+   const before=await sampleFrame(),after=terrainFrames.get(view);
+   let delta=0,count=0;
+   for(let y=0;y<12;y++)for(let x=12;x<32;x++)for(let c=0;c<3;c++){
+    const i=(y*32+x)*4+c;delta+=Math.abs(before.pixels[i]-after.pixels[i]);count++;
+   }
+   console.log('Mature spruce contribution at',view+':',(delta/count).toFixed(2));
+   assert.ok(delta/count>.4,'foreground spruce profile did not change its intended view');
+  }
+  await page.unroute('**/game.mjs',restoreSpindles);
+
 
   console.log("PASS visible ridge geometry in",ridgeViews,"of",bays.length,"fixed views");
   await capture('bay-car');const parkedWagon=await sampleFrame();

@@ -43,3 +43,13 @@ test('close crowns use narrow sprays without increasing triangle count',()=>{
   assert.ok(projected>.17&&projected<.23,'shoots must retain crown volume without becoming a sheet');
  }
 });
+
+test('mature spruce geometry fills a broader, layered crown with no new assets',()=>{
+ const seed=7261,old=spruceGeometry(0,seed),grown=spruceGeometry(0,seed,true);
+ for(const g of [old.foliage,grown.foliage])g.computeBoundingBox();
+ const b0=old.foliage.boundingBox,b1=grown.foliage.boundingBox;
+ assert.equal(b0.max.y,b1.max.y);
+ assert.ok(b1.max.x-b1.min.x>(b0.max.x-b0.min.x)*1.1);
+ assert.ok(grown.foliage.attributes.position.count>old.foliage.attributes.position.count*1.26);
+ assert.ok(grown.foliage.attributes.position.count/3<2400);
+});
