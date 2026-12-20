@@ -1,3 +1,4 @@
+import {westSlopeWeights,westSlopePalette} from './west-slope.mjs';
 import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk,dolomiteColorWeight} from './world.mjs';
 import {addRoad,roadGroundGrader} from './road.mjs';
 import {surface} from './materials.mjs';
@@ -26,8 +27,9 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
+ const grassBench=new T.Color(0xb4ad76),sheltered=new T.Color(0x526749),exposedShelf=new T.Color(0x9c917b),slopeTone=new T.Color();
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{
   const k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;
   c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83)
@@ -35,6 +37,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true}={}){
    .lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6);
   const exposure=dolomiteColorWeight(x,y,z,s);
   if(bandedCliff)applyHeadwallAlbedo(c,x,y,z,s,exposure);else c.lerp(dolomite,exposure);
+  if(westSlope)westSlopePalette(c,westSlopeWeights(x,y,z,s),grassBench,sheltered,exposedShelf,slopeTone);
   c.multiplyScalar(.76+.39*k);
  });
  let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));

@@ -104,6 +104,28 @@ try {
    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
   }
   console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
+  const withoutWestSlope=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='westSlope=true';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'westSlope=false')});
+  };
+  await capture('bay-west');const westDraws=await page.locator('#game').getAttribute('data-draw-calls');
+  await page.route('**/landscape.mjs',withoutWestSlope);
+  await capture('bay-west');
+  const flatWest=await sampleFrame(),gradedWest=terrainFrames.get('bay-west');
+  const changedRows=new Set();let gradedCells=0;
+  for(let y=8;y<16;y++)for(let x=2;x<30;x++){
+   const i=(y*32+x)*4;
+   const d=[0,1,2].reduce((sum,c)=>sum+Math.abs(flatWest.pixels[i+c]-gradedWest.pixels[i+c]),0)/3;
+   if(d>4){gradedCells++;changedRows.add(y);}
+  }
+  assert.equal(await page.locator('#game').getAttribute('data-draw-calls'),westDraws,'west slope changed draw calls');
+  console.log('Same-pose west terrain grade:',gradedCells,'changed slope cells across',changedRows.size,'rows');
+  assert.ok(gradedCells>=18&&changedRows.size>=3,'west terrain grade does not cover the middle slope');
+  const ungradedEast=await capture('bay-east');
+  assert.equal(ungradedEast,terrainFrames.get('bay-east').signature,'west slope changed the east-facing view');
+  await page.unroute('**/landscape.mjs',withoutWestSlope);
+
   const legacyTerrain=async route=>{
    const res=await route.fetch();
    // Restore only the old terrain albedo to isolate it from the new sky.
