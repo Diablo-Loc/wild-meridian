@@ -93,8 +93,9 @@ try {
    return sampled.signature;
   };
   await capture('drive');await capture('roots');
-  assert.notEqual(await capture('shore'),await capture('dusk'),'dusk did not change the scene');
-  await capture('stars');
+  const otherHours=new Map();
+  for(const view of ['shore','dusk','stars']) otherHours.set(view,await capture(view));
+  assert.notEqual(otherHours.get('shore'),otherHours.get('dusk'),'dusk did not change the scene');
   const bays=['bay-north','bay-east','bay-west'];
   const terrainFrames=new Map();
   for(const view of bays){
@@ -119,6 +120,25 @@ try {
    }
    return luma.sort((a,b)=>a-b)[Math.floor(luma.length/2)];
   };
+  const withoutDawnFill=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='const dawnFill=dawnSkyFill(sy,Math.cos(a),mist);';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'const dawnFill=0;')});
+  };
+  await page.route('**/atmosphere.mjs',withoutDawnFill);
+  for(const [view,y0,y1] of [['bay-west',11,15],['bay-east',9,13]]){
+   await capture(view);
+   const before=await sampleFrame(),after=terrainFrames.get(view);
+   const gain=band(after,y0,y1)-band(before,y0,y1);
+   console.log('Same-place dawn terrain luma gain',view+':',gain.toFixed(2));
+   assert.ok(gain>(view==='bay-west'?2:1)&&gain<24,'dawn fill not visible or too bright: '+view);
+   assert.ok(Math.abs(band(after,0,3)-band(before,0,3))<.5,'dawn fill changed the visible sky');
+  }
+  for(const view of ['shore','dusk','stars']){
+   assert.equal(await capture(view),otherHours.get(view),'unrelated lighting period changed: '+view);
+  }
+  await page.unroute('**/atmosphere.mjs',withoutDawnFill);
+  console.log('PASS dawn terrain fill preserves midday, sunset and starlight');
   await page.route('**/landscape.mjs',legacyTerrain);
   for(const view of bays){
    await capture(view);
