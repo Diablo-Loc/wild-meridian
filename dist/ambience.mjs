@@ -25,14 +25,15 @@ export function buildAmbience(ctx) {
  const layer=(water,frequency,seed)=>{
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
   const samples=ambienceLoop(24000,seed,water);
-  source.buffer=ctx.createBuffer(1,samples.length,24000);
-  source.buffer.copyToChannel(samples,0);source.loop=true;
+  const buffer=ctx.createBuffer(1,samples.length,24000);
+  buffer.copyToChannel(samples,0);source.buffer=buffer;source.loop=true;
   filter.type=water?'bandpass':'lowpass';filter.frequency.value=frequency;filter.Q.value=water?.68:.45;
   gain.gain.value=0;
   source.connect(filter);filter.connect(gain);gain.connect(master);source.start();
-  return gain.gain;
+  return {source,filter,gain};
  };
- return {master:master.gain,wind:layer(false,610,1907),water:layer(true,950,2551)};
+ const wind=layer(false,610,1907),water=layer(true,950,2551);
+ return {master:master.gain,wind:wind.gain.gain,water:water.gain.gain,nodes:[master,wind,water]};
 }
 export function createAmbience({notify,contextFactory=()=>new globalThis.AudioContext()}={}) {
  let ctx,graph,enabled=false,visible=true,unavailable=false,ticket=0,timer,last=-Infinity;

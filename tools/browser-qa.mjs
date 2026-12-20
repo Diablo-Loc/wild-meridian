@@ -28,9 +28,9 @@ try {
  await page.addInitScript(()=>{
   const Base=globalThis.AudioContext;
   window.wmAudioContexts=[];
-  if(Base)window.AudioContext=class extends Base{
-   constructor(...args){super(...args);window.wmAudioContexts.push(this);}
-  };
+  if(Base)window.AudioContext=new Proxy(Base,{construct(target,args){
+   const ctx=new target(...args);window.wmAudioContexts.push(ctx);return ctx;
+  }});
  });
  const problems=[];
  page.on('pageerror',e=>problems.push('PAGE '+e.message));
@@ -157,7 +157,11 @@ try {
  console.log('Rendered audio peak (shore, road, oscillator control, buffer control):',levels.shore.peak,levels.road.peak,levels.oscillator,levels.buffer);
  console.log('PASS no sound context before opt-in');
  await audioButton.click();
- await page.waitForFunction(()=>window.wmAudioContexts.length===1&&window.wmAudioContexts[0].state==='running',undefined,{timeout:10000});
+ try {
+  await page.waitForFunction(()=>window.wmAudioContexts.length===1&&window.wmAudioContexts[0].state==='running',undefined,{timeout:10000});
+ } catch(error) {
+  console.log('Live audio context/UI:',await page.evaluate(()=>[window.wmAudioContexts.map(ctx=>[ctx.state,ctx.currentTime]),document.querySelector('#ambienceState').textContent]));throw error;
+ }
  assert.equal(await audioButton.getAttribute('aria-pressed'),'true');
  await audioButton.click();
  await page.waitForFunction(()=>window.wmAudioContexts[0].state==='suspended',undefined,{timeout:10000});

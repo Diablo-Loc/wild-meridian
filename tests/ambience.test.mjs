@@ -26,8 +26,8 @@ function fakeContext(){
  return {
   currentTime:0,destination:{},calls:[],
   createGain(){return {gain:param(),connect(){}};},
-  createBufferSource(){return {connect(){},start(){}};},
-  createBuffer(){return {copyToChannel(){}};},
+  createBufferSource(){return {connect(){},start(){assert.ok(this.buffer.filled);}};},
+  createBuffer(){return {copyToChannel(){this.filled=true;}};},
   createBiquadFilter(){return {frequency:param(),Q:param(),connect(){}};},
   async resume(){this.calls.push('resume');},
   async suspend(){this.calls.push('suspend');},
