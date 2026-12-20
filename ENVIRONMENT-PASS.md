@@ -169,3 +169,19 @@ The same-camera offline render of the packed files retains the source
 sapling's fine silhouette. This is not a WebGL or frame-rate check.
 25 Node tests pass, including geometry bounds, byte budget, lazy loading,
 near/far switching and missing-file fallback. The live game is unchanged.
+
+### Road and shoulders · 20 December 11:45 ICT
+
+The old asphalt and gravel sat at the same height and covered the same
+pixels. Coarse ground triangles could also cross the road on the descent.
+Replaced the five strips with one continuous surface: muted shoulder gravel,
+worn asphalt and paint share edges rather than competing for depth. Ground
+mesh vertices in cells beneath the road are graded just below the new
+surface. The collision function, centerline and grades did not change.
+
+The same drive camera in Blender shows a continuous lane without the broken
+shimmering patches seen in the before frame. The road costs one mesh draw
+instead of five, with 8,408 more road triangles and no new asset download.
+27 tests pass. The grade regression test checks the actual triangular
+terrain cross-section at 23,000 on-road points. These are geometry checks,
+not real browser frame-rate verification. No production release.

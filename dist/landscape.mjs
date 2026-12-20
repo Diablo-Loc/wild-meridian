@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk,dolomiteColorWeight} from './world.mjs';
+import {addRoad,roadGroundGrader} from './road.mjs';
 import {surface} from './materials.mjs';
 import {tuftGeometry,shoreTufts} from './understory.mjs';
 import {buildForest} from './forest.mjs';
@@ -12,7 +13,7 @@ function focusAxis(i,n,extent,center){
  const a=Math.round(n*.27),b=Math.round(n*.73),lo=center-205,hi=center+205;
  return i<a?-extent+(lo+extent)*i/a:i<b?lo+(hi-lo)*(i-a)/(b-a):hi+(extent-hi)*(i-b)/(n-b);
 }
-function planeMesh(n,extent,getY,getColor){let p=[],c=[],idx=[];for(let z=0;z<=n;z++)for(let x=0;x<=n;x++){let X=focusAxis(x,n,extent,-275),Z=focusAxis(z,n,extent,-85),Y=getY(X,Z);p.push(X,Y,Z);getColor(X,Y,Z,color);c.push(color.r,color.g,color.b);if(x<n&&z<n){let i=z*(n+1)+x;idx.push(i,i+n+1,i+1,i+1,i+n+1,i+n+2)}}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(idx);geo.computeVertexNormals();return geo}
+function planeMesh(n,extent,getY,getColor){const xs=Array.from({length:n+1},(_,i)=>focusAxis(i,n,extent,-275)),zs=Array.from({length:n+1},(_,i)=>focusAxis(i,n,extent,-85)),grade=roadGroundGrader(xs,zs);let p=[],c=[],idx=[];for(let z=0;z<=n;z++)for(let x=0;x<=n;x++){let X=xs[x],Z=zs[z],Y=getY(X,Z);p.push(X,grade(x,z,Y),Z);getColor(X,Y,Z,color);c.push(color.r,color.g,color.b);if(x<n&&z<n){let i=z*(n+1)+x;idx.push(i,i+n+1,i+1,i+1,i+n+1,i+n+2)}}let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(idx);geo.computeVertexNormals();return geo}
 function addInst(scene,geo,material,arr,base){if(!arr.length)return;let o=new T.InstancedMesh(geo,material,arr.length);arr.forEach(([x,y,z,h,r,sy=h,k=1],i)=>{q.setFromAxisAngle(axis,r);sz.set(h,sy,h);o.setMatrixAt(i,m.compose(v.set(x,y,z),q,sz));if(base){color.set(base).multiplyScalar(k);o.setColorAt(i,color)}});o.computeBoundingSphere();scene.add(o);return o}
 export function createLand(scene){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
@@ -24,8 +25,7 @@ export function createLand(scene){
  let snowLine=480+ring*40+90*noise(dx*9,dz*9)+85*Math.sin(a*21);color.set(0x666e70).lerp(new T.Color(0xa2a398),.36+.28*Math.sin(a*19+fb(dx*17,dz*17)*13)).lerp(new T.Color(0xe2e4de),smooth(snowLine,snowLine+145,y)*(.68+.32*noise(px*9+l*.33,pz*9))).multiplyScalar(.89+.22*noise(dx*42+l*.28,dz*48));mc.push(color.r,color.g,color.b);
  if(j<n&&l<rows){let i=ring*(n+1)*(rows+1)+l*(n+1)+j;mi.push(i,i+1,i+n+1,i+1,i+n+2,i+n+1)}}}
  let mg=new T.BufferGeometry();mg.setAttribute('position',new T.Float32BufferAttribute(mp,3));mg.setAttribute('color',new T.Float32BufferAttribute(mc,3));mg.setIndex(mi);mg.computeVertexNormals();scene.add(new T.Mesh(mg,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true,roughness:1})));
- // Road ribbon + edge lines follow the real collision surface, across the map.
- const ribbon=(offset,width,ma,chunk=false)=>{let p=[],idx=[];for(let i=0;i<940;i++){if(chunk&&(i%7>2))continue;let z=-HALF+i*5;if(z>=HALF)break;let j=p.length/3;for(const Z of [z,z+5])for(const d of [-.5,.5]){let X=roadX(Z)+offset+width*d;p.push(X,terrain(X,Z)+.11+(chunk?.035:Math.abs(offset)>2?.025:0),Z)}idx.push(j,j+2,j+1,j+1,j+2,j+3)}let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();scene.add(new T.Mesh(g,ma))};ribbon(0,11.0,mat(0x8a8878));ribbon(0,8.0,mat(0x4b4c49));ribbon(-3.57,.12,mat(0xd8cfc1));ribbon(3.57,.12,mat(0xd8cfc1));ribbon(0,.13,mat(0xe1cca2),true);
+ addRoad(scene);
  let trees=[],rocks=[],posts=[],grass=[];const place=(x,z)=>{let y=terrain(x,z);if((x>roadX(z)+4&&x<roadX(z)+36&&Math.abs(z-stops[1].z)<29)||(x>roadX(z)+5&&Math.abs(z-635)<105&&x<roadX(z)+190)||y<WATER+2.1||Math.abs(x-roadX(z))<12||Math.abs(x-roadX(z))<24&&Math.abs(z-635)<22)return;let k=fb(x/280+17,z/280),h=(6+rand()*10)*(k+.55),r=rand()*6.28;if(k<.34||rand()<.12)return;trees.push([x,y-.45,z,h,r,h,.75+.35*rand()])};
  for(let i=0;i<9600;i++)place((rand()*2-1)*HALF,(rand()*2-1)*HALF);for(let i=0;i<1400;i++){let z=(rand()*2-1)*2100;place(roadX(z)+(rand()<.5?-1:1)*(12+rand()*126),z)}
  // Open up the footpath and lake view, frame it with asymmetrical groups
