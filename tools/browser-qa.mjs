@@ -1,5 +1,7 @@
 // Optional hosted test, outside the managed preview computer. No screenshots are uploaded.
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,stat,mkdtemp,rm,copyFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {extname,resolve,sep} from 'node:path';
@@ -8,12 +10,31 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
+// Public source matching released v3, with the same fixed review camera.
+// Hosted Firefox samples are compared in memory; no frames are exported.
+const publishedV3='91e057399620c724531848c91c8ca0d9f4e268d2';
+let v3Root,v3Temp;
+if(process.env.GITHUB_ACTIONS==='true'){
+ v3Temp=await mkdtemp(resolve(tmpdir(),'wm-v3-'));
+ try{
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV3],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  const bytes=execFileSync('git',['archive',publishedV3,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v3Temp],{input:bytes,timeout:15000});
+  v3Root=resolve(v3Temp,'dist');
+  await copyFile(resolve(root,'visual-check.mjs'),resolve(v3Root,'visual-check.mjs'));
+ }catch(e){
+  await rm(v3Temp,{recursive:true,force:true});throw e;
+ }
+}
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
-  const pathname=new URL(req.url,'http://localhost').pathname;
-  const filename=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
-  if(!filename.startsWith(root+sep)||!(await stat(filename)).isFile())throw Error('not found');
+  const path=new URL(req.url,'http://localhost').pathname;
+  const released=path.startsWith('/released-v3/'),base=released?v3Root:root;
+  if(!base)throw Error('not found');
+  const pathname=released?path.slice('/released-v3'.length):path;
+  const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!filename.startsWith(base+sep)||!(await stat(filename)).isFile())throw Error('not found');
   res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
   res.end(await readFile(filename));
  }catch{res.statusCode=404;res.end();}
@@ -83,6 +104,20 @@ try {
    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
   }
   console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
+  if(v3Root){
+   let different=0;
+   for(const view of bays){
+    await page.goto(url+'/released-v3/?qa=1&view='+view);
+    await page.locator('#game[data-drawn="webgl"][data-fir="ready"]').waitFor({timeout:15000});
+    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp')&&r.responseEnd>0));
+    const old=await sampleFrame(),now=terrainFrames.get(view);
+    const delta=old.pixels.reduce((sum,v,i)=>sum+(i%4===3?0:Math.abs(v-now.pixels[i])),0)/(old.pixels.length*.75);
+    console.log('Cumulative WebGL v3 comparison at',view+':',delta.toFixed(2),'mean RGB difference');
+    if(delta>5)different++;
+   }
+   assert.equal(different,bays.length,'new horizon and foreground did not change all three release views');
+  }
+
   const legacyTerrain=async route=>{
    const res=await route.fetch();
    // Restore only the old terrain albedo to isolate it from the new sky.
@@ -309,4 +344,5 @@ try {
 } finally {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
+ if(v3Temp)await rm(v3Temp,{recursive:true,force:true});
 }
