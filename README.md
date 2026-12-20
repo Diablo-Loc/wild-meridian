@@ -23,3 +23,6 @@ Static content in `dist/` is the canonical authored application, not generated o
 ## Scope of visual claims
 Day-to-night changes, water glints, celestial band and horizon are simulated, not meteorological or geographically exact. Next priorities are actual WebGL hardware QA, route-specific landmarks/ground materials, vehicle cabin depth and soundscape.
 
+
+### Âm thanh thiên nhiên
+Trong **Bản đồ**, bật **Âm thanh thiên nhiên** để nghe gió và tiếng nước ở Bến Sương. Âm thanh mặc định tắt mỗi lần tải trang, không tải tệp âm thanh và ngừng xử lý khi chuyển sang tab khác.

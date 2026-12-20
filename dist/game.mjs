@@ -1,7 +1,8 @@
-import * as T from './vendor/three.module.min.js'; import {HALF,WATER,START_Z,clamp,mix,smooth,noise,terrain,roadX,drive,canEnter,stops,spawn,times} from './world.mjs';
+import * as T from './vendor/three.module.min.js'; import {HALF,WATER,START_Z,clamp,mix,smooth,noise,terrain,roadX,drive,canEnter,stops,spawn,times,lakeWalk} from './world.mjs';
 import {addShoreFir} from './fir.mjs';
 import {addAtmo} from './atmosphere.mjs';import {createLand,makeCar,makeHiker} from './landscape.mjs';import {low} from './low.mjs';
 import {renderEvidence} from './qa.mjs';
+import {createAmbience} from './ambience.mjs';
 import {visualCheck} from './visual-check.mjs';
 const $=s=>document.getElementById(s),world=$('world'),game=$('game'),dlg=$('journal'),p=spawn(),car={x:roadX(START_Z+3)+1,z:START_Z+3,yaw:.05},keys=new Set();let canvas=document.createElement('canvas');world.append(canvas);
 let scene,render,cam,atmo,cmesh,hero,fallback,quality=1,daylight=1,freeYaw=p.yaw,pitch=.032,mode='walk',first=true,active=false,hour=6.3,swift=0,speed=0,footsteps=0,clock=0,last=0,dirty=true,timeIdx=0,noteUntil=0,nextHUD=0,nextFrame=0,cameraInit=true,visited=new Set([0]),quiet=false,stats=null;
@@ -9,6 +10,13 @@ let camera={x:p.x,y:terrain(p.x,p.z)+1.76,z:p.z};const point=new T.Vector3(),goa
 let fixedView=visualCheck(location.search);
 const qa=new URLSearchParams(location.search).get('qa')==='1';
 let nextReport=0;
+const shoreSound=lakeWalk().at(-1),soundButton=$('ambienceToggle'),soundState=$('ambienceState');
+const ambience=createAmbience({notify:state=>{
+ soundButton.setAttribute('aria-pressed',String(state==='on'));
+ soundButton.disabled=state==='unavailable';
+ soundState.textContent={off:'Đang tắt',on:'Đang bật',unavailable:'Trình duyệt không phát được âm thanh.'}[state];
+}});
+soundButton.onclick=()=>{const a=mode==='drive'?car:p;ambience.update(Math.hypot(a.x-shoreSound.x,a.z-shoreSound.z),speed,performance.now());ambience.toggle();};
 function reportFrame(ts){
  const e=renderEvidence(render,stats?.fir?.readiness??'idle');
  const a=mode==='drive'?car:p;
@@ -40,7 +48,7 @@ for(let i=0;i<stops.length;i++){let b=document.createElement('button');b.textCon
 $('start').onclick=begin;$('vehicle').onclick=swap;$('camera').onclick=changeCam;$('light').onclick=()=>sky((timeIdx+1)%4);$('menuBtn').onclick=menu;$('close').onclick=()=>dlg.close();$('quiet').onclick=hideUI;$('restore').onclick=hideUI;$('skySelect').onchange=e=>sky(+e.target.value);$('quality').onchange=e=>{quality=+e.target.value;dirty=true};dlg.onclick=e=>{if(e.target===dlg){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}};
 const gestures={KeyE:swap,KeyC:changeCam,KeyT:()=>sky((timeIdx+1)%4),KeyM:menu,KeyH:hideUI};
 addEventListener('keydown',e=>{if(dlg.open){if(e.code==='KeyM'&&!e.repeat)dlg.close();return}if(e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT'].includes(e.target.tagName))return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
- if(gestures[e.code]){if(!e.repeat)gestures[e.code]();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){releaseView();if(!active)begin()}keys.add(e.code)});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{keys.clear();last=0});
+ if(gestures[e.code]){if(!e.repeat)gestures[e.code]();return}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){releaseView();if(!active)begin()}keys.add(e.code)});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{keys.clear();last=0;ambience.visibility(!document.hidden)});
 let drag=null, idleLook=0;world.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};world.setPointerCapture(e.pointerId);world.style.cursor='grabbing'});world.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||dlg.open)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(dx||dy)releaseView();freeYaw+=dx*.004;pitch=clamp(pitch-dy*.003,-.8,.9);if(mode==='walk')p.yaw=freeYaw;drag.x=e.clientX;drag.y=e.clientY;idleLook=clock+2});function clearDrag(){drag=null;world.style.cursor='grab'}world.addEventListener('pointerup',clearDrag);world.addEventListener('pointercancel',clearDrag);world.addEventListener('lostpointercapture',clearDrag);
 for(const el of document.querySelectorAll('[data-key]')){el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);releaseView();keys.add(el.dataset.key)};el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>keys.delete(el.dataset.key)}
 const k=(a,b)=>keys.has(a)||keys.has(b);function ok(x,z,boat){return Math.abs(x)<HALF-4&&Math.abs(z)<HALF-4&&terrain(x,z)>(boat?WATER+.2:WATER+.4)}
@@ -59,6 +67,7 @@ function frame(ts){requestAnimationFrame(frame);if(document.hidden)return;let ca
  if(first){let k=mode==='drive'?.42:0;goal.set(a.x+Math.sin(ang)*k,ground+(mode==='drive'?1.84:1.76)+.045*Math.sin(footsteps)*Math.min(1,swift/2),a.z-Math.cos(ang)*k)}else{let back=mode==='drive'?8.2:4.7;goal.set(a.x-fx*back,ground+(mode==='drive'?3.7:2.8)-Math.sin(pitch)*back*.67,a.z-fz*back);goal.y=Math.max(goal.y,terrain(goal.x,goal.z)+1.1)}
  let ff=cameraInit||first?1:1-Math.exp(-dt*9);camera.x=mix(camera.x,goal.x,ff);camera.y=mix(camera.y,goal.y,ff);camera.z=mix(camera.z,goal.z,ff);cameraInit=false;
  let viewPitch=first?pitch:pitch-.16;if(render){cam.position.set(camera.x,camera.y,camera.z);look.set(camera.x+fx*Math.cos(viewPitch)*100,camera.y+Math.sin(viewPitch)*100,camera.z+fz*Math.cos(viewPitch)*100);cam.lookAt(look);daylight=atmo(clock,hour,cam);stats.updateForest(camera.x,camera.z);stats.fir.update(camera.x,camera.z);render.render(scene,cam)}else fallback(clock,hour,camera,freeYaw,viewPitch,mode,first,car,p.x,p.z);
+ if(ambience.status()==='on'){const a=mode==='drive'?car:p;ambience.update(Math.hypot(a.x-shoreSound.x,a.z-shoreSound.z),speed,ts)}
  if(qa&&ts>nextReport)reportFrame(ts);
  if(ts>nextHUD){hud();nextHUD=ts+160}if(ts>noteUntil)$('status').classList.remove('shown')}
 setup();
