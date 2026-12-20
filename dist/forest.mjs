@@ -34,35 +34,47 @@ export function spruceGeometry(level, seed = 72) {
    tube(point(a,.011,.033),point(a,.052+rng()*.038,-.009),.013,.001,5);
   }
  }
- const tiers=level===0?11:level===1?7:4;
+ const shootTip=new T.Color(0x52654a), shootShade=new T.Color(0x304635);
+ const whorlHeights=[.155,.248,.309,.393,.462,.523,.617,.674,.767,.852,.925];
+ const tiers=level===0?whorlHeights.length:level===1?7:4;
  for(let k=0;k<tiers;k++){
-  const y=.17+k*(.77/(tiers-1))+rng()*.014;
+  const y=(level===0?whorlHeights[k]:.17+k*(.77/(tiers-1)))+rng()*.014;
   const branches=level===0?5+(k%2):level===1?5:3;
   const offset=rng()*TAU;
   for(let j=0;j<branches;j++){
-   const a=offset+TAU*j/branches+(rng()-.5)*.27;
+   const a=offset+TAU*j/branches+(rng()-.5)*(level===0?.67:.27);
    const len=.225*(1-y)**.86*(.69+rng()*.47);
    const lengthEnd=y+.008-(.021*(1-y))+.016*rng();
-   const base=point(a,.006,y);
-   const center=point(a,len*.54,y+.018);
-   const end=point(a,len,lengthEnd);
    const w=len*(.19+rng()*.13);
-   const le=point(a,len*.61,y-.007,w),ri=point(a,len*.57,y-.015,-w);
    if(level!==0){
+    const base=point(a,.006,y),end=point(a,len,lengthEnd);
+    const le=point(a,len*.61,y-.007,w),ri=point(a,len*.57,y-.015,-w);
     fan(base,le,end,underside,near,tip);fan(base,end,ri,underside,tip,near);
    }else{
-    fan(base,le,center,underside,near,near);fan(center,le,end,near,near,tip);
-    fan(base,center,ri,underside,near,near);fan(center,end,ri,near,tip,near);
-   }
-   if(level===0){
-    if(k<5)tube(base,point(a,len*.7,y+.007),.005*(1-y),.0005,3);
+    // Stitch narrow needles along the visible shoot instead of a broad
+    // umbrella across the branch. Secondary shoots tip forward as they hang.
+    const y0=y+(rng()-.5)*.042,axisY=d=>y0+(.018+.018*(1-y))*Math.sin(d*Math.PI)
+      +(lengthEnd-y+(y-y0)*.34)*d;
+    const stem=point(a,.007,y0);
+    const spine=point(a,len*.53,axisY(.53)+.004);
+    const shootEnd=point(a,len*1.05,axisY(1)+.010,w*.08);
+    const cover=y>.52?1.42:1.04;
+    const topL=point(a,len*.53,axisY(.53),w*.25*cover);
+    const topR=point(a,len*.57,axisY(.57)-.003,-w*.23*cover);
+    fan(stem,topL,spine,underside,near,tip);fan(stem,spine,topR,underside,near,near);
+    fan(spine,topL,shootEnd,tip,near,shootTip);fan(spine,shootEnd,topR,near,shootTip,tip);
+    if(k<5)tube(stem,point(a,len*.78,axisY(.78)-.003),.005*(1-y),.0005,3);
     for(const side of [-1,1])for(let s=0;s<4;s++){
-     const d=.26+s*.155, spread=w*(.95-rng()*.25)*(1.18-.6*d);
-     const start=point(a,len*d,y+.012,side*w*.19);
-     const outer=point(a,len*(d+.12+rng()*.08),y-.025-(1-y)*.031*rng(),side*spread);
-     const ridge=point(a,len*(d+.06),y-.009,side*w*.77);
-     const fork=point(a,len*(d+.19),y-.021,side*w*.63);
-     fan(start,ridge,outer,near,near,tip);fan(start,outer,fork,near,tip,underside);
+     const d=.22+s*.146+(rng()-.5)*.064;
+     const breadth=w*(1.40-.81*d)*(.82+.44*rng())*cover;
+     const reach=.12+rng()*.12,drop=(.009+.040*rng())*(1-y)+.004;
+     const start=point(a,len*d,axisY(d),side*w*.04);
+     const end2=point(a,len*(d+reach),axisY(d+reach)-drop,side*breadth);
+     const r=d+reach*.47;
+     const shoulder=point(a,len*(r-.061),axisY(r)-drop*.26,side*breadth*.66);
+     const lower=point(a,len*(r+.073),axisY(r)-drop*.69,side*breadth*.52);
+     fan(start,shoulder,end2,near,tip,shootTip);
+     fan(start,end2,lower,shootShade,shootTip,underside);
     }
    }
   }

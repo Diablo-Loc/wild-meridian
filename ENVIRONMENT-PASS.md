@@ -97,3 +97,13 @@ was exported into Blender before and after: the new cliff now reads as a
 connected ridge rather than repeated cones, at the same 266,191 visible
 geometry triangles. The offline frame cannot validate WebGL appearance
 or frame rate. 22 Node tests pass; no live release.
+
+### Near spruce crowns · 20 December 08:45 ICT
+
+The nearest spruces now have irregular branch heights, narrow tapered
+shoots and hanging secondary sprays. Foliage stays fuller on the upper
+branches. Mid/far models, bark and root material, and per-tree triangle
+counts are unchanged. Comparing the same roots camera in Blender shows
+more gaps between shoots and fewer flat horizontal plates, though the
+crown is still stylized. Both offline frames have 318,620 visible
+geometry triangles. 23 Node tests pass. No WebGL validation or release.

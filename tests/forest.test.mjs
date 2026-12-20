@@ -26,3 +26,20 @@ test('LOD hysteresis handles crossing and teleporting in either direction',()=>{
  assert.equal(spruceLevel(450,1),1); assert.equal(spruceLevel(450,2),2);
  assert.equal(spruceLevel(700,0),2); assert.equal(spruceLevel(0,2),0);
 });
+
+test('close crowns use narrow sprays without increasing triangle count',()=>{
+ for(const seed of [72,7201,14330]){
+  const p=spruceGeometry(0,seed).foliage.attributes.position.array;
+  assert.equal(p.length/9,1204);
+  let projected=0,largest=0;
+  // Sum projected triangle areas, excluding the four leader triangles.
+  for(let i=0;i<p.length-36;i+=9){
+   const ax=p[i+3]-p[i],az=p[i+5]-p[i+2];
+   const bx=p[i+6]-p[i],bz=p[i+8]-p[i+2];
+   const area=Math.abs(ax*bz-az*bx)/2;
+   projected+=area;largest=Math.max(largest,area);
+  }
+  assert.ok(largest<.0012,'a broad plate has returned to the crown');
+  assert.ok(projected>.17&&projected<.23,'shoots must retain crown volume without becoming a sheet');
+ }
+});
