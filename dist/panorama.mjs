@@ -1,6 +1,7 @@
 // Local CC0 panorama: photographic distance layer only, never collision or a flat substitutes for traversable terrain.
-const img=new Image();img.src=new URL('./media/alps-horizon.webp',import.meta.url).href;
+let img; // Lazy: the 3D renderer never downloads a photographic horizon.
 export function photo(ctx,w,h,hor,F,yaw,day,dusk){
+ if(!img){img=new Image();img.src=new URL('./media/alps-horizon.webp',import.meta.url).href;}
  if(!img.complete||!img.naturalWidth||day<.04)return;
  let sw=img.naturalWidth,sh=img.naturalHeight;ctx.save();ctx.globalAlpha=.93*day;for(let sx=0;sx<w;sx+=8){let z=(sx+4-w/2)/F,a=Math.atan(z),u=((.22+(yaw+a)/(Math.PI*2))%1+1)%1,pu=u*sw;
  let camF=F/Math.cos(a),top=Math.max(0,hor-camF*1.25),srcTop=.5-Math.atan2(hor-top,camF)/Math.PI,srcBot=.5+.035;

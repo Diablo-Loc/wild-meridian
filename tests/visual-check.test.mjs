@@ -20,3 +20,11 @@ test('review poses are fixed, dry and explicitly opt-in',()=>{
  for(const key of ['x','z','yaw','pitch','clock'])assert.equal(shore[key],dusk[key]);
  assert.ok(dusk.hour>shore.hour&&stars.hour>dusk.hour&&stars.pitch>.3);
 });
+
+test('three bay review bearings share the same walk pose and dawn light',()=>{
+ const poses=['bay-north','bay-east','bay-west'].map(id=>visualCheck('?view='+id));
+ assert.deepEqual(poses.map(p=>Math.round(p.yaw*180/Math.PI)),[17,113,264]);
+ for(const pose of poses)for(const key of ['x','z','pitch','hour','clock','time','stop'])assert.equal(pose[key],poses[0][key]);
+ assert.equal(poses[0].stop,1);
+ assert.ok(poses[0].hour>6&&poses[0].hour<6.5);
+});

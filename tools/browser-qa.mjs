@@ -74,8 +74,12 @@ try {
   await capture('drive');await capture('roots');
   assert.notEqual(await capture('shore'),await capture('dusk'),'dusk did not change the scene');
   await capture('stars');
+  for(const view of ['bay-north','bay-east','bay-west']){
+   await capture(view);
+   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
+  }
+  console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
   await capture('shore');
-  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp')));
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
   async function chooseWeather(value,amount){

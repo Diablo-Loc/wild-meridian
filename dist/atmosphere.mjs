@@ -2,10 +2,8 @@ import * as T from './vendor/three.module.min.js';
 import {fogDensity} from './weather.mjs';
 import {WATER,smooth} from './world.mjs';
 import {lakeFragment,lakeUniforms} from './lake.mjs';
-const common=`
+export const skySource=`
 precision highp float;
-uniform sampler2D scenery;
-uniform float photoReady;
 uniform float clock;
 uniform vec3 sunDir;
 uniform float day;
@@ -16,15 +14,20 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i)
 float fb2(vec2 p){return .52*ns(p)+.26*ns(p*2.03+9.)+.135*ns(p*4.07)+.075*ns(p*8.12-3.);}
 vec3 sky(vec3 d) {
  float h=max(d.y,0.),nearHor=exp(-h*4.2),towards=clamp(dot(d,sunDir),0.,1.);
- vec3 zen=mix(vec3(.012,.023,.064),vec3(.20,.44,.64),day);
- vec3 hor=mix(vec3(.105,.14,.225),mix(vec3(.77,.84,.84),vec3(.98,.70,.48),dusk*(.35+.65*towards)),day);
+ vec3 zen=mix(vec3(.012,.023,.064),vec3(.24,.43,.60),day);
+ vec3 hor=mix(vec3(.105,.14,.225),mix(vec3(.70,.79,.83),vec3(.96,.72,.52),dusk*(.16+.84*towards*towards)),day);
  vec3 col=mix(zen,hor,nearHor);
  vec2 p=d.xz/(.20+h)*vec2(1.4,2.8)+vec2(clock*.0016,0);
  float clouds=smoothstep(.50,.745,fb2(p*3.+fb2(p*1.3)*1.4))*smoothstep(-.01,.12,d.y);
  col=mix(col,mix(vec3(.10,.12,.18),mix(vec3(.89,.92,.93),vec3(.99,.81,.68),dusk),day),clouds*(.71-.27*h));
  col+=vec3(1.,.64,.32)*exp((towards-1.)*40.)*day*.42;
  col=mix(col,vec3(1.,.97,.82),smoothstep(.99950,.99988,towards)*day);
- if(photoReady>.5 && day>.02){float U=fract(.22+atan(d.x,-d.z)/6.2831853),V=.50+asin(clamp(d.y,-1.,1.))/3.14159265;vec3 ph=texture2D(scenery,vec2(U,V)).rgb;ph=mix(ph,ph*vec3(1.09,.95,.86)+vec3(.038,.018,.0),dusk*.63);col=mix(col,ph,day*.94*smoothstep(-.07,.00,d.y));}
+ // Thin cirrus high above the actual terrain. World-direction coordinates
+ // are continuous all the way around; geometry defines every ridge silhouette.
+ vec2 high=(d.xz/(.24+h))*mat2(.90,-.43,.43,.90);
+ float wisps=fb2(high*vec2(4.0,10.4)+vec2(clock*.0011,3.));
+ float cirrus=smoothstep(.56,.76,wisps)*smoothstep(.065,.25,d.y);
+ col=mix(col,mix(vec3(.50,.63,.78),vec3(.86,.86,.80),day),cirrus*(.10+.19*day));
  float cloudDepth=fb2(d.xz/(.31+h)*2.1+vec2(clock*.0009,0.));
  vec3 veil=mix(vec3(.112,.145,.195),mix(vec3(.64,.70,.72),vec3(.77,.81,.81),cloudDepth),day);
  col=mix(col,veil,mist*(.48+.44*nearHor));
@@ -34,8 +37,7 @@ vec3 sky(vec3 d) {
 const vert=`varying vec3 wp;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
 export function addAtmo(scene){
  const u={clock:{value:0},sunDir:{value:new T.Vector3()},day:{value:1},dusk:{value:.5},mist:{value:0}};
- u.photoReady={value:0};u.scenery={value:new T.TextureLoader().load(new URL('./media/alps-horizon.webp',import.meta.url).href,()=>u.photoReady.value=1)};
- const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:u,vertexShader:vert,fragmentShader:common+`
+ const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:u,vertexShader:vert,fragmentShader:skySource+`
  varying vec3 wp; void main(){vec3 d=normalize(wp-cameraPosition),col=sky(d),base=col;
  if(day<.8 && d.y>0.){vec2 uv=vec2(atan(d.x,d.z),asin(d.y));float axis=dot(d,normalize(vec3(.47,-.50,.74)));
  float band=exp(-axis*axis*38.)*smoothstep(.01,.28,d.y);
@@ -49,7 +51,7 @@ export function addAtmo(scene){
  gl_FragColor=vec4(col,1.);}`});
  const dome=new T.Mesh(new T.SphereGeometry(6200,40,22),sm);dome.renderOrder=-20;dome.frustumCulled=false;scene.add(dome);
  const lake=lakeUniforms();
- const lakeMat=new T.ShaderMaterial({uniforms:{...u,...lake},vertexShader:vert,depthWrite:true,fragmentShader:lakeFragment(common)});
+ const lakeMat=new T.ShaderMaterial({uniforms:{...u,...lake},vertexShader:vert,depthWrite:true,fragmentShader:lakeFragment(skySource)});
  const water=new T.Mesh(new T.PlaneGeometry(5300,5300),lakeMat);water.rotation.x=-Math.PI/2;water.position.y=WATER;scene.add(water);
  const sun=new T.DirectionalLight(0xffe5bd,2),hemi=new T.HemisphereLight(0xcfe0ee,0x677048,2);scene.add(sun,hemi);
  let fogDay=new T.Color(),fogNight=new T.Color(0x29364d),fogCloud=new T.Color(),cloudDay=new T.Color(0xaebfc3),cloudNight=new T.Color(0x435065),warm=new T.Color(0xffbf82);

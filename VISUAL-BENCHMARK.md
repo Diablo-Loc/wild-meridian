@@ -66,3 +66,8 @@ First review: the shoreline boulder shapes read better, but the close
 needles and tall grass still resolve into visible triangle ribbons.
 The far headwall silhouette also reads as a series of smooth peaks;
 add irregular scree and break up the headwall before broadening the map.
+
+### Bến Sương: sky/terrain boundary
+- `?view=bay-north`, `?view=bay-east`, `?view=bay-west` use the same position and fixed dawn light, at 017°, 113° and 264°. These are matching bearings, not pixel-exact reconstructions.
+- The legacy 3D panorama used a wrapped longitude with an edge at 280.8°. Its edge pixels do not match; the edge is visible within the west pose. Its photographed mountains also competed with the modeled ridge. WebGL now uses directional clouds with no photo texture, letting modeled terrain define the horizon; lake and sky share that lighting source. The lightweight Canvas fallback retains its licensed panorama.
+- This resolves an inconsistent background layer, not the foreground terrain, trees or vehicle. A gameplay or non-uniform frame test is not an art acceptance test.
