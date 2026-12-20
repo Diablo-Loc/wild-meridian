@@ -1,0 +1,84 @@
+// Optional hosted test, outside the managed preview computer. No screenshots are uploaded.
+import {readFile,stat} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {createRequire} from 'node:module';
+import {extname,resolve,sep} from 'node:path';
+import assert from 'node:assert/strict';
+
+const require=createRequire(import.meta.url);
+const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
+const root=resolve('dist');
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
+const server=createServer(async(req,res)=>{
+ try{
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  const filename=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!filename.startsWith(root+sep)||!(await stat(filename)).isFile())throw Error('not found');
+  res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
+  res.end(await readFile(filename));
+ }catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port;
+let browser;
+try {
+ browser=await firefox.launch({headless:false});
+ console.log('Firefox',browser.version());
+ const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1});
+ const problems=[];
+ page.on('pageerror',e=>problems.push('PAGE '+e.message));
+ page.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status/i.test(m.text()))problems.push('RENDER '+m.text().slice(0,500));});
+ await page.goto(url+'/?qa=1&renderer=relief&view=drive');
+ await page.locator('#game[data-drawn="canvas"][data-draw-calls="0"]').waitFor({timeout:12000});
+ console.log('PASS forced Canvas does not pass the 3D check');
+ await page.goto('about:blank');
+ const capability=await page.evaluate(()=>{
+  const gl=document.createElement('canvas').getContext('webgl2');
+  if(!gl)return null;
+  const info=gl.getExtension('WEBGL_debug_renderer_info');
+  const name=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
+  return /llvmpipe|softpipe|swiftshader|software/i.test(name)?'software':name?'unspecified renderer':'unknown';
+ });
+ if(!capability){
+  console.log('BLOCKED runner returned no WebGL2 context with default browser settings');
+ }else{
+  console.log('WebGL2 available:',capability);
+  const capture=async view=>{
+   await page.goto(url+'/?qa=1&view='+view);
+   await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
+   if(view==='roots')await page.locator('#game[data-fir="ready"]').waitFor({timeout:12000});
+   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   const sampled=await page.evaluate(async b64=>{
+    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
+    const canvas=document.createElement('canvas');canvas.width=32;canvas.height=18;
+    const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,32,18);bitmap.close();
+    const colors=new Set(),rgb=context.getImageData(0,0,32,18).data;
+    for(let i=0;i<rgb.length;i+=4)colors.add((rgb[i]>>4)*256+(rgb[i+1]>>4)*16+(rgb[i+2]>>4));
+    return {colors:colors.size,signature:Array.from(rgb).join(',')};
+   },png.toString('base64'));
+   assert.ok(sampled.colors>9,view+' rendered a near-uniform canvas');
+   console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
+   return sampled.signature;
+  };
+  await capture('drive');await capture('roots');
+  assert.notEqual(await capture('shore'),await capture('dusk'),'dusk did not change the scene');
+  await page.goto(url+'/?qa=1');
+  await page.locator('#start').click();
+  await page.locator('#vehicle').click();
+  await page.locator('#game[data-qa-mode="drive"][data-drawn="webgl"]').waitFor({timeout:12000});
+  const original=await page.locator('#game').getAttribute('data-qa-z');
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(z=>Math.abs(Number(document.querySelector('#game').dataset.qaZ)-Number(z))>3,original,{timeout:14000});
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('Space');
+  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('#game').dataset.qaSpeed))<1,undefined,{timeout:12000});
+  await page.keyboard.up('Space');
+  await page.locator('#vehicle').click();
+  await page.locator('#game[data-qa-mode="walk"][data-drawn="webgl"]').waitFor({timeout:12000});
+  console.log('PASS entered vehicle, moved, braked and exited');
+ }
+ assert.deepEqual(problems,[]);
+} finally {
+ if(browser)await browser.close();
+ await new Promise(r=>server.close(r));
+}

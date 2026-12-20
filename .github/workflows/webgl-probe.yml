@@ -1,0 +1,24 @@
+name: One-off browser QA
+on:
+  push:
+    branches: [environment/braies-pass]
+    paths: [.github/workflows/webgl-probe.yml, tools/browser-qa.mjs]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Get stock Firefox from Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wm-qa" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install --with-deps firefox
+      - name: Probe WebGL2 and draw public code from loopback
+        run: WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/wm-qa/node_modules/playwright" xvfb-run -a node tools/browser-qa.mjs

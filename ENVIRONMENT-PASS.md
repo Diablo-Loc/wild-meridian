@@ -185,3 +185,15 @@ instead of five, with 8,408 more road triangles and no new asset download.
 27 tests pass. The grade regression test checks the actual triangular
 terrain cross-section at 23,000 on-road points. These are geometry checks,
 not real browser frame-rate verification. No production release.
+
+### Browser QA gate · 20 December 12:45 ICT
+
+An opt-in `?qa=1` signal distinguishes a configured Three.js renderer
+from a completed draw with nonzero calls and triangles. Fir readiness is
+separate from the renderer. The test probes a stock browser and accepts
+forced relief as a negative control, not 3D evidence. On a WebGL2-capable
+runner it checks canvas content at four fixed poses and exercises vehicle
+movement and braking separately. Diagnostic canvas captures stay in
+runner memory; no artifacts or private site are used. A runner without
+WebGL2 is reported as blocked rather than a graphical pass. No hardware
+performance claim or production release follows from this check alone.

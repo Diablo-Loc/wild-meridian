@@ -66,20 +66,21 @@ export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture}={}){
  fallback.add(new T.Mesh(g.foliage,leaf),new T.Mesh(g.bark,bark));
  fallback.scale.setScalar(height/1.012);plant.add(fallback);
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
- let attempt,detail,nearby=false;
+ let attempt,detail,nearby=false,readiness='idle';
  const update=(x,z)=> {
   const distance=Math.hypot(x-firPlant.x,z-firPlant.z);
   nearby=distance<(nearby?135:95);
   if(detail){detail.visible=nearby;fallback.visible=!nearby;}
   if(!attempt&&nearby){
+   readiness='loading';
    attempt=realAsset(fetchFn,loader).then(o=>{
-    if(!o)return false;
+    if(!o){readiness='fallback';return false;}
     o.scale.setScalar(height/o.geometry.boundingBox.max.y);
     detail=o;detail.visible=nearby;fallback.visible=!nearby;plant.add(detail);
-    return true;
-   }).catch(()=>false);
+    readiness='ready';return true;
+   }).catch(()=>{readiness='fallback';return false;});
   }
   return attempt;
  };
- return {update,plant};
+ return {update,plant,get readiness(){return readiness}};
 }
