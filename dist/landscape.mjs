@@ -108,11 +108,7 @@ function addLakesideWalk(scene){
  obj(new T.BoxGeometry(4.1,.105,.12),b0,cx,terrain(cx,rz)+.99,rz,deck);
 
 }
-export function makeCar(scene){const g=new T.Group(),chassis=mat(0xc7a678),dark=mat(0x262c30),chrome=mat(0x818580),glass=new T.MeshStandardMaterial({color:0x40545c,roughness:.23,metalness:.3}),lamp=new T.MeshStandardMaterial({color:0xffdab4,emissive:0xf6b778,emissiveIntensity:.55});
- const box=(w,h,d,x,y,z,ma)=>obj(new T.BoxGeometry(w,h,d),ma,x,y,z,g);
- box(2.06,.63,4.12,0,.84,0,chassis);box(1.9,.50,1.81,0,1.23,-.97,chassis);box(1.89,.98,1.94,0,1.59,.56,glass);box(1.97,.16,2.06,0,2.11,.58,chassis);for(const x of [-.98,.98]){for(const z of [-.39,.55,1.49])box(.09,.94,.1,x,1.61,z,chassis);box(.12,.17,.34,x*1.12,1.45,-.39,dark);box(.12,.12,1.92,x*1.08,.51,.2,dark)}box(2.09,.16,.22,0,.60,-2.04,chrome);box(2.09,.16,.22,0,.60,2.04,chrome);box(1.05,.25,.08,0,.96,-2.08,dark);
- let wheelG=new T.CylinderGeometry(.45,.45,.24,14);for(const x of [-1.04,1.04])for(const z of [-1.27,1.32]){let w=obj(wheelG,dark,x,.48,z,g);w.rotation.z=Math.PI/2;let hub=obj(new T.CylinderGeometry(.23,.23,.255,10),chrome,x,.48,z,g);hub.rotation.z=Math.PI/2}for(const x of [-.76,.76]){box(.40,.20,.09,x,1.03,-2.08,lamp);box(.30,.16,.08,x,1.00,2.08,mat(0xa33224))}
- const spare=obj(new T.CylinderGeometry(.39,.39,.19,14),dark,0,1.04,2.16,g);spare.rotation.x=Math.PI/2;for(const x of [-.64,.64])box(.06,.08,1.73,x,2.24,.55,dark);scene.add(g);return g}
+export {makeCar} from './vehicle.mjs';
 export function makeHiker(scene){let g=new T.Group(),coat=mat(0xbf6745),skin=mat(0xb7876b),dark=mat(0x39474c),pack=mat(0x68704c);obj(new T.SphereGeometry(.17,12,9),skin,0,1.62,0,g);obj(new T.SphereGeometry(.19,12,9,0,Math.PI*2,0,1.55),dark,0,1.66,0,g);obj(new T.CapsuleGeometry(.195,.30,3,9),coat,0,1.15,0,g);obj(new T.BoxGeometry(.35,.44,.18),pack,0,1.23,.20,g);
  let legs=[],arms=[];for(let s of [-1,1]){let hip=new T.Group();hip.position.set(s*.12,.92,0);g.add(hip);obj(new T.CapsuleGeometry(.095,.58,3,7),dark,0,-.41,0,hip);obj(new T.BoxGeometry(.16,.13,.28),dark,0,-.79,-.035,hip);legs.push(hip);let sh=new T.Group();sh.position.set(s*.23,1.40,0);g.add(sh);obj(new T.CapsuleGeometry(.075,.39,3,7),coat,0,-.24,0,sh);arms.push(sh)}g.userData.step=(t,p)=>{for(let i=0;i<2;i++){legs[i].rotation.x=Math.sin(t+i*Math.PI)*.58*p;arms[i].rotation.x=-legs[i].rotation.x*.73}};scene.add(g);return g}
 

@@ -2,11 +2,11 @@
 // This is neither a browser renderer nor an alternative release path.
 import * as T from '../dist/vendor/three.module.min.js';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {createLand} from '../dist/landscape.mjs';
+import {createLand,makeCar} from '../dist/landscape.mjs';
 import {visualCheck} from '../dist/visual-check.mjs';
 import {addShoreFir,decodeFir,firPlant,newFirMaterial} from '../dist/fir.mjs';
 import {spruceGeometry} from '../dist/forest.mjs';
-import {terrain,WATER} from '../dist/world.mjs';
+import {terrain,WATER,roadX,spawn} from '../dist/world.mjs';
 
 const [, , name, dest, study]=process.argv, pose=visualCheck(new URLSearchParams({view:name}));
 const grove=study==='grove'&&name?.startsWith('bay-');
@@ -17,6 +17,15 @@ const aim=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos
 const cam=new T.PerspectiveCamera(67,16/9,.12,10500);
 cam.position.set(...at);cam.lookAt(...at.map((v,i)=>v+aim[i]*100));cam.updateMatrixWorld(true);
 const scene=new T.Scene(), stats=createLand(scene);stats.updateForest(x,z);
+if(name==='bay-car'){
+ const car=makeCar(scene),parked=spawn(pose.stop),z=parked.z+3,x=roadX(z)+1;
+ car.position.set(x,terrain(x,z)+.12,z);car.rotation.y=-Math.atan((roadX(z-5)-roadX(z))/5);
+ for(const mesh of car.children){
+  if(!mesh.name)mesh.name='Legacy wagon part';
+  if(mesh.material.vertexColors&&mesh.geometry.attributes.color===undefined)throw Error('Vehicle grade missing vertex colors');
+ }
+}
+
 const water=new T.Mesh(new T.PlaneGeometry(5300,5300),new T.MeshStandardMaterial({color:0x32655e,roughness:.19}));
 water.name='Water placeholder';water.position.y=WATER;water.rotation.x=-Math.PI/2;scene.add(water);scene.updateMatrixWorld(true);
 // A fixed off-trail planting for the same-height A/B comparison, not live content.
@@ -92,7 +101,7 @@ scene.traverseVisible(mesh=>{
  tri.count+=(g.index?.count??n)/3*instanceRows.length;
  meshGroups.push({name:mesh.name||g.type,positions:coords(a,'position'),index:g.index?Array.from(g.index.array):null,
   colors:m.vertexColors?coords(a,'color'):null,uv:coords(a,'uv'),base:m.color?.toArray()??[1,1,1],
-  texture,roughness:m.roughness,instanceRows,smooth:n===66049||m.name.startsWith('fir:')||mesh.name==='Alpine ridges'});
+  texture,roughness:m.roughness,instanceRows,smooth:n===66049||m.name.startsWith('fir:')||mesh.name==='Alpine ridges'||mesh.name.startsWith('Wagon finish')});
 });
 writeFileSync(dest,JSON.stringify({pose,at,aim,hour,meshGroups,planting}));
 console.log(JSON.stringify({view:name,groups:meshGroups.length,objects:meshGroups.reduce((a,g)=>a+g.instanceRows.length,0),triangles:tri.count}));
