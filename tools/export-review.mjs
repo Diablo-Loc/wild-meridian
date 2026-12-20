@@ -4,12 +4,13 @@ import * as T from '../dist/vendor/three.module.min.js';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {createLand} from '../dist/landscape.mjs';
 import {visualCheck} from '../dist/visual-check.mjs';
-import {decodeFir,firPlant,newFirMaterial} from '../dist/fir.mjs';
+import {addShoreFir,decodeFir,firPlant,newFirMaterial} from '../dist/fir.mjs';
 import {spruceGeometry} from '../dist/forest.mjs';
 import {terrain,WATER} from '../dist/world.mjs';
 
 const [, , name, dest, study]=process.argv, pose=visualCheck(new URLSearchParams({view:name}));
-if(!pose||!dest||(study&&(!['procedural','fir','packed'].includes(study)||name!=='roots')))throw Error('Usage: node tools/export-review.mjs <pose> <output.json> [procedural|fir|packed for roots only]');
+const grove=study==='grove'&&name?.startsWith('bay-');
+if(!pose||!dest||(study&&!grove&&(!['procedural','fir','packed'].includes(study)||name!=='roots')))throw Error('Usage: node tools/export-review.mjs <pose> <output.json> [procedural|fir|packed for roots; grove for bay views]');
 const {x,z,yaw,pitch,hour}=pose;
 const at=[x,terrain(x,z)+1.76,z];
 const aim=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
@@ -20,7 +21,27 @@ const water=new T.Mesh(new T.PlaneGeometry(5300,5300),new T.MeshStandardMaterial
 water.name='Water placeholder';water.position.y=WATER;water.rotation.x=-Math.PI/2;scene.add(water);scene.updateMatrixWorld(true);
 // A fixed off-trail planting for the same-height A/B comparison, not live content.
 const {x:px,z:pz,height,rotation}=firPlant,py=terrain(px,pz);
-const planting=study?{kind:study,at:[px,py,pz],height,rotation}:null;
+if(grove){
+ const src=readFileSync(new URL('../dist/media/fir/tree.bin',import.meta.url));
+ const firs=addShoreFir(scene,{fetchFn:async()=>new Response(src),loadTexture:async()=>new T.Texture()});
+ if(!await firs.update(x,z))throw Error('Failed to load packed review foliage');
+ // Split the shared, grouped geometry into the two material passes expected
+ // by the offline mesh export. This affects QA only, not game draw calls.
+ for(const plant of firs.plants){
+  const detail=plant.children[1];
+  if(!detail.visible)continue;
+  for(const part of detail.geometry.groups){
+   const g=detail.geometry.clone();g.clearGroups();
+   g.setIndex(new T.BufferAttribute(detail.geometry.index.array.slice(part.start,part.start+part.count),1));
+   const mesh=new T.Mesh(g,detail.material[part.materialIndex]);
+   mesh.name='Bay Grove specimen';
+   mesh.scale.copy(detail.scale);plant.add(mesh);
+  }
+  detail.visible=false;
+ }
+ scene.updateMatrixWorld(true);
+}
+const planting=study&&!grove?{kind:study,at:[px,py,pz],height,rotation}:null;
 if(study==='procedural'){
  const g=spruceGeometry(0,72),scale=height/1.012;
  const crown=new T.Mesh(g.foliage,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));

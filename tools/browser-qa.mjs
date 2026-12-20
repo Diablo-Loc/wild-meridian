@@ -65,7 +65,7 @@ try {
   const capture=async view=>{
    await page.goto(url+'/?qa=1&view='+view);
    await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
-   if(view==='roots')await page.locator('#game[data-fir="ready"]').waitFor({timeout:12000});
+   if(view==='roots'||view.startsWith('bay-'))await page.locator('#game[data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:12000});
    if(view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
    const sampled=await sampleFrame();
    assert.ok(sampled.colors>(view==='stars'?2:9),view+' rendered a near-uniform canvas');
@@ -130,6 +130,20 @@ try {
   }
   await page.unroute('**/landscape.mjs',hideRidges);
   assert.ok(ridgeViews>=2,'new ridges appear in fewer than two bay headings');
+  const failFoliage=route=>route.abort();
+  await page.route('**/media/fir/tree.bin',failFoliage);
+  for(const view of ['bay-north','bay-east']){
+   await page.goto(url+'/?qa=1&view='+view);
+   await page.locator('#game[data-drawn="webgl"][data-fir="fallback"][data-qa-firs="0"]').waitFor({timeout:15000});
+   const archivedTree=await sampleFrame(),licensedTree=terrainFrames.get(view);
+   const changed=archivedTree.pixels.reduce((sum,v,i)=>sum+(i%4===3?0:Math.abs(v-licensedTree.pixels[i])),0)/(archivedTree.pixels.length*.75);
+   console.log('Same-pose grove contribution at',view+':',changed.toFixed(2));
+   assert.ok(changed>.65&&archivedTree.colors>12,'grove did not change the rendered view or the fallback failed');
+   assert.ok(Math.abs(band(archivedTree,0,2)-band(licensedTree,0,2))<8,'foreground grove unexpectedly obscures the upper sky');
+  }
+  await page.unroute('**/media/fir/tree.bin',failFoliage);
+  console.log('PASS four nearby fir specimens with an intact offline fallback');
+
   console.log("PASS visible ridge geometry in",ridgeViews,"of",bays.length,"fixed views");
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');

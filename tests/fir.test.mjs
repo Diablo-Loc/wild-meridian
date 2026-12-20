@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import * as T from '../dist/vendor/three.module.min.js';
-import {addShoreFir,decodeFir,firPlant} from '../dist/fir.mjs';
+import {addShoreFir,decodeFir,firPlant,shoreGrove} from '../dist/fir.mjs';
 import {lakeWalk,roadX,terrain,WATER} from '../dist/world.mjs';
 
 const url=(f)=>new URL('../dist/media/fir/'+f,import.meta.url);
@@ -39,9 +39,23 @@ test('only requests the fir nearby and preserves fallback on failure',async()=>{
  const [backup,detail]=sample.plant.children;
  assert.ok(detail.isMesh&&detail.visible&&!backup.visible);
  assert.equal(detail.material[1].alphaTest,.46);
+ assert.equal(sample.visibleDetail,4);
+ assert.equal(sample.plants.length,4);
+ for(const g of sample.plants){
+  assert.equal(g.children[1].geometry,detail.geometry,'mesh data must be shared');
+  assert.equal(g.children[1].material[1].map,detail.material[1].map,'foliage maps must be shared');
+ }
+ assert.equal(shoreGrove.length,3);
+ for(const p of shoreGrove){
+  assert.ok(terrain(p.x,p.z)>WATER+1);
+  assert.ok(Math.abs(p.x-roadX(p.z))>10);
+  assert.ok(Math.min(...lakeWalk().map(q=>Math.hypot(p.x-q.x,p.z-q.z)))>5);
+ }
+ assert.ok(4*detail.geometry.index.count/3<34000);
  sample.update(0,0);assert.ok(!detail.visible&&backup.visible);
  assert.equal(await sample.update(firPlant.x,firPlant.z),true);assert.equal(requests.length,1);
  const broken=addShoreFir(scene,{fetchFn:async()=>new Response('',{status:404}),loadTexture});
  assert.equal(await broken.update(firPlant.x,firPlant.z),false);
  assert.equal(broken.plant.children[0].children.length,2);
+ assert.equal(broken.visibleDetail,0);assert.ok(broken.plants.every(p=>p.children[0].visible));
 });

@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roa
 import {addRoad,roadGroundGrader} from './road.mjs';
 import {surface} from './materials.mjs';
 import {addRidges} from './ridges.mjs';
+import {shoreGrove} from './fir.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
 import {tuftGeometry,shoreTufts} from './understory.mjs';
 import {buildForest} from './forest.mjs';
@@ -27,13 +28,15 @@ export function createLand(scene){
  for(let i=0;i<9600;i++)place((rand()*2-1)*HALF,(rand()*2-1)*HALF);for(let i=0;i<1400;i++){let z=(rand()*2-1)*2100;place(roadX(z)+(rand()<.5?-1:1)*(12+rand()*126),z)}
  // Open up the footpath and lake view, frame it with asymmetrical groups
  // rather than random stems on the deck or an evenly planted avenue.
- const start=lakeWalk()[0];
+ const start=lakeWalk()[0], groveRoots=[];
  for(const [dx,dz,h,r] of [
   [6,-8,14,1.3],[11,-15,18,2.6],[14,-20,10,4.2],[3,-24,16,5.8],
   [6,11,10,3.7],[10,17,15,5.2],[17,20,12,1.7],[8,24,18,4.8],
  ]){
   const x=start.x+dx,z=start.z+dz,y=terrain(x,z);
-  if(y>WATER+1)trees.push([x,y-.015,z,h,r,h,.88+.12*Math.sin(r)]);
+  const replaced=shoreGrove.find(p=>p.dx===dx&&p.dz===dz);
+  if(replaced)groveRoots.push(rootContact([x,y,z,replaced.height,r]));
+  else if(y>WATER+1)trees.push([x,y-.015,z,h,r,h,.88+.12*Math.sin(r)]);
  }
  const forest=buildForest(scene,trees);
  forest.update(roadX(stops[0].z),stops[0].z);
@@ -47,7 +50,7 @@ export function createLand(scene){
   rocks.push([x,y,z,r,turn,sy,tint]);
  }
  rocks.push(...nearShore);
- const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact)]);
+ const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact),...groveRoots]);
  applyGroundContact(groundMaterial,contact);
  applyGroundDetail(groundMaterial);
  const strata=surface('mossy_rock',{color:0xd8d4be,relief:.54,vertexColors:true});

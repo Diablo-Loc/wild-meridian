@@ -1,11 +1,19 @@
-// One licensed sapling beside Bến Sương; original Blender and source maps are not served.
+// One shared CC0 fir geometry for the close Bến Sương grove.
 import * as T from './vendor/three.module.min.js';
 import {spruceGeometry} from './forest.mjs';
-import {terrain} from './world.mjs';
+import {lakeWalk,terrain} from './world.mjs';
 import {surface} from './materials.mjs';
 const BASE=new URL('./media/fir/',import.meta.url);
 const urls=['tree.bin','bark.webp','needles.webp'].map(path=>new URL(path,BASE));
 export const firPlant=Object.freeze({x:-288.96875,z:-92.00503204678313,height:4.45,rotation:.83});
+// The three silhouettes in the road and lake views are authored separately.
+const trail=lakeWalk()[0];
+export const shoreGrove=Object.freeze([
+ {dx:3,dz:-24,height:10.7,rotation:5.8,width:1.13,tint:1},
+ {dx:6,dz:11,height:7.6,rotation:3.7,width:1.04,tint:.91},
+ {dx:10,dz:17,height:10.1,rotation:5.2,width:.92,tint:.96},
+].map(p=>Object.freeze({...p,x:trail.x+p.dx,z:trail.z+p.dz})));
+const plants=[{...firPlant,width:1,tint:1},...shoreGrove];
 const meshBytes=240*1024;
 export function decodeFir(buffer) {
  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<16||buffer.byteLength>meshBytes)throw Error('Invalid fir mesh size');
@@ -55,32 +63,44 @@ async function realAsset(fetchFn,loadTexture){
   return null;
  }
  const [geometry,bark,needles]=results.map(r=>r.value);
- return new T.Mesh(geometry,newFirMaterial(bark,needles));
+ return {geometry,material:newFirMaterial(bark,needles)};
 }
 export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture}={}){
- const plant=new T.Group(),{x,z,height,rotation}=firPlant;
- plant.position.set(x,terrain(x,z),z);plant.rotation.y=rotation;scene.add(plant);
- const g=spruceGeometry(0,72),fallback=new T.Group();
+ const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  const leaf=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
  const bark=surface('pine_bark',{color:0xad9f89,relief:.6});
- fallback.add(new T.Mesh(g.foliage,leaf),new T.Mesh(g.bark,bark));
- fallback.scale.setScalar(height/1.012);plant.add(fallback);
- const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
- let attempt,detail,nearby=false,readiness='idle';
+ const entries=plants.map(({x,z,height,rotation,width,tint},i)=>{
+  const plant=new T.Group(),fallback=new T.Group(),g=spruceGeometry(0,72+i*7129);
+  plant.name='Bến Sương fir '+(i+1);
+  plant.position.set(x,terrain(x,z),z);plant.rotation.y=rotation;scene.add(plant);
+  fallback.add(new T.Mesh(g.foliage,leaf),new T.Mesh(g.bark,bark));
+  fallback.scale.set(height*width/1.012,height/1.012,height*width/1.012);plant.add(fallback);
+  return {x,z,height,width,tint,plant,fallback,nearby:false,detail:null};
+ });
+ let attempt,readiness='idle';
+ const sync=e=>{if(e.detail){e.detail.visible=e.nearby;e.fallback.visible=!e.nearby;}};
  const update=(x,z)=> {
-  const distance=Math.hypot(x-firPlant.x,z-firPlant.z);
-  nearby=distance<(nearby?135:95);
-  if(detail){detail.visible=nearby;fallback.visible=!nearby;}
-  if(!attempt&&nearby){
+  for(const e of entries){
+   const distance=Math.hypot(x-e.x,z-e.z);
+   e.nearby=distance<(e.nearby?135:95);sync(e);
+  }
+  if(!attempt&&entries.some(e=>e.nearby)){
    readiness='loading';
    attempt=realAsset(fetchFn,loader).then(o=>{
     if(!o){readiness='fallback';return false;}
-    o.scale.setScalar(height/o.geometry.boundingBox.max.y);
-    detail=o;detail.visible=nearby;fallback.visible=!nearby;plant.add(detail);
+    const tinted=new Map();
+    const materialsFor=t=>{if(t===1)return o.material;if(!tinted.has(t))tinted.set(t,o.material.map(m=>{const d=m.clone();d.color.setScalar(t);return d;}));return tinted.get(t);};
+    for(const e of entries){
+     e.detail=new T.Mesh(o.geometry,materialsFor(e.tint));
+     const scale=e.height/o.geometry.boundingBox.max.y;
+     e.detail.scale.set(scale*e.width,scale,scale*e.width);
+     e.plant.add(e.detail);sync(e);
+    }
     readiness='ready';return true;
    }).catch(()=>{readiness='fallback';return false;});
   }
   return attempt;
  };
- return {update,plant,get readiness(){return readiness}};
+ return {update,plant:entries[0].plant,plants:entries.map(e=>e.plant),get readiness(){return readiness},
+  get visibleDetail(){return entries.filter(e=>e.detail?.visible).length;}};
 }
