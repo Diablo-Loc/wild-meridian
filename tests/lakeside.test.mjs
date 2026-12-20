@@ -14,7 +14,6 @@ test('a continuous dry footpath descends from the road to the shore',()=>{
   assert.ok(Math.abs(points[i].y-points[i-1].y)/Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z)<.2);
  }
  assert.ok(roadHeight(635)>roadHeight(LAKE_WALK_Z)+35);
- assert.ok(terrain(1120,-420)>WATER+400);
 });
 
 test('all nine local material maps are bounded WebPs from recorded CC0 sources',()=>{

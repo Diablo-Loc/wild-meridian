@@ -85,3 +85,15 @@ A Blender still at the identical roots camera confirms the large blades
 no longer stand above the stones in the foreground. This is a geometry check,
 not a WebGL frame; the near tree shapes and across-lake headwall still need
 work. 20 Node tests pass. No production deployment.
+
+### East headwall · 20 December 07:45 ICT
+
+Across the lake, three similar pointed profiles give way to a continuous
+dolomite escarpment with an uneven crest, saddles, stepped rock faces,
+gullies and a gentler slope below the cliff. The change uses existing terrain
+vertices and materials; its color layers depend on slope and elevation.
+The footpath and western lake bank are untouched. The same Bến Sương pose
+was exported into Blender before and after: the new cliff now reads as a
+connected ridge rather than repeated cones, at the same 266,191 visible
+geometry triangles. The offline frame cannot validate WebGL appearance
+or frame rate. 22 Node tests pass; no live release.

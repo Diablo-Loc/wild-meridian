@@ -24,17 +24,57 @@ export function basin(x,z){
  const u=(x-325)/608,v=(z+120)/928,angle=Math.atan2(v,u);
  return Math.hypot(u+v*.11,v)+.068*Math.sin(3*angle+.6)+.042*Math.sin(6*angle+1.8)+.020*Math.sin(13*angle);
 }
+// West-facing escarpment profiles along strike: crest X, crest relief, and face width.
+const headwallSections=[
+ [-1500,1430,0,350],[-1310,1460,220,405],[-1170,1450,460,399],
+ [-1040,1410,519,369],[-891,1400,498,350],[-736,1390,485,340],
+ [-650,1375,388,300],[-594,1380,427,306],[-484,1415,455,326],
+ [-397,1430,467,334],[-311,1458,382,330],[-258,1460,377,330],
+ [-181,1480,398,340],[-70,1515,396,343],[90,1553,342,370],
+ [170,1575,365,385],[255,1600,314,396],[395,1580,202,415],
+ [505,1550,153,392],[680,1520,0,440],
+];
+const sectionFade=(x)=>smooth(940,1075,x);
+const alongStrike=(z)=>smooth(-1500,-1310,z)*(1-smooth(505,680,z));
+function headwall(x,z){
+ if(x<=940||z<=-1500||z>=680)return 0;
+ let i=0;while(z>headwallSections[i+1][0])i++;
+ const [z0,x0,h0,w0]=headwallSections[i],[z1,x1,h1,w1]=headwallSections[i+1];
+ const t=(z-z0)/(z1-z0),base= mix(x0,x1,t),width=mix(w0,w1,t);
+ const relief=mix(h0,h1,t)+(fb(x/120+4,z/66)-.5)*39*smooth(0,145,mix(h0,h1,t));
+ const crest=base+22*(fb(x/150,z/75)-.5)+12*Math.sin(z*.015);
+ const across=(x-crest)/width;
+ if(across>0){
+  const down=1-smooth(0,1.55,across);
+  return relief*down*(.83+.17*down);
+ }
+ // Gentle talus apron, two resistant steps, then a broken upper cap.
+ const u=1+across,apron=.31*smooth(0,.64,u);
+ const terrace=.32*smooth(.47,.65,u)+.26*smooth(.76,.89,u)+.11*smooth(.93,1,u);
+ const ravine=(.09+.10*fb(x/78,z/49))*Math.pow(.5+.5*Math.sin(z*.045+u*3.8),3)*smooth(.20,.47,u)*(1-smooth(.79,1,u));
+ return relief*(apron+terrace-ravine);
+}
+export function dolomiteColorWeight(x,y,z,slope){
+ const east=sectionFade(x)*smooth(-1490,-1260,z)*(1-smooth(415,650,z));
+ const seam=(y+z*.045+10*noise(x/160,z/210))/49;
+ const pulse=1-smooth(.08,.27,Math.abs(seam-Math.round(seam)));
+ return east*smooth(77,157,y)*(.28+.62*smooth(.32,1.32,slope))*
+  (.70-.30*pulse+.13*fb(x/125,z/91));
+}
 const cliffs=[[1120,-420,325,640,510],[1430,-925,390,720,714],[1650,-90,520,880,565],[820,-1260,345,520,420],[-1340,-445,395,740,265],[-1470,890,455,690,295]];
 function natural(x,z){
  const b=basin(x,z),n=fb(x/190+37,z/190-11),east=smooth(240,1150,x),ridge=smooth(.78,1.82,b);
  let h=1+12*n+ridge*(41+72*n)+Math.max(smooth(1080,2160,Math.abs(x)),smooth(1110,2070,Math.abs(z)))*(16+225*n);
- for (const [cx,cz,rx,rz,pk] of cliffs){
+ const replacement=sectionFade(x)*alongStrike(z);
+ for (let i=0;i<cliffs.length;i++){
+  const [cx,cz,rx,rz,pk]=cliffs[i];
   const xx=(x-cx)/rx,zz=(z-cz)/rz;
   const d=Math.hypot(xx,zz+.21*xx);
   const face=Math.max(0,1-d)**1.36;
   const grooves=(.84+.22*fb(x/43+z/181,z/130)+.045*Math.sin(x*.10+z*.024));
-  h+=pk*face*grooves;
+  h+=pk*face*grooves*(i<3?1-replacement:1);
  }
+ h+=headwall(x,z)*replacement;
  // The southern approach climbs out of the basin and acquires a readable descent.
  h+=122*smooth(530,1270,z)*smooth(-280,-1000,x)*(.76+.30*n);
  return h;
