@@ -1,5 +1,5 @@
 // Optional hosted test, outside the managed preview computer. No screenshots are uploaded.
-import {readFile,stat,mkdtemp,rm,copyFile} from 'node:fs/promises';
+import {readFile,stat,mkdtemp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
@@ -10,29 +10,28 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
-// Public source matching released v3, with the same fixed review camera.
+// Exact public runtime matching released v4. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
-const publishedV3='91e057399620c724531848c91c8ca0d9f4e268d2';
-let v3Root,v3Temp;
+const publishedV4='0b19d68aa71846eea281c26b32978542a0e03f28';
+let v4Root,v4Temp;
 if(process.env.GITHUB_ACTIONS==='true'){
- v3Temp=await mkdtemp(resolve(tmpdir(),'wm-v3-'));
+ v4Temp=await mkdtemp(resolve(tmpdir(),'wm-v4-'));
  try{
-  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV3],{timeout:45000,stdio:['ignore','ignore','pipe']});
-  const bytes=execFileSync('git',['archive',publishedV3,'dist'],{maxBuffer:16*1024*1024});
-  execFileSync('tar',['-xf','-','-C',v3Temp],{input:bytes,timeout:15000});
-  v3Root=resolve(v3Temp,'dist');
-  await copyFile(resolve(root,'visual-check.mjs'),resolve(v3Root,'visual-check.mjs'));
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV4],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  const bytes=execFileSync('git',['archive',publishedV4,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v4Temp],{input:bytes,timeout:15000});
+  v4Root=resolve(v4Temp,'dist');
  }catch(e){
-  await rm(v3Temp,{recursive:true,force:true});throw e;
+  await rm(v4Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v3/'),base=released?v3Root:root;
+  const released=path.startsWith('/released-v4/'),base=released?v4Root:root;
   if(!base)throw Error('not found');
-  const pathname=released?path.slice('/released-v3'.length):path;
+  const pathname=released?path.slice('/released-v4'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
   if(!filename.startsWith(base+sep)||!(await stat(filename)).isFile())throw Error('not found');
   res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
@@ -104,20 +103,6 @@ try {
    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
   }
   console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
-  if(v3Root){
-   let different=0;
-   for(const view of bays){
-    await page.goto(url+'/released-v3/?qa=1&view='+view);
-    await page.locator('#game[data-drawn="webgl"][data-fir="ready"]').waitFor({timeout:15000});
-    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp')&&r.responseEnd>0));
-    const old=await sampleFrame(),now=terrainFrames.get(view);
-    const delta=old.pixels.reduce((sum,v,i)=>sum+(i%4===3?0:Math.abs(v-now.pixels[i])),0)/(old.pixels.length*.75);
-    console.log('Cumulative WebGL v3 comparison at',view+':',delta.toFixed(2),'mean RGB difference');
-    if(delta>5)different++;
-   }
-   assert.equal(different,bays.length,'new horizon and foreground did not change all three release views');
-  }
-
   const legacyTerrain=async route=>{
    const res=await route.fetch();
    // Restore only the old terrain albedo to isolate it from the new sky.
@@ -262,6 +247,33 @@ try {
   }
   console.log('Same-pose west meadow contribution:',cells,'foreground pixels across',rows.size,'rows');
   assert.ok(cells>=24&&rows.size>=4,'the meadow is not visible across the west foreground');
+  if(v4Root){
+   // Each region covers the actual changed subject, not the mostly fixed sky.
+   const regions={'bay-north':[12,32,0,12],'bay-east':[0,32,3,12]};
+   for(const view of bays){
+    await page.goto(url+'/released-v4/?qa=1&view='+view);
+    await page.locator('#game[data-drawn="webgl"][data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:15000});
+    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
+    if(view==='bay-west'){
+     const before=await westRoi();
+     let changed=0;
+     for(let i=0;i<before.length;i+=4){
+      const rgb=[0,1,2].reduce((sum,c)=>sum+Math.abs(before[i+c]-plantedWest[i+c]),0)/3;
+      if(rgb>4)changed++;
+     }
+     console.log('Exact v4 comparison at',view+':',changed,'changed foreground cells');
+     assert.ok(changed>=24,'released v4 and current west foreground match');
+     continue;
+    }
+    const [x0,x1,y0,y1]=regions[view], before=await sampleFrame(), after=terrainFrames.get(view);
+    let delta=0,count=0;
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)for(let c=0;c<3;c++){
+     const i=(y*32+x)*4+c;delta+=Math.abs(before.pixels[i]-after.pixels[i]);count++;
+    }
+    console.log('Exact v4 comparison at',view+':',(delta/count).toFixed(2),'mean RGB within the review region');
+    assert.ok(delta/count>.6,'released v4 and current regional render match at '+view);
+   }
+  }
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
@@ -404,5 +416,5 @@ try {
 } finally {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
- if(v3Temp)await rm(v3Temp,{recursive:true,force:true});
+ if(v4Temp)await rm(v4Temp,{recursive:true,force:true});
 }
