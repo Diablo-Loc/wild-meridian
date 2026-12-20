@@ -4,8 +4,8 @@ import {fb,noise,smooth} from './world.mjs';
 // Original alpine silhouette: long saddles between a few broad rock masses,
 // with narrower buttresses on their faces. Geometry is scenery only.
 const bands=[
- {r:2240,span:1620,base:287,phase:0,peaks:[[18,430,15],[66,255,11],[115,735,20],[156,325,12],[205,655,27],[271,476,21],[325,288,13]]},
- {r:3420,span:1840,base:480,phase:11,peaks:[[5,445,20],[46,410,17],[88,510,14],[145,532,24],[192,550,18],[248,590,22],[303,575,22],[343,310,11]]},
+ {r:2240,span:1620,base:250,phase:0,peaks:[[352,680,10],[36,510,11],[65,300,11],[97,470,10],[131,772,13],[161,320,11],[205,645,22],[259,595,14],[289,430,13],[324,285,11]]},
+ {r:3420,span:1840,base:390,phase:11,peaks:[[4,660,12],[49,445,11],[77,350,10],[109,625,12],[150,525,14],[192,550,18],[240,645,16],[284,470,14],[317,480,13],[345,340,10]]},
 ];
 const tau=Math.PI*2,crest=.76,segments=352,steps=29;
 const soil=new T.Color(0x45564c),shade=new T.Color(0x636a62),limestone=new T.Color(0xa69d89),snow=new T.Color(0xd8dbd5);

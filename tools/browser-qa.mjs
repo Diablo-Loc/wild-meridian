@@ -130,6 +130,7 @@ try {
   }
   await page.unroute('**/landscape.mjs',hideRidges);
   assert.ok(ridgeViews>=2,'new ridges appear in fewer than two bay headings');
+  console.log("PASS visible ridge geometry in",ridgeViews,"of",bays.length,"fixed views");
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
