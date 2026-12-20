@@ -50,10 +50,7 @@ try {
   console.log('BLOCKED runner returned no WebGL2 context with default browser settings');
  }else{
   console.log('WebGL2 available:',capability);
-  const capture=async view=>{
-   await page.goto(url+'/?qa=1&view='+view);
-   await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
-   if(view==='roots')await page.locator('#game[data-fir="ready"]').waitFor({timeout:12000});
+  const sampleFrame=async()=>{
    const png=await page.locator('#world canvas').screenshot({timeout:16000});
    const sampled=await page.evaluate(async b64=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
@@ -61,8 +58,15 @@ try {
     const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,32,18);bitmap.close();
     const colors=new Set(),rgb=context.getImageData(0,0,32,18).data;
     for(let i=0;i<rgb.length;i+=4)colors.add((rgb[i]>>4)*256+(rgb[i+1]>>4)*16+(rgb[i+2]>>4));
-    return {colors:colors.size,signature:Array.from(rgb).join(',')};
+    return {colors:colors.size,pixels:Array.from(rgb),signature:Array.from(rgb).join(',')};
    },png.toString('base64'));
+   return sampled;
+  };
+  const capture=async view=>{
+   await page.goto(url+'/?qa=1&view='+view);
+   await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
+   if(view==='roots')await page.locator('#game[data-fir="ready"]').waitFor({timeout:12000});
+   const sampled=await sampleFrame();
    assert.ok(sampled.colors>(view==='stars'?2:9),view+' rendered a near-uniform canvas');
    console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
    return sampled.signature;
@@ -70,6 +74,26 @@ try {
   await capture('drive');await capture('roots');
   assert.notEqual(await capture('shore'),await capture('dusk'),'dusk did not change the scene');
   await capture('stars');
+  await capture('shore');
+  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp')));
+  const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
+  const clear=await sampleFrame();
+  async function chooseWeather(value,amount){
+   await page.locator('#menuBtn').click();
+   await page.locator('#weatherSelect').selectOption(value);
+   await page.locator('#close').click();
+   await page.locator('#game[data-drawn="webgl"][data-qa-mist="'+amount+'"]').waitFor({timeout:8000});
+   assert.equal(await scene.getAttribute('data-qa-x'),location);
+   return await sampleFrame();
+  }
+  const mist=await chooseWeather('mist','1.00');
+  const restored=await chooseWeather('clear','0.00');
+  const difference=(a,b)=>a.pixels.reduce((sum,x,i)=>sum+(i%4===3?0:Math.abs(x-b.pixels[i])),0)/(a.pixels.length*.75);
+  const changed=difference(clear,mist),restoredDelta=difference(clear,restored);
+  console.log('Same-camera mean RGB difference, fog and clear again:',changed.toFixed(2),restoredDelta.toFixed(2));
+  assert.ok(changed>3&&changed<55&&mist.colors>=15,'mist is missing or obscures the frame');
+  assert.ok(restoredDelta<1.5,'clear weather did not restore the same camera frame');
+  console.log('PASS optional mist changes the real frame and clears without moving the player');
   await page.goto(url+'/?qa=1');
   await page.locator('#start').click();
   await page.locator('#vehicle').click();

@@ -26,3 +26,5 @@ Day-to-night changes, water glints, celestial band and horizon are simulated, no
 
 ### Âm thanh thiên nhiên
 Trong **Bản đồ**, bật **Âm thanh thiên nhiên** để nghe gió và tiếng nước ở Bến Sương. Âm thanh mặc định tắt mỗi lần tải trang, không tải tệp âm thanh và ngừng xử lý khi chuyển sang tab khác.
+
+Trong **Bản đồ → Thời tiết**, chọn **Sương thung lũng**: sương rõ nhất ở bờ hồ, nhẹ dần khi lên đèo. Chọn **Trời quang** để trở lại; thời tiết không làm thay đổi mặt đường hoặc điều khiển.

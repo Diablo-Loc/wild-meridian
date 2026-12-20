@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {fogDensity} from './weather.mjs';
 import {WATER,smooth} from './world.mjs';
 import {lakeFragment,lakeUniforms} from './lake.mjs';
 const common=`
@@ -9,6 +10,7 @@ uniform float clock;
 uniform vec3 sunDir;
 uniform float day;
 uniform float dusk;
+uniform float mist;
 float hs(vec2 p){return fract(sin(mod(dot(p,vec2(127.1,311.7)), 631.9))*43758.5453);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
 float fb2(vec2 p){return .52*ns(p)+.26*ns(p*2.03+9.)+.135*ns(p*4.07)+.075*ns(p*8.12-3.);}
@@ -23,15 +25,18 @@ vec3 sky(vec3 d) {
  col+=vec3(1.,.64,.32)*exp((towards-1.)*40.)*day*.42;
  col=mix(col,vec3(1.,.97,.82),smoothstep(.99950,.99988,towards)*day);
  if(photoReady>.5 && day>.02){float U=fract(.22+atan(d.x,-d.z)/6.2831853),V=.50+asin(clamp(d.y,-1.,1.))/3.14159265;vec3 ph=texture2D(scenery,vec2(U,V)).rgb;ph=mix(ph,ph*vec3(1.09,.95,.86)+vec3(.038,.018,.0),dusk*.63);col=mix(col,ph,day*.94*smoothstep(-.07,.00,d.y));}
+ float cloudDepth=fb2(d.xz/(.31+h)*2.1+vec2(clock*.0009,0.));
+ vec3 veil=mix(vec3(.112,.145,.195),mix(vec3(.64,.70,.72),vec3(.77,.81,.81),cloudDepth),day);
+ col=mix(col,veil,mist*(.48+.44*nearHor));
  return col;
 }
 `;
 const vert=`varying vec3 wp;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
 export function addAtmo(scene){
- const u={clock:{value:0},sunDir:{value:new T.Vector3()},day:{value:1},dusk:{value:.5}};
+ const u={clock:{value:0},sunDir:{value:new T.Vector3()},day:{value:1},dusk:{value:.5},mist:{value:0}};
  u.photoReady={value:0};u.scenery={value:new T.TextureLoader().load(new URL('./media/alps-horizon.webp',import.meta.url).href,()=>u.photoReady.value=1)};
  const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:u,vertexShader:vert,fragmentShader:common+`
- varying vec3 wp; void main(){vec3 d=normalize(wp-cameraPosition),col=sky(d);
+ varying vec3 wp; void main(){vec3 d=normalize(wp-cameraPosition),col=sky(d),base=col;
  if(day<.8 && d.y>0.){vec2 uv=vec2(atan(d.x,d.z),asin(d.y));float axis=dot(d,normalize(vec3(.47,-.50,.74)));
  float band=exp(-axis*axis*38.)*smoothstep(.01,.28,d.y);
  float dust=pow(fb2(uv*8.+vec2(75.,12.)),1.9);
@@ -40,16 +45,17 @@ export function addAtmo(scene){
  vec2 q=fract(g)-vec2(.15+.7*hs(cell+2.3),.15+.7*hs(cell+56.));float star=exp(-dot(q,q)*(i==0?35.:50.));
  col+=mix(vec3(.69,.82,1.),vec3(1.,.84,.61),hs(cell+7.))*step(.932-.09*band,a)*star*(.24+.72*a)*(1.-day)*smoothstep(0.,.15,d.y);}
  vec3 moon=normalize(vec3(-.26,.4,-.89));float mv=dot(d,moon);col+=vec3(.62,.72,.93)*(smoothstep(.99979,.99994,mv)+.12*exp((mv-1.)*260.))*(1.-day);}
+ if(day<.8)col=mix(col,base,mist*.64);
  gl_FragColor=vec4(col,1.);}`});
  const dome=new T.Mesh(new T.SphereGeometry(6200,40,22),sm);dome.renderOrder=-20;dome.frustumCulled=false;scene.add(dome);
  const lake=lakeUniforms();
  const lakeMat=new T.ShaderMaterial({uniforms:{...u,...lake},vertexShader:vert,depthWrite:true,fragmentShader:lakeFragment(common)});
  const water=new T.Mesh(new T.PlaneGeometry(5300,5300),lakeMat);water.rotation.x=-Math.PI/2;water.position.y=WATER;scene.add(water);
  const sun=new T.DirectionalLight(0xffe5bd,2),hemi=new T.HemisphereLight(0xcfe0ee,0x677048,2);scene.add(sun,hemi);
- let fogDay=new T.Color(),fogNight=new T.Color(0x29364d);
- return function(t,h,camera){let a=(h-6)*Math.PI/12,sy=Math.sin(a),day=smooth(-.15,.14,sy),dusk=(1-smooth(.00,.66,sy))*day;
- u.clock.value=t;u.day.value=day;u.dusk.value=dusk;u.sunDir.value.set(-Math.cos(a)*.82,sy,-.47).normalize();dome.position.copy(camera.position);
- sun.position.copy(u.sunDir.value).multiplyScalar(280);sun.intensity=.12+day*(1.60+.45*(1-dusk));sun.color.set(day>.5?0xfff1d8:0xabbded).lerp(new T.Color(0xffbf82),dusk*.56);
- hemi.intensity=.35+day*1.53;hemi.color.set(0x8aabc7);hemi.groundColor.set(0x566541);
- fogDay.set(0xa0b3b8).lerp(new T.Color(0xc1abaa),dusk*.49);scene.fog.color.copy(fogNight).lerp(fogDay,day);scene.fog.density=.000285+dusk*.000055;lake.lakeHaze.value.copy(scene.fog.color).convertLinearToSRGB();lake.lakeHazeDensity.value=scene.fog.density;return day}
+ let fogDay=new T.Color(),fogNight=new T.Color(0x29364d),fogCloud=new T.Color(),cloudDay=new T.Color(0xaebfc3),cloudNight=new T.Color(0x435065),warm=new T.Color(0xffbf82);
+ return function(t,h,camera,mist=0){let a=(h-6)*Math.PI/12,sy=Math.sin(a),day=smooth(-.15,.14,sy),dusk=(1-smooth(.00,.66,sy))*day;
+ u.clock.value=t;u.day.value=day;u.mist.value=mist;u.dusk.value=dusk;u.sunDir.value.set(-Math.cos(a)*.82,sy,-.47).normalize();dome.position.copy(camera.position);
+ sun.position.copy(u.sunDir.value).multiplyScalar(280);sun.intensity=.12+day*(1.60+.45*(1-dusk))*(1-.57*mist);sun.color.set(day>.5?0xfff1d8:0xabbded).lerp(warm,dusk*.56*(1-mist*.55));
+ hemi.intensity=.35+day*(1.53+.16*mist);hemi.color.set(0x8aabc7);hemi.groundColor.set(0x566541);
+ fogDay.set(0xa0b3b8).lerp(new T.Color(0xc1abaa),dusk*.49);fogCloud.copy(cloudNight).lerp(cloudDay,day);scene.fog.color.copy(fogNight).lerp(fogDay,day).lerp(fogCloud,mist*.8);scene.fog.density=fogDensity(dusk,mist);lake.lakeHaze.value.copy(scene.fog.color).convertLinearToSRGB();lake.lakeHazeDensity.value=scene.fog.density;return day}
 }
