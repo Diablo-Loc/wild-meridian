@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk,dolomiteColorWeight} from './world.mjs';
 import {addRoad,roadGroundGrader} from './road.mjs';
 import {surface} from './materials.mjs';
+import {applyGroundDetail} from './ground-detail.mjs';
 import {tuftGeometry,shoreTufts} from './understory.mjs';
 import {buildForest} from './forest.mjs';
 import {stoneGeometry,coastalStones,rockClearance} from './stone.mjs';
@@ -18,7 +19,7 @@ function addInst(scene,geo,material,arr,base){if(!arr.length)return;let o=new T.
 export function createLand(scene){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{let k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83).lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y)).lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6).lerp(dolomite,dolomiteColorWeight(x,y,z,s)).multiplyScalar(.76+.39*k)});
- let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xd4cdbe,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
+ let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
  // Several independently seeded ridge faces; attenuated by aerial perspective.
  let mp=[],mc=[],mi=[];for(let ring=0;ring<3;ring++){let n=192,rows=13;for(let l=0;l<=rows;l++)for(let j=0;j<=n;j++){let a=j/n*Math.PI*2,rr=2350+ring*690+l*82;let dx=Math.cos(a),dz=Math.sin(a), px=dx*(3.6+ring*.6)+ring*14,pz=dz*4.35+20+ring*5, peak=365+ring*95+Math.max(.03,fb(px,pz))**1.48*1550+Math.abs(Math.sin(a*8+ring)+.7*Math.cos(a*13+3))*135;
  let y=-145+peak*.71*(l/rows)**.94+((noise(dx*35+l*.27+ring*4,dz*38+l*.19)-.5)*165)*(l/rows);let X=dx*rr,Z=dz*rr;mp.push(X,y,Z);
@@ -52,6 +53,7 @@ export function createLand(scene){
  rocks.push(...nearShore);
  const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact)]);
  applyGroundContact(groundMaterial,contact);
+ applyGroundDetail(groundMaterial);
  const strata=surface('mossy_rock',{color:0xd8d4be,relief:.54,vertexColors:true});
  for(let j=0;j<3;j++){
   const obj=addInst(scene,stoneGeometry(j),strata,rocks.filter((_,i)=>i%3===j),0xffffff);

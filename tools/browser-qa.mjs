@@ -66,6 +66,7 @@ try {
    await page.goto(url+'/?qa=1&view='+view);
    await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
    if(view==='roots')await page.locator('#game[data-fir="ready"]').waitFor({timeout:12000});
+   if(view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
    const sampled=await sampleFrame();
    assert.ok(sampled.colors>(view==='stars'?2:9),view+' rendered a near-uniform canvas');
    console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
@@ -74,11 +75,42 @@ try {
   await capture('drive');await capture('roots');
   assert.notEqual(await capture('shore'),await capture('dusk'),'dusk did not change the scene');
   await capture('stars');
-  for(const view of ['bay-north','bay-east','bay-west']){
+  const bays=['bay-north','bay-east','bay-west'];
+  const terrainFrames=new Map();
+  for(const view of bays){
    await capture(view);
+   terrainFrames.set(view,await sampleFrame());
    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
   }
   console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
+  const legacyTerrain=async route=>{
+   const res=await route.fetch();
+   // Restore only the old terrain albedo to isolate it from the new sky.
+   const original=await res.text();
+   assert.ok(original.includes('applyGroundDetail(groundMaterial);'));
+   const body=original.replace('applyGroundDetail(groundMaterial);','groundMaterial.color.setHex(0xd4cdbe);');
+   await route.fulfill({response:res,body});
+  };
+  const band=(frame,y0,y1)=>{
+   const luma=[];
+   for(let y=y0;y<y1;y++)for(let x=7;x<25;x++){
+    const i=(y*32+x)*4,[r,g,b]=frame.pixels.slice(i,i+3);
+    luma.push(.2126*r+.7152*g+.0722*b);
+   }
+   return luma.sort((a,b)=>a-b)[Math.floor(luma.length/2)];
+  };
+  await page.route('**/landscape.mjs',legacyTerrain);
+  for(const view of bays){
+   await capture(view);
+   const old=await sampleFrame(),current=terrainFrames.get(view);
+   const before=band(old,13,17),after=band(current,13,17);
+   console.log('Median displayed terrain-band luma at',view+':',before.toFixed(1),'to',after.toFixed(1));
+   assert.ok(Math.abs(band(old,0,4)-band(current,0,4))<3,'terrain correction unexpectedly changed the sky');
+   if(view==='bay-west'){
+    assert.ok(after>before+8&&after<180,'west bank is still crushed or overexposed');
+   }
+  }
+  await page.unroute('**/landscape.mjs',legacyTerrain);
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();

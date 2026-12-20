@@ -10,3 +10,6 @@ Một chuyến khám phá thiên nhiên 3D trong trình duyệt, không nhiệm 
 
 ## Nguyên tắc lặp
 Mỗi lượt sửa một mốc có thể kiểm tra. Thay đổi có lợi cho trải nghiệm hơn thay đổi cho đủ lượt. Không xuất bản khi có hồi quy nghiêm trọng. Tạm dừng khi đạt tiêu chí v1, người dùng dừng, hoặc có lỗi cần quyết định mà không còn việc độc lập. Dùng tài nguyên tự tạo hoặc có giấy phép và ghi nguồn. Không lưu token, dữ liệu cá nhân hay khóa API vào Git.
+
+## Chuẩn hình ảnh trước khi thay link chơi
+Dùng ba góc bình minh ở bờ Bến Sương (017°, 113°, 264°) để so bản cũ và mới trong WebGL cùng vị trí. Kiểm tra đường chân trời, mảng nền tối mất chi tiết, dáng vách núi, tán cây và xe nhìn gần. QA tự động phát hiện lỗi render/điều khiển; không thay cho việc xem cảnh. Hoãn mở rộng bản đồ và tính năng phụ đến khi tuyến từ đường xuống bờ hồ đạt. Chỉ phát hành lại sau khi thấy hình ảnh tiến bộ rõ ở góc kiểm tra; giữ link hiện tại nếu chưa đủ bằng chứng.
