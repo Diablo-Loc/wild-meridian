@@ -7,7 +7,8 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-src, output = map(Path, sys.argv[sys.argv.index("--") + 1:])
+args = sys.argv[sys.argv.index("--") + 1:]
+src, output = map(Path, args[:2])
 d = json.loads(src.read_text())
 asset_home = Path(__file__).resolve().parents[1] / "dist/media/materials"
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -75,6 +76,63 @@ for g in d["meshGroups"]:
         scene.collection.objects.link(obj)
         obj.matrix_world = axes @ Matrix(groups(matrix,4)).transposed()
         obj.color = (*shade,1)
+
+if (d.get("planting") or {}).get("kind") == "fir":
+    if len(args) != 3:
+        raise ValueError("The fir study needs the official local Poly Haven .blend file")
+    source_blend = Path(args[2]).resolve(strict=True)
+    label = "fir_sapling_medium_c_LOD2"
+    # Append single mesh; do not open/execute the source scene and its nodes.
+    with bpy.data.libraries.load(str(source_blend), link=False) as (upstream, local):
+        if label not in upstream.objects:
+            raise ValueError("Expected Poly Haven LOD2 specimen missing")
+        local.objects = [label]
+    fir = local.objects[0]
+    mesh = fir.data
+    mesh.calc_loop_triangles()
+    if len(mesh.loop_triangles) != 8393:
+        raise ValueError("Unexpected LOD2 complexity")
+    attr = mesh.attributes.get("UVMap")
+    if attr is None:
+        raise ValueError("Expected corner UV data")
+    coords = [(item.vector.x, item.vector.y) for item in attr.data]
+    layer = mesh.uv_layers.active
+    if layer is None:
+        layer = mesh.uv_layers.new(name="ReviewUV")
+        layer.uv.foreach_set("vector", [v for pair in coords for v in pair])
+    def fir_mat(kind):
+        mat = bpy.data.materials.new("Poly Haven study " + kind)
+        mat.use_nodes = True
+        nodes = mat.node_tree.nodes
+        links = mat.node_tree.links
+        shader = nodes.get("Principled BSDF")
+        shader.inputs["Roughness"].default_value = .86
+        tex = nodes.new("ShaderNodeTexImage")
+        folder = source_blend.parent / "textures"
+        tex.image = bpy.data.images.load(str(folder / f"fir_sapling_medium_{kind}_diff_1k.png"))
+        links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+        if kind == "twigs":
+            alpha = nodes.new("ShaderNodeTexImage")
+            alpha.image = bpy.data.images.load(str(folder / "fir_sapling_medium_twigs_alpha_1k.png"))
+            alpha.image.colorspace_settings.name = "Non-Color"
+            threshold = nodes.new("ShaderNodeMath")
+            threshold.operation = "GREATER_THAN"
+            threshold.inputs[1].default_value = .46
+            links.new(alpha.outputs["Color"], threshold.inputs[0])
+            links.new(threshold.outputs[0], shader.inputs["Alpha"])
+        return mat
+    branches, twigs = fir_mat("branches"), fir_mat("twigs")
+    for i, old in enumerate(mesh.materials[:]):
+        mesh.materials[i] = twigs if old and old.name.endswith("_twigs") else branches
+    plant = d["planting"]
+    scene.collection.objects.link(fir)
+    fir.hide_render = False
+    fir.hide_viewport = False
+    fir.location = axes.to_3x3() @ Vector(plant["at"])
+    fir.rotation_euler = (0, 0, plant["rotation"])
+    scale = plant["height"] / max(v.co.z for v in mesh.vertices)
+    fir.scale = (scale,) * 3
+    print("Fir study: 8393 LOD2 triangles, local diffuse + alpha only")
 
 day = max(0, math.sin((d["hour"]-6)*math.pi/12))
 scene.world = bpy.data.worlds.new("Off-line diffuse sky")
