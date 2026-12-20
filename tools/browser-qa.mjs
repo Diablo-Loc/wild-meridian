@@ -109,19 +109,31 @@ try {
    assert.ok(src.includes(mark));
    await route.fulfill({response:res,body:src.replace(mark,'westSlope=false')});
   };
-  await capture('bay-west');const westDraws=await page.locator('#game').getAttribute('data-draw-calls');
+  // This middle-distance bank projects to a thin strip around the
+  // horizon, above the close meadow. Don't average it into the foreground.
+  const readWestSlope=async()=>{
+   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   return page.evaluate(async b64=>{
+    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
+    const canvas=document.createElement('canvas');canvas.width=96;canvas.height=54;
+    const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,96,54);bitmap.close();
+    return Array.from(ctx.getImageData(4,14,88,15).data);
+   },png.toString('base64'));
+  };
+  await capture('bay-west');
+  const gradedWest=await readWestSlope(),westDraws=await page.locator('#game').getAttribute('data-draw-calls');
   await page.route('**/landscape.mjs',withoutWestSlope);
   await capture('bay-west');
-  const flatWest=await sampleFrame(),gradedWest=terrainFrames.get('bay-west');
-  const changedRows=new Set();let gradedCells=0;
-  for(let y=8;y<16;y++)for(let x=2;x<30;x++){
-   const i=(y*32+x)*4;
-   const d=[0,1,2].reduce((sum,c)=>sum+Math.abs(flatWest.pixels[i+c]-gradedWest.pixels[i+c]),0)/3;
-   if(d>4){gradedCells++;changedRows.add(y);}
+  const flatWest=await readWestSlope();
+  const changedRows=new Set();let gradedCells=0,sumGrade=0;
+  for(let i=0;i<flatWest.length;i+=4){
+   const d=[0,1,2].reduce((sum,c)=>sum+Math.abs(flatWest[i+c]-gradedWest[i+c]),0)/3;
+   sumGrade+=d;
+   if(d>2.5){gradedCells++;changedRows.add(Math.floor(i/(4*88)));}
   }
   assert.equal(await page.locator('#game').getAttribute('data-draw-calls'),westDraws,'west slope changed draw calls');
-  console.log('Same-pose west terrain grade:',gradedCells,'changed slope cells across',changedRows.size,'rows');
-  assert.ok(gradedCells>=18&&changedRows.size>=3,'west terrain grade does not cover the middle slope');
+  console.log('Same-pose west terrain grade:',gradedCells,'changed slope cells across',changedRows.size,'rows, mean RGB',(sumGrade/(flatWest.length/4)).toFixed(2));
+  assert.ok(gradedCells>=55&&changedRows.size>=4,'west terrain grade does not cover the middle slope');
   const ungradedEast=await capture('bay-east');
   assert.equal(ungradedEast,terrainFrames.get('bay-east').signature,'west slope changed the east-facing view');
   await page.unroute('**/landscape.mjs',withoutWestSlope);

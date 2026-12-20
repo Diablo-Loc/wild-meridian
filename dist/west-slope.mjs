@@ -3,8 +3,8 @@ import {WATER,fb,mix,roadX,smooth,terrain} from './world.mjs';
 // Re-use the ground mesh. The basin's open west terraces, sheltered
 // folds, and steep exposed shelves need distinct colors at medium range.
 export function westSlopeWeights(x,y,z,slope){
- if(x>=-385||x<=-1820||z<=-770||z>=520||y<=WATER+2||y>=305)return null;
- const bounds=smooth(-1820,-1350,x)*(1-smooth(-470,-385,x))
+ if(x>=-372||x<=-1820||z<=-770||z>=520||y<=WATER+2||y>=305)return null;
+ const bounds=smooth(-1820,-1350,x)*(1-smooth(-432,-372,x))
    *smooth(-770,-440,z)*(1-smooth(230,520,z))
    *smooth(WATER+2,WATER+12,y)*(1-smooth(215,305,y));
  const verge=smooth(20,58,Math.abs(x-roadX(z)));
@@ -24,5 +24,5 @@ export function westSlopeWeights(x,y,z,slope){
 export function westSlopePalette(color,w,open,damp,scree,acc){
  if(!w)return;
  acc.copy(open).lerp(damp,w.damp/Math.max(.0001,1-w.exposed)).lerp(scree,w.exposed);
- color.lerp(acc,w.strength*.84);
+ color.lerp(acc,w.strength*.88);
 }
