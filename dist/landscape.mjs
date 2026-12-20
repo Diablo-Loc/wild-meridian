@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk,dolomiteColorWeight} from './world.mjs';
 import {addRoad,roadGroundGrader} from './road.mjs';
 import {surface} from './materials.mjs';
+import {addRidges} from './ridges.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
 import {tuftGeometry,shoreTufts} from './understory.mjs';
 import {buildForest} from './forest.mjs';
@@ -20,12 +21,7 @@ export function createLand(scene){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{let k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83).lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y)).lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6).lerp(dolomite,dolomiteColorWeight(x,y,z,s)).multiplyScalar(.76+.39*k)});
  let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
- // Several independently seeded ridge faces; attenuated by aerial perspective.
- let mp=[],mc=[],mi=[];for(let ring=0;ring<3;ring++){let n=192,rows=13;for(let l=0;l<=rows;l++)for(let j=0;j<=n;j++){let a=j/n*Math.PI*2,rr=2350+ring*690+l*82;let dx=Math.cos(a),dz=Math.sin(a), px=dx*(3.6+ring*.6)+ring*14,pz=dz*4.35+20+ring*5, peak=365+ring*95+Math.max(.03,fb(px,pz))**1.48*1550+Math.abs(Math.sin(a*8+ring)+.7*Math.cos(a*13+3))*135;
- let y=-145+peak*.71*(l/rows)**.94+((noise(dx*35+l*.27+ring*4,dz*38+l*.19)-.5)*165)*(l/rows);let X=dx*rr,Z=dz*rr;mp.push(X,y,Z);
- let snowLine=480+ring*40+90*noise(dx*9,dz*9)+85*Math.sin(a*21);color.set(0x666e70).lerp(new T.Color(0xa2a398),.36+.28*Math.sin(a*19+fb(dx*17,dz*17)*13)).lerp(new T.Color(0xe2e4de),smooth(snowLine,snowLine+145,y)*(.68+.32*noise(px*9+l*.33,pz*9))).multiplyScalar(.89+.22*noise(dx*42+l*.28,dz*48));mc.push(color.r,color.g,color.b);
- if(j<n&&l<rows){let i=ring*(n+1)*(rows+1)+l*(n+1)+j;mi.push(i,i+1,i+n+1,i+1,i+n+2,i+n+1)}}}
- let mg=new T.BufferGeometry();mg.setAttribute('position',new T.Float32BufferAttribute(mp,3));mg.setAttribute('color',new T.Float32BufferAttribute(mc,3));mg.setIndex(mi);mg.computeVertexNormals();scene.add(new T.Mesh(mg,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true,roughness:1})));
+ addRidges(scene);
  addRoad(scene);
  let trees=[],rocks=[],posts=[],grass=[];const place=(x,z)=>{let y=terrain(x,z);if((x>roadX(z)+4&&x<roadX(z)+36&&Math.abs(z-stops[1].z)<29)||(x>roadX(z)+5&&Math.abs(z-635)<105&&x<roadX(z)+190)||y<WATER+2.1||Math.abs(x-roadX(z))<12||Math.abs(x-roadX(z))<24&&Math.abs(z-635)<22)return;let k=fb(x/280+17,z/280),h=(6+rand()*10)*(k+.55),r=rand()*6.28;if(k<.34||rand()<.12)return;trees.push([x,y-.45,z,h,r,h,.75+.35*rand()])};
  for(let i=0;i<9600;i++)place((rand()*2-1)*HALF,(rand()*2-1)*HALF);for(let i=0;i<1400;i++){let z=(rand()*2-1)*2100;place(roadX(z)+(rand()<.5?-1:1)*(12+rand()*126),z)}

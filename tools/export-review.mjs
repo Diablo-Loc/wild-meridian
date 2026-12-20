@@ -71,7 +71,7 @@ scene.traverseVisible(mesh=>{
  tri.count+=(g.index?.count??n)/3*instanceRows.length;
  meshGroups.push({name:mesh.name||g.type,positions:coords(a,'position'),index:g.index?Array.from(g.index.array):null,
   colors:m.vertexColors?coords(a,'color'):null,uv:coords(a,'uv'),base:m.color?.toArray()??[1,1,1],
-  texture,roughness:m.roughness,instanceRows,smooth:n===66049||m.name.startsWith('fir:')});
+  texture,roughness:m.roughness,instanceRows,smooth:n===66049||m.name.startsWith('fir:')||mesh.name==='Alpine ridges'});
 });
 writeFileSync(dest,JSON.stringify({pose,at,aim,hour,meshGroups,planting}));
 console.log(JSON.stringify({view:name,groups:meshGroups.length,objects:meshGroups.reduce((a,g)=>a+g.instanceRows.length,0),triangles:tri.count}));

@@ -111,6 +111,25 @@ try {
    }
   }
   await page.unroute('**/landscape.mjs',legacyTerrain);
+  // The two ridge shells should actually contribute to the draw and not be
+  // facing away from the camera. Compare only the upper two-thirds, in place.
+  const hideRidges=async route=>{
+   const res=await route.fetch(),before=await res.text();
+   assert.ok(before.includes('addRidges(scene);'));
+   await route.fulfill({response:res,body:before.replace('addRidges(scene);','')});
+  };
+  await page.route('**/landscape.mjs',hideRidges);
+  let ridgeViews=0;
+  for(const view of bays){
+   await capture(view);
+   const bare=await sampleFrame(),composed=terrainFrames.get(view),pixels=32*12*4;
+   const delta=bare.pixels.slice(0,pixels).reduce((acc,v,i)=>acc+(i%4===3?0:Math.abs(v-composed.pixels[i])),0)/(pixels*.75);
+   console.log('Same-pose ridge contribution at',view+':',delta.toFixed(2));
+   if(delta>1.0)ridgeViews++;
+   assert.ok(Math.abs(band(bare,0,2)-band(composed,0,2))<5,'ridges unexpectedly fill the top sky');
+  }
+  await page.unroute('**/landscape.mjs',hideRidges);
+  assert.ok(ridgeViews>=2,'new ridges appear in fewer than two bay headings');
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
