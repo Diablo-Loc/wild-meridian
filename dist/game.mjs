@@ -12,9 +12,9 @@ const qa=new URLSearchParams(location.search).get('qa')==='1';
 let nextReport=0;
 const shoreSound=lakeWalk().at(-1),soundButton=$('ambienceToggle'),soundState=$('ambienceState');
 const ambience=createAmbience({notify:state=>{
- soundButton.setAttribute('aria-pressed',String(state==='on'));
+ soundButton.setAttribute('aria-pressed',String(['on','starting','paused'].includes(state)));
  soundButton.disabled=state==='unavailable';
- soundState.textContent={off:'Đang tắt',on:'Đang bật',unavailable:'Trình duyệt không phát được âm thanh.'}[state];
+ soundState.textContent={off:'Đang tắt',starting:'Đang kết nối âm thanh…',on:'Đang bật',paused:'Tạm dừng',retry:'Chưa phát được. Bấm để thử lại.',unavailable:'Trình duyệt không phát được âm thanh.'}[state];
 }});
 soundButton.onclick=()=>{const a=mode==='drive'?car:p;ambience.update(Math.hypot(a.x-shoreSound.x,a.z-shoreSound.z),speed,performance.now());ambience.toggle();};
 function reportFrame(ts){

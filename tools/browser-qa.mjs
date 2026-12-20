@@ -156,9 +156,27 @@ try {
  });
  console.log('Rendered audio peak (shore, road, oscillator control, buffer control):',levels.shore.peak,levels.road.peak,levels.oscillator,levels.buffer);
  console.log('PASS no sound context before opt-in');
+ // Reference tone started by a trusted click, independent of game audio.
+ await page.evaluate(()=>{
+  const button=document.createElement('button');
+  button.id='qaReferenceSound';button.textContent='Play test tone';
+  document.querySelector('#journal').append(button);
+  button.onclick=()=>{
+   const ctx=new AudioContext(),tone=ctx.createOscillator(),gain=ctx.createGain();
+   gain.gain.value=.001;tone.connect(gain);gain.connect(ctx.destination);tone.start();
+   void ctx.resume().catch(()=>{});
+  };
+ });
+ await page.locator('#qaReferenceSound').click();
+ await page.waitForFunction(()=>window.wmAudioContexts[0]?.currentTime>.18,undefined,{timeout:9000});
+ await page.evaluate(async()=>{
+  await window.wmAudioContexts[0].close();window.wmAudioContexts.length=0;
+  document.querySelector('#qaReferenceSound').remove();
+ });
+ console.log('PASS independently started reference tone advances on runner output');
  await audioButton.click();
  try {
-  await page.waitForFunction(()=>window.wmAudioContexts.length===1&&window.wmAudioContexts[0].state==='running',undefined,{timeout:10000});
+  await page.waitForFunction(()=>window.wmAudioContexts.length===1&&window.wmAudioContexts[0].state==='running'&&window.wmAudioContexts[0].currentTime>.18,undefined,{timeout:10000});
  } catch(error) {
   console.log('Live audio context/UI:',await page.evaluate(()=>[window.wmAudioContexts.map(ctx=>[ctx.state,ctx.currentTime]),document.querySelector('#ambienceState').textContent]));throw error;
  }

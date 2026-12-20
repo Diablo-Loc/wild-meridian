@@ -35,50 +35,60 @@ export function buildAmbience(ctx) {
  const wind=layer(false,610,1907),water=layer(true,950,2551);
  return {master:master.gain,wind:wind.gain.gain,water:water.gain.gain,nodes:[master,wind,water]};
 }
-export function createAmbience({notify,contextFactory=()=>new globalThis.AudioContext()}={}) {
- let ctx,graph,enabled=false,visible=true,unavailable=false,ticket=0,timer,last=-Infinity;
+export function createAmbience({notify,contextFactory=()=>new globalThis.AudioContext(),resumeTimeout=4000}={}) {
+ let ctx,graph,enabled=false,visible=true,phase='off',ticket=0,timer,last=-Infinity;
  let target=ambientTargets(Infinity,0);
- const status=()=>unavailable?'unavailable':enabled?'on':'off';
+ const report=state=>{if(phase!==state){phase=state;notify?.(phase);}};
  const set=(param,value,time=.22)=>param.setTargetAtTime(value,ctx.currentTime,time);
  const fade=()=>{set(graph.wind,target.wind);set(graph.water,target.water);};
- async function sync() {
-  if(!ctx||!graph||unavailable)return;
+ function abandon(state){
+  const previous=ctx;
+  ++ticket;clearTimeout(timer);enabled=false;ctx=graph=undefined;
+  try { previous?.close().catch(()=>{}); } catch {}
+  report(state);
+ }
+ async function sync(){
   const id=++ticket;
   clearTimeout(timer);
-  try {
+  if(!ctx||!graph)return;
+  try{
    if(enabled&&visible){
+    report('starting');
     const started=ctx.resume(); // called within the enabling gesture
+    timer=setTimeout(()=>{if(id===ticket)abandon('retry');},resumeTimeout);
     set(graph.master,.52,.04);fade();await started;
+    if(id!==ticket)return;
+    clearTimeout(timer);
+    if(ctx.state==='running')report('on');
+    else abandon('retry');
    }else{
     set(graph.master,0,.025);
     if(!visible)await ctx.suspend();
     else timer=setTimeout(()=>{if(id===ticket)ctx.suspend().catch(()=>{});},170);
    }
-  }catch{
-   if(id!==ticket)return;
-   unavailable=true;enabled=false;
-   try{set(graph.master,0,.01);await ctx.close();}catch{}
-   notify?.(status());
-  }
+  }catch{if(id===ticket)abandon('retry');}
  }
  return {
-  status,
+  status:()=>phase,
   toggle(){
-   if(unavailable)return;
+   if(phase==='unavailable')return;
    if(!ctx){
     try{ctx=contextFactory();graph=buildAmbience(ctx);}
-    catch{unavailable=true;try{ctx?.close().catch(()=>{});}catch{}notify?.(status());return;}
+    catch{abandon('unavailable');return;}
    }
-   enabled=!enabled;notify?.(status());void sync();
+   enabled=!enabled;
+   if(!enabled)report('off');
+   void sync();
   },
   visibility(shown){
    if(visible===shown)return;
-   visible=shown;if(enabled)void sync();
+   visible=shown;
+   if(enabled){if(!shown)report('paused');void sync();}
   },
   update(distance,speed,now){
    if(!visible||now-last<160)return;
    last=now;target=ambientTargets(distance,speed);
-   if(enabled&&graph&&!unavailable)fade();
+   if(enabled&&graph)fade();
   }
  };
 }

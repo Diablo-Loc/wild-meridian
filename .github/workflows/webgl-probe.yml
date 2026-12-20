@@ -20,5 +20,13 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/wm-qa" --no-audit --no-fund playwright@1.58.2
           "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install --with-deps firefox
+      - name: Start ephemeral local audio output
+        run: |
+          command -v pulseaudio >/dev/null && command -v pactl >/dev/null || sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=wm_test rate=48000
+          pactl set-default-sink wm_test
+          pactl get-default-sink | grep -Fx wm_test
+          echo 'PULSE_SINK=wm_test' >> "$GITHUB_ENV"
       - name: Probe WebGL2 and draw public code from loopback
         run: WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/wm-qa/node_modules/playwright" xvfb-run -a node tools/browser-qa.mjs
