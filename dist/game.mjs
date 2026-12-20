@@ -14,7 +14,7 @@ function reportFrame(ts){
  const a=mode==='drive'?car:p;
  Object.assign(game.dataset,{
   drawn:e.draw,fir:e.fir,drawCalls:String(e.calls??0),drawTriangles:String(e.triangles??0),
-  qaMode:mode,qaX:a.x.toFixed(2),qaZ:a.z.toFixed(2),qaSpeed:speed.toFixed(2)
+  qaMode:mode,qaPerspective:first?'first':'third',qaX:a.x.toFixed(2),qaZ:a.z.toFixed(2),qaSpeed:speed.toFixed(2)
  });
  nextReport=ts+120;
 }

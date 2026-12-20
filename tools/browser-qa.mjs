@@ -56,12 +56,13 @@ try {
     for(let i=0;i<rgb.length;i+=4)colors.add((rgb[i]>>4)*256+(rgb[i+1]>>4)*16+(rgb[i+2]>>4));
     return {colors:colors.size,signature:Array.from(rgb).join(',')};
    },png.toString('base64'));
-   assert.ok(sampled.colors>9,view+' rendered a near-uniform canvas');
+   assert.ok(sampled.colors>(view==='stars'?2:9),view+' rendered a near-uniform canvas');
    console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
    return sampled.signature;
   };
   await capture('drive');await capture('roots');
   assert.notEqual(await capture('shore'),await capture('dusk'),'dusk did not change the scene');
+  await capture('stars');
   await page.goto(url+'/?qa=1');
   await page.locator('#start').click();
   await page.locator('#vehicle').click();
@@ -76,6 +77,42 @@ try {
   await page.locator('#vehicle').click();
   await page.locator('#game[data-qa-mode="walk"][data-drawn="webgl"]').waitFor({timeout:12000});
   console.log('PASS entered vehicle, moved, braked and exited');
+  const game=page.locator('#game');
+  const position=()=>game.evaluate(el=>[Number(el.dataset.qaX),Number(el.dataset.qaZ)]);
+  const travel=async(key,minimum)=>{
+   const origin=await position();
+   await page.keyboard.down(key);
+   try {
+    await page.waitForFunction(([start,min])=>{
+     const {qaX,qaZ}=document.querySelector('#game').dataset;
+     return Math.hypot(Number(qaX)-start[0],Number(qaZ)-start[1])>min;
+    },[origin,minimum],{timeout:12000});
+   } finally { await page.keyboard.up(key); }
+  };
+  await travel('KeyW',1);
+  const perspective=await game.getAttribute('data-qa-perspective');
+  const other=perspective==='first'?'third':'first';
+  await page.keyboard.press('KeyC');
+  await page.locator('#game[data-qa-perspective="'+other+'"][data-drawn="webgl"]').waitFor();
+  await page.locator('#camera').click();
+  await page.locator('#game[data-qa-perspective="'+perspective+'"][data-drawn="webgl"]').waitFor();
+  console.log('PASS walking and both camera perspectives');
+  const beforeMap=await position();
+  await page.locator('#menuBtn').click();
+  await page.locator('#stops').getByRole('button',{name:'Bến Sương',exact:true}).click();
+  await page.locator('#journal').waitFor({state:'hidden'});
+  await page.waitForFunction(([x,z])=>{
+   const {qaX,qaZ,qaMode}=document.querySelector('#game').dataset;
+   return qaMode==='walk'&&document.querySelector('#place').textContent==='Bến Sương'
+    && Math.hypot(Number(qaX)-x,Number(qaZ)-z)>100;
+  },beforeMap,{timeout:12000});
+  await travel('KeyW',1);
+  await page.locator('#menuBtn').click();
+  await page.locator('#skySelect').selectOption('3');
+  await page.locator('#close').click();
+  await page.waitForFunction(()=>document.querySelector('#period').textContent==='Ngân Hà'
+   && document.querySelector('#game').dataset.drawn==='webgl',undefined,{timeout:12000});
+  console.log('PASS map travel, lakeside walking and live Milky Way selection');
  }
  assert.deepEqual(problems,[]);
 } finally {
