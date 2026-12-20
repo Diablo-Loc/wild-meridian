@@ -195,6 +195,23 @@ try {
    assert.ok(delta/count>.4,'foreground spruce profile did not change its intended view');
   }
   await page.unroute('**/game.mjs',restoreSpindles);
+  const flatCliff=async route=>{
+   const res=await route.fetch(),src=await res.text();
+   assert.ok(src.includes('createLand(scene);'));
+   await route.fulfill({response:res,body:src.replace('createLand(scene);','createLand(scene,{bandedCliff:false});')});
+  };
+  await page.route('**/game.mjs',flatCliff);
+  await capture('bay-east');const bareCliff=await sampleFrame(),layeredCliff=terrainFrames.get('bay-east');
+  await page.unroute('**/game.mjs',flatCliff);
+  let shape=0,regions=0;
+  for(let y=3;y<10;y++)for(let x=0;x<16;x++){
+   const i=(y*32+x)*4;
+   const rgb=[0,1,2].reduce((s,c)=>s+Math.abs(bareCliff.pixels[i+c]-layeredCliff.pixels[i+c]),0)/3;
+   shape+=rgb;if(rgb>2)regions++;
+  }
+  console.log('Same-pose headwall albedo at east bay:',(shape/112).toFixed(2),'RGB and',regions,'affected slope cells');
+  assert.ok(shape/112>.20&&regions>=4,'new limestone color does not read from the east bay');
+
 
 
   console.log("PASS visible ridge geometry in",ridgeViews,"of",bays.length,"fixed views");

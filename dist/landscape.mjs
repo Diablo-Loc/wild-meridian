@@ -3,6 +3,7 @@ import {addRoad,roadGroundGrader} from './road.mjs';
 import {surface} from './materials.mjs';
 import {addRidges} from './ridges.mjs';
 import {shoreGrove} from './fir.mjs';
+import {applyHeadwallAlbedo} from './headwall-material.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
 import {tuftGeometry,shoreTufts,westMeadow,meadowLeafGeometry} from './understory.mjs';
 import {buildForest,spruceGeometry} from './forest.mjs';
@@ -25,9 +26,17 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137}),
 ]);
-export function createLand(scene,{matureTrees=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
- const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{let k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83).lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y)).lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6).lerp(dolomite,dolomiteColorWeight(x,y,z,s)).multiplyScalar(.76+.39*k)});
+ const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{
+  const k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;
+  c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83)
+   .lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y))
+   .lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6);
+  const exposure=dolomiteColorWeight(x,y,z,s);
+  if(bandedCliff)applyHeadwallAlbedo(c,x,y,z,s,exposure);else c.lerp(dolomite,exposure);
+  c.multiplyScalar(.76+.39*k);
+ });
  let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
  addRidges(scene);
  addRoad(scene);

@@ -1,3 +1,5 @@
+import * as T from '../dist/vendor/three.module.min.js';
+import {applyHeadwallAlbedo,limestoneBands} from '../dist/headwall-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {terrain,WATER,dolomiteColorWeight} from '../dist/world.mjs';
@@ -30,4 +32,18 @@ test('the ridge leaves the bank fixed and is continuous at its authored bounds',
  assert.equal(dolomiteColorWeight(935,300,-900,2),0);
  assert.equal(dolomiteColorWeight(1350,WATER,-900,2),0);
  assert.ok(dolomiteColorWeight(1350,350,-900,1.9)>.4);
+});
+
+test('tilted cliff bands create distinct highlights and seams without tinting unexposed ground',()=>{
+ const a=new T.Color(0x888477),b=a.clone();
+ applyHeadwallAlbedo(b,890,135,-310,1.4,0);
+ assert.deepEqual(a.toArray(),b.toArray());
+ const samples=Array.from({length:180},(_,i)=>{
+  const y=160+i*2.4,w=dolomiteColorWeight(1310,y,-440,1.7),v=limestoneBands(1310,y,-440,1.7);
+  return {v,color:applyHeadwallAlbedo(a.clone(),1310,y,-440,1.7,w).r};
+ });
+ assert.ok(samples.some(x=>x.v.cap>.9)&&samples.some(x=>x.v.shale>.9));
+ const range=Math.max(...samples.map(x=>x.color))-Math.min(...samples.map(x=>x.color));
+ assert.ok(range>.15&&range<.65);
+ assert.ok(samples.every(({v,color},i)=>i===0||Math.abs(color-samples[i-1].color)<.075));
 });
