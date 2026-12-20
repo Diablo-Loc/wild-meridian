@@ -79,7 +79,7 @@ try {
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
   async function chooseWeather(value,amount){
-   await page.locator('#menuBtn').click();
+   await page.keyboard.press("KeyM");
    await page.locator('#weatherSelect').selectOption(value);
    await page.locator('#close').click();
    await page.locator('#game[data-drawn="webgl"][data-qa-mist="'+amount+'"]').waitFor({timeout:8000});
