@@ -1,3 +1,4 @@
+import {westContour} from './west-contour.mjs';
 // Terrain in metres; up is Y and geographic north is -Z.
 export const HALF=2300, WATER=19, START_Z=635;
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -83,7 +84,7 @@ const STEP=24,roadN=Math.ceil((2*HALF+480)/STEP)+2,roadFloor=Array.from({length:
 for(let i=1;i<roadN;i++)roadFloor[i]=Math.min(roadFloor[i],roadFloor[i-1]+STEP*.215);
 for(let i=roadN-2;i>=0;i--)roadFloor[i]=Math.min(roadFloor[i],roadFloor[i+1]+STEP*.215);
 export function roadHeight(z){let n=clamp((z+HALF+240)/STEP,0,roadN-1.001),i=Math.floor(n);return mix(roadFloor[i],roadFloor[i+1],n-i)}
-export function terrain(x,z){let rx=roadX(z),d=Math.abs(x-rx);if(d<=7)return roadHeight(z);let raw=natural(x,z);if(d>83)return raw;return mix(roadHeight(z),raw,smooth(7,83,d))}
+export function terrain(x,z){let rx=roadX(z),d=Math.abs(x-rx);if(d<=7)return roadHeight(z);let raw=natural(x,z);if(d>83)return raw+westContour(x,z,raw,d);return mix(roadHeight(z),raw,smooth(7,83,d))}
 export const stops=[
  {name:"Đèo Gió",kind:"ĐIỂM XUẤT PHÁT",z:START_Z,look:.91,note:"Con đèo mở ra mặt hồ. Một chiếc xe đang đợi bên lề."},
  {name:"Bến Sương",kind:"BỜ HỒ",z:-85,look:1.51,note:"Đỗ xe bên đường. Theo lối sỏi tới sàn gỗ sát mép hồ."},

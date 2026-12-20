@@ -138,6 +138,25 @@ try {
   assert.equal(ungradedEast,terrainFrames.get('bay-east').signature,'west slope changed the east-facing view');
   await page.unroute('**/landscape.mjs',withoutWestSlope);
 
+  // Isolate geometry relief at the fixed west camera after material QA.
+  const withoutWestContour=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='raw+westContour(x,z,raw,d)';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'raw')});
+  };
+  await page.route('**/world.mjs',withoutWestContour);
+  await capture('bay-west');
+  const syntheticWest=await readWestSlope();
+  let reliefCells=0;
+  const reliefRows=new Set();
+  for(let i=0;i<syntheticWest.length;i+=4){
+   const gap=[0,1,2].reduce((sum,c)=>sum+Math.abs(syntheticWest[i+c]-gradedWest[i+c]),0)/3;
+   if(gap>7){reliefCells++;reliefRows.add(Math.floor(i/(4*88)));}
+  }
+  console.log('Same-pose west contour:',reliefCells,'changed relief cells across',reliefRows.size,'rows');
+  assert.ok(reliefCells>=100&&reliefRows.size>=5,'new relief does not visibly reshape the west view');
+  await page.unroute('**/world.mjs',withoutWestContour);
+
   const legacyTerrain=async route=>{
    const res=await route.fetch();
    // Restore only the old terrain albedo to isolate it from the new sky.
