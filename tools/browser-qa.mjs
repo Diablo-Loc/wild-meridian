@@ -137,12 +137,25 @@ try {
    return {peak:pcm.reduce((m,x)=>Math.max(m,Math.abs(x)),0),
     signature:Array.from(pcm.subarray(36000,36100)).map(x=>x.toFixed(6)).join(' ')};
   };
-  return {shore:await render(0),road:await render(1000)};
+  const baseline=async type=>{
+   const ctx=new OfflineAudioContext(1,24000,48000);
+   const gain=ctx.createGain();gain.gain.setValueAtTime(.15,0);gain.connect(ctx.destination);
+   let node;
+   if(type==='oscillator')node=ctx.createOscillator();
+   else{
+    node=ctx.createBufferSource();
+    const source=ctx.createBuffer(1,6000,24000);
+    source.copyToChannel(Float32Array.from({length:6000},(_,i)=>Math.sin(.08*i)),0);
+    node.buffer=source;node.loop=true;
+   }
+   node.connect(gain);node.start();
+   return (await ctx.startRendering()).getChannelData(0).reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+  };
+  return {shore:await render(0),road:await render(1000),
+   oscillator:await baseline('oscillator'),buffer:await baseline('buffer')};
  });
- console.log('Rendered audio peak:',levels.shore.peak,levels.road.peak);
- assert.ok(levels.shore.peak>.002&&levels.shore.peak<.25&&levels.road.peak>.002&&levels.road.peak<.25);
- assert.notEqual(levels.shore.signature,levels.road.signature);
- console.log('PASS sound renders quiet distinct PCM at shore and on road; no sound context before opt-in');
+ console.log('Rendered audio peak (shore, road, oscillator control, buffer control):',levels.shore.peak,levels.road.peak,levels.oscillator,levels.buffer);
+ console.log('PASS no sound context before opt-in');
  await audioButton.click();
  await page.waitForFunction(()=>window.wmAudioContexts.length===1&&window.wmAudioContexts[0].state==='running',undefined,{timeout:10000});
  assert.equal(await audioButton.getAttribute('aria-pressed'),'true');
@@ -150,6 +163,10 @@ try {
  await page.waitForFunction(()=>window.wmAudioContexts[0].state==='suspended',undefined,{timeout:10000});
  assert.equal(await audioButton.getAttribute('aria-pressed'),'false');
  console.log('PASS audio opt-in and mute through real controls');
+ assert.ok(levels.oscillator>.002&&levels.buffer>.002,'runner offline reference tones were silent');
+ assert.ok(levels.shore.peak>.002&&levels.shore.peak<.25&&levels.road.peak>.002&&levels.road.peak<.25,'actual ambience must be audible without clipping');
+ assert.notEqual(levels.shore.signature,levels.road.signature);
+ console.log('PASS distinct quiet PCM at road and shoreline');
  assert.deepEqual(problems,[]);
 } finally {
  if(browser)await browser.close();
