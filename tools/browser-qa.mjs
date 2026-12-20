@@ -130,15 +130,16 @@ try {
  const levels=await page.evaluate(async()=>{
   const {buildAmbience,ambientTargets}=await import('/ambience.mjs');
   const render=async distance=>{
-   const ctx=new OfflineAudioContext(1,48000,24000),g=buildAmbience(ctx);
+   const ctx=new OfflineAudioContext(1,96000,48000),g=buildAmbience(ctx);
    const mix=ambientTargets(distance,0);
-   g.master.value=.52;g.wind.value=mix.wind;g.water.value=mix.water;
+   g.master.setTargetAtTime(.52,0,.04);g.wind.setTargetAtTime(mix.wind,0,.22);g.water.setTargetAtTime(mix.water,0,.22);
    const pcm=(await ctx.startRendering()).getChannelData(0);
    return {peak:pcm.reduce((m,x)=>Math.max(m,Math.abs(x)),0),
-    signature:Array.from(pcm.subarray(1000,1100)).map(x=>x.toFixed(6)).join(' ')};
+    signature:Array.from(pcm.subarray(36000,36100)).map(x=>x.toFixed(6)).join(' ')};
   };
   return {shore:await render(0),road:await render(1000)};
  });
+ console.log('Rendered audio peak:',levels.shore.peak,levels.road.peak);
  assert.ok(levels.shore.peak>.002&&levels.shore.peak<.25&&levels.road.peak>.002&&levels.road.peak<.25);
  assert.notEqual(levels.shore.signature,levels.road.signature);
  console.log('PASS sound renders quiet distinct PCM at shore and on road; no sound context before opt-in');
