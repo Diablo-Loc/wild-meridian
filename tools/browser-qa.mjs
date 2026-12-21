@@ -136,6 +136,7 @@ try {
     return Array.from(ctx.getImageData(0,0,96,54).data);
    },png.toString('base64'));
   };
+  const airlessFrames=new Map();
   for(const view of ['bay-north','bay-east','bay-west','stars']){
    await capture(view);
    const air=await waterPixels();
@@ -143,6 +144,7 @@ try {
    await page.route('**/game.mjs',withoutValleyAir);
    await capture(view);
    const clear=await waterPixels();
+   if(view!=='stars')airlessFrames.set(view,await sampleFrame());
    await page.unroute('**/game.mjs',withoutValleyAir);
    assert.deepEqual(await page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]),count);
    assert.deepEqual(air.slice(0,96*4*4),clear.slice(0,96*4*4),'air affected upper sky at '+view);
@@ -408,17 +410,20 @@ try {
    assert.ok(before.includes('addRidges(scene);'));
    await route.fulfill({response:res,body:before.replace('addRidges(scene);','')});
   };
+  // Isolate geometry contrast; the dawn-air pass has an independent probe.
+  await page.route('**/game.mjs',withoutValleyAir);
   await page.route('**/landscape.mjs',hideRidges);
   let ridgeViews=0;
   for(const view of bays){
    await capture(view);
-   const bare=await sampleFrame(),composed=terrainFrames.get(view),pixels=32*12*4;
+   const bare=await sampleFrame(),composed=airlessFrames.get(view),pixels=32*12*4;
    const delta=bare.pixels.slice(0,pixels).reduce((acc,v,i)=>acc+(i%4===3?0:Math.abs(v-composed.pixels[i])),0)/(pixels*.75);
    console.log('Same-pose ridge contribution at',view+':',delta.toFixed(2));
    if(delta>1.0)ridgeViews++;
    assert.ok(Math.abs(band(bare,0,2)-band(composed,0,2))<5,'ridges unexpectedly fill the top sky');
   }
   await page.unroute('**/landscape.mjs',hideRidges);
+  await page.unroute('**/game.mjs',withoutValleyAir);
   assert.ok(ridgeViews>=2,'new ridges appear in fewer than two bay headings');
   const failFoliage=route=>route.abort();
   await page.route('**/media/fir/tree.bin',failFoliage);
