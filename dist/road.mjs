@@ -1,5 +1,6 @@
 // One partitioned surface. Paint and gravel are adjacent to asphalt, not layered on top.
 import * as T from './vendor/three.module.min.js';
+import {roadFinish} from './road-surface.mjs';
 import {HALF,fb,noise,roadHeight,roadX} from './world.mjs';
 
 const step=5;
@@ -51,7 +52,7 @@ export function roadGroundGrader(xs,zs){
  };
 }
 export function roadGeometry(){
- const positions=[],colors=[],indices=[],strokes=new T.Color();
+ const positions=[],colors=[],indices=[],uv=[],surfaceData=[],strokes=new T.Color();
  for(let i=0,z=-HALF;z<HALF;i++,z+=step) for(const [l,r,raw] of bands){
   const kind=raw==='dash'&&!roadPainted(i)?'lane':raw;
   const index=positions.length/3;
@@ -63,17 +64,21 @@ export function roadGeometry(){
    const shade=kind==='gravel'?.68+.44*aggregate:kind==='lane'?.88+.25*aggregate:.83+.26*aggregate;
    strokes.copy(palette[kind]).multiplyScalar(shade);
    colors.push(strokes.r,strokes.g,strokes.b);
+   uv.push(x/3.1,Z/3.1);
+   surfaceData.push(s,kind==='lane'?0:kind==='edge'||kind==='dash'?2:1);
   }
   indices.push(index,index+2,index+1,index+1,index+2,index+3);
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setAttribute('roadSurface',new T.Float32BufferAttribute(surfaceData,2));
  g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
  return g;
 }
 export function addRoad(scene){
- const surface=new T.Mesh(roadGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.96}));
+ const surface=new T.Mesh(roadGeometry(),roadFinish());
  surface.name='Mountain road / worn asphalt and gravel';scene.add(surface);
  return surface;
 }

@@ -1,0 +1,75 @@
+import * as T from './vendor/three.module.min.js';
+
+export const treadSize=256;
+const wrap=(v,n)=>(v%n+n)%n;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const grain=(x,y)=>{
+ let q=Math.imul(x+11,374761393)^Math.imul(y+79,668265263);
+ q=Math.imul(q^(q>>>13),1274126177);
+ return ((q^(q>>>16))>>>0)/4294967295;
+};
+function tileNoise(x,y,period){
+ const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
+ const at=(a,b)=>grain(wrap(a,period),wrap(b,period));
+ return lerp(lerp(at(i,j),at(i+1,j),u*u*(3-2*u)),
+  lerp(at(i,j+1),at(i+1,j+1),u*u*(3-2*u)),v*v*(3-2*v));
+}
+export function roadGrain(x,y){
+ const px=x/treadSize,py=y/treadSize;
+ const salt=tileNoise(px*87,py*87,87);
+ const chips=tileNoise(px*39,py*39,39)*.5+tileNoise(px*48,py*48,48)*.5;
+ const gravel=tileNoise(px*24,py*24,24);
+ const wear=tileNoise(px*11,py*11,11)*.44+tileNoise(px*32,py*32,32)*.56;
+ return [.15+.46*salt+.25*chips,.15+.70*gravel+.12*chips,.20+.79*wear];
+}
+export function makeRoadGrain(){
+ const p=new Uint8Array(treadSize*treadSize*4);
+ for(let y=0;y<treadSize;y++)for(let x=0;x<treadSize;x++){
+  const i=(x+y*treadSize)*4,[a,b,c]=roadGrain(x,y);
+  p[i]=Math.round(255*a);p[i+1]=Math.round(255*b);p[i+2]=Math.round(255*c);p[i+3]=255;
+ }
+ return p;
+}
+const cache=new T.DataTexture(makeRoadGrain(),treadSize,treadSize,T.RGBAFormat);
+cache.name='Original asphalt aggregate and shoulder wear';
+cache.wrapS=cache.wrapT=T.RepeatWrapping;
+cache.minFilter=T.LinearMipmapLinearFilter;
+cache.magFilter=T.LinearFilter;
+cache.generateMipmaps=true;
+cache.anisotropy=4;
+cache.needsUpdate=true;
+
+export function roadFinish(){
+ const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:cache,bumpScale:.014});
+ m.customProgramCacheKey=()=>'wm-road-finish-1';
+ m.onBeforeCompile=shader=>{
+  shader.uniforms.wmRoadGrain={value:cache};
+  shader.vertexShader=shader.vertexShader.replace('#include <color_pars_vertex>',`#include <color_pars_vertex>
+    attribute vec2 roadSurface;
+    varying vec2 vRoadSurface;
+    varying vec2 vRoadGrain;
+    varying float vRoadStation;`).replace('#include <color_vertex>',`#include <color_vertex>
+    vRoadSurface=roadSurface;
+    vRoadGrain=uv;
+    vRoadStation=position.z;`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_pars_fragment>',`#include <color_pars_fragment>
+    uniform sampler2D wmRoadGrain;
+    varying vec2 vRoadSurface;
+    varying vec2 vRoadGrain;
+    varying float vRoadStation;`).replace('#include <color_fragment>',`#include <color_fragment>
+    vec3 grains=texture2D(wmRoadGrain,vRoadGrain).rgb;
+    float stone=step(0.5,vRoadSurface.y)*(1.0-step(1.5,vRoadSurface.y));
+    float marking=step(1.5,vRoadSurface.y);
+    float offset=abs(vRoadSurface.x);
+    float tracks=exp(-pow(abs(offset-1.16)/0.32,2.0))+0.72*exp(-pow(abs(offset-2.61)/0.37,2.0));
+    float age=0.76+0.12*sin(vRoadStation*0.11+offset*1.7)+0.08*sin(vRoadStation*0.041);
+    float asphalt=(0.78+0.56*grains.r)*(0.96+0.11*age)-tracks*age*0.104;
+    float shoulder=(0.76+0.63*grains.g)*(0.81+0.19*age);
+    diffuseColor.rgb*=mix(asphalt,shoulder,stone);
+    float flake=smoothstep(0.61,0.79,grains.b+(age-0.76)*0.33)*0.76*marking;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.082,0.078,0.070),flake);`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=clamp(roughnessFactor-0.06*tracks*(1.0-stone)+0.055*(grains.r-0.5),0.79,0.99);`);
+ };
+ return m;
+}

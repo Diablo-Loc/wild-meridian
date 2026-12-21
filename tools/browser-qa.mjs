@@ -109,6 +109,40 @@ try {
    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
   }
   console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
+  const legacyRoad=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='new T.Mesh(roadGeometry(),roadFinish())';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'new T.Mesh(roadGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.96}))')});
+  };
+  const roadPixels=async()=>{
+   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   return page.evaluate(async b64=>{
+    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
+    const c=document.createElement('canvas');c.width=128;c.height=72;
+    const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0,128,72);bitmap.close();
+    return Array.from(ctx.getImageData(36,48,56,24).data);
+   },png.toString('base64'));
+  };
+  const roadFootprint=async()=>page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]);
+  for(const view of ['drive','bay-north']){
+   await capture(view);
+   const after=await roadPixels(),mesh=await roadFootprint(),skyAfter=(await sampleFrame()).pixels.slice(0,32*3*4);
+   await page.route('**/road.mjs',legacyRoad);
+   await capture(view);
+   const before=await roadPixels(),skyBefore=(await sampleFrame()).pixels.slice(0,32*3*4);
+   assert.deepEqual(await roadFootprint(),mesh,'road finish changed the geometry budget');
+   assert.deepEqual(skyAfter,skyBefore,'road finish affected the sky');
+   await page.unroute('**/road.mjs',legacyRoad);
+   let changed=0,sum=0;
+   for(let i=0;i<before.length;i+=4){
+    const delta=[0,1,2].reduce((t,c)=>t+Math.abs(before[i+c]-after[i+c]),0)/3;
+    sum+=delta;
+    if(delta>2)changed++;
+   }
+   console.log('Same-pose original road finish',view+':',changed,'foreground cells, mean RGB',(sum/(before.length/4)).toFixed(2));
+   assert.ok(changed>=110&&sum/(before.length/4)<23,'road grain is absent or too aggressive at '+view);
+  }
+
   const withoutWestSlope=async route=>{
    const res=await route.fetch(),src=await res.text(),mark='westSlope=true';
    assert.ok(src.includes(mark));
