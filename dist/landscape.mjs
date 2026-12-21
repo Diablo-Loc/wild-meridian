@@ -1,3 +1,4 @@
+import {foregroundSpruceDetail,hangingSpruce} from './spruce-boughs.mjs';
 import {applyCanopyShade,crownVolume} from './canopy-shade.mjs';
 import {northCopse,northCopseCover} from './north-copse.mjs';
 import {fernGeometry,gradeNorthVerge,northVerge} from './north-verge.mjs';
@@ -27,11 +28,11 @@ function addInst(scene,geo,material,arr,base){if(!arr.length)return;let o=new T.
 // Same planting positions as v4; even the broader crowns keep their spruce shape by
 // keeping a clear central leader and separate spruce boughs.
 export const matureGrove=Object.freeze([
- Object.freeze({dx:6,dz:-8,height:10.8,width:11.9,seed:7261}),
+ Object.freeze({dx:6,dz:-8,height:10.8,width:11.9,seed:7261,layered:true}),
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
- Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137}),
+ Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{
@@ -68,6 +69,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   }else if(y>WATER+1)trees.push([x,y-.015,z,h,r,h,.88+.12*Math.sin(r)]);
  }
  let matureTriangles=0;
+ const closeSpruces=[];
  if(grove.length){
   const foliage=new T.MeshStandardMaterial({name:'Original mature spruce foliage',vertexColors:true,roughness:1,side:T.DoubleSide});
   const bark=surface('pine_bark',{color:0xb4a48b,relief:.6});
@@ -77,6 +79,10 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
     const a=obj(mesh,material,t.x,t.y-.008,t.z,scene);
     a.rotation.y=t.r;a.scale.set(t.width,t.height/1.012,t.width*.93);a.name=name;
     matureTriangles+=mesh.attributes.position.count/3;
+    if(hangingBoughs&&mesh===g.foliage&&t.layered) {
+     const detail=hangingSpruce(t.seed);
+     closeSpruces.push({a,x:t.x,z:t.z,coarse:mesh,detail,near:false});
+    }
    }
   }
  }
@@ -137,7 +143,15 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  if(drift)drift.name='West meadow tussocks';
  const leaves=addInst(scene,meadowLeafGeometry(),meadowMat,west.forbs,0xffffff);
  if(leaves)leaves.name='West meadow rosettes';
- return {groundSurface,setCanopySun,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest:forest.update,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ const updateForest=(x,z)=>{
+  forest.update(x,z);
+  for(const t of closeSpruces){
+   const near=foregroundSpruceDetail(Math.hypot(x-t.x,z-t.z),t.near);
+   if(near!==t.near)t.a.geometry=near?t.detail:t.coarse;
+   t.near=near;
+  }
+ };
+ return {groundSurface,setCanopySun,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene){
  const points=lakeWalk(), positions=[],uv=[],indices=[];

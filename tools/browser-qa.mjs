@@ -455,6 +455,29 @@ try {
    assert.ok(delta/count>.4,'foreground spruce profile did not change its intended view');
   }
   await page.unroute('**/game.mjs',restoreSpindles);
+  // Isolate the branch silhouettes against the previous mature crown,
+  // keeping trunks, terrain, lighting and render scale identical.
+  const restoreFans=async route=>{
+   const res=await route.fetch(),src=await res.text();
+   const mark='hangingBoughs=true';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'hangingBoughs=false')});
+  };
+  for(const view of ['bay-north','bay-east']){
+   await capture(view);const newBoughs=await waterPixels(),budget=await roadFootprint();
+   await page.route('**/landscape.mjs',restoreFans);
+   await capture(view);const fans=await waterPixels(),oldBudget=await roadFootprint();
+   await page.unroute('**/landscape.mjs',restoreFans);
+   let changed=0;
+   for(let y=0;y<50;y++)for(let x=24;x<96;x++){
+    const i=(y*96+x)*4;
+    if([0,1,2].reduce((n,c)=>n+Math.abs(newBoughs[i+c]-fans[i+c]),0)>12)changed++;
+   }
+   const [draws,faces]=budget.map((q,i)=>Number(q)-Number(oldBudget[i]));
+   console.log('Same-pose hanging spruce boughs:',view,changed,'crown cells,',draws,'draws and',faces,'triangles');
+   assert.ok(changed>=36,'new hanging branches are not visible at '+view);
+   assert.ok(draws===0&&faces>0&&faces<13000,'hanging boughs exceed the foreground geometry budget');
+  }
   const flatCliff=async route=>{
    const res=await route.fetch(),src=await res.text();
    assert.ok(src.includes('createLand(scene);'));
