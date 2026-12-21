@@ -207,6 +207,30 @@ try {
   assert.ok(extraDraws>=0&&extraDraws<=1&&extraFaces>0&&extraFaces<18000,'north verge cost exceeds its budget');
   console.log('Same-pose north verge:',vergeCells,'foreground cells,',extraDraws,'extra draw and',extraFaces,'triangles');
 
+  const withoutNorthCopse=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='copse=true';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'copse=false')});
+  };
+  for(const view of ['bay-north','roots']){
+   await capture(view);
+   const canopy=await waterPixels(), canopyBudget=await roadFootprint();
+   await page.route('**/landscape.mjs',withoutNorthCopse);
+   await capture(view);
+   const bare=await waterPixels(), bareCanopyBudget=await roadFootprint();
+   await page.unroute('**/landscape.mjs',withoutNorthCopse);
+   assert.deepEqual(canopy.slice(0,96*9*4),bare.slice(0,96*9*4),'north copse changed upper sky');
+   let cells=0;const rows=new Set();
+   for(let y=12;y<38;y++)for(let x=0;x<75;x++){
+    const i=(y*96+x)*4;
+    if([0,1,2].reduce((t,c)=>t+Math.abs(canopy[i+c]-bare[i+c]),0)>9){cells++;rows.add(y);}
+   }
+   const [draws,faces]=canopyBudget.map((v,i)=>Number(v)-Number(bareCanopyBudget[i]));
+   console.log('Same-pose north copse',view+':',cells,'slope cells across',rows.size,'rows;',draws,'draws and',faces,'triangles');
+   assert.ok(cells>=52&&rows.size>=4,'north copse does not form a readable bank at '+view);
+   assert.ok(draws<=8&&faces>0&&faces<33000,'north copse exceeded mid-distance geometry budget at '+view);
+  }
+
   const withoutWestSlope=async route=>{
    const res=await route.fetch(),src=await res.text(),mark='westSlope=true';
    assert.ok(src.includes(mark));
