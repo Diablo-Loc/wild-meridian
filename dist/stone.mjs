@@ -43,6 +43,26 @@ export function stoneGeometry(variant=0) {
  g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
 
+// Lower suspended broad-land boulders using their rotated mesh footprint.
+// Already-seated stones keep their original height. Intersect the bank a
+// little so that a single touching vertex cannot read as a floating heel.
+export function seatBroadRock(rock,positions,drawnHeight) {
+ const [x,y,z,width,turn,height]=rock;
+ const center=drawnHeight(x,z);
+ if(center===undefined||center<=WATER+.18)return y;
+ const c=Math.cos(turn),s=Math.sin(turn);
+ let clearance=Infinity;
+ for(let i=0;i<positions.length;i+=3){
+  const a=width*positions[i],b=width*positions[i+2];
+  const h=drawnHeight(x+c*a+s*b,z-s*a+c*b);
+  if(h===undefined)return y;
+  clearance=Math.min(clearance,y+height*positions[i+1]-h);
+  if(clearance<=.25)return y;
+ }
+ const overlap=Math.min(.44,Math.max(.06,height*.19));
+ return y-clearance-overlap;
+}
+
 // Keep the actual walk ribbon, its shoulders and the nearby parking lane clear.
 export function rockClearance(x,z,radius,path=lakeWalk()) {
  if(Math.abs(x-roadX(z))<7+radius*1.45)return false;

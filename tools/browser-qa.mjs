@@ -135,14 +135,14 @@ try {
    assert.ok(src.includes(mark));
    await route.fulfill({response:res,body:src.replace(mark,'const lake=lakeUniforms();')});
   };
-  const waterPixels=async()=>{
+  const waterPixels=async (width=96,height=54)=>{
    const png=await page.locator('#world canvas').screenshot({timeout:16000});
-   return page.evaluate(async b64=>{
+   return page.evaluate(async ([b64,width,height])=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
-    const c=document.createElement('canvas');c.width=96;c.height=54;
+    const c=document.createElement('canvas');c.width=width;c.height=height;
     const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0,96,54);bitmap.close();
-    return Array.from(ctx.getImageData(0,0,96,54).data);
-   },png.toString('base64'));
+    return Array.from(ctx.getImageData(0,0,width,height).data);
+   },[png.toString('base64'),width,height]);
   };
   const airlessFrames=new Map();
   for(const view of ['bay-north','bay-east','bay-west','stars']){
@@ -554,6 +554,27 @@ try {
    },png.toString('base64'));
   };
   await capture('bay-west');const plantedWest=await westRoi();
+  const withRockContact=await waterPixels(192,108),rockBudget=await roadFootprint();
+  const suspendedBoulders=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='groundedBoulders=true';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'groundedBoulders=false')});
+  };
+  await page.route('**/landscape.mjs',suspendedBoulders);
+  await capture('bay-west');
+  const withoutRockContact=await waterPixels(192,108);
+  await page.unroute('**/landscape.mjs',suspendedBoulders);
+  assert.deepEqual(await roadFootprint(),rockBudget,'rock seating changed draw or triangle budget');
+  assert.deepEqual(withRockContact.slice(0,192*14*4),withoutRockContact.slice(0,192*14*4),'rock seating affected high sky');
+  assert.deepEqual(withRockContact.slice(192*77*4),withoutRockContact.slice(192*77*4),'rock seating reached the foreground');
+  let rockCells=0;
+  for(let i=0;i<withRockContact.length;i+=4){
+   const d=[0,1,2].reduce((sum,c)=>sum+Math.abs(withRockContact[i+c]-withoutRockContact[i+c]),0)/3;
+   if(d>1)rockCells++;
+  }
+  assert.ok(rockCells>0&&rockCells<700,'isolated West rock contact effect is missing or not localized');
+  console.log('Same-pose rock contact in bay-west:',rockCells,'slope sample cells above 1 RGB');
+
   const hideMeadow=async route=>{
    const res=await route.fetch(),src=await res.text();
    assert.ok(src.includes('westMeadow(shoreWalk,rocks)'));

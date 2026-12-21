@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {stoneGeometry,coastalStones,rockClearance} from '../dist/stone.mjs';
+import {stoneGeometry,coastalStones,rockClearance,seatBroadRock} from '../dist/stone.mjs';
 import {terrain,lakeWalk,roadX,WATER} from '../dist/world.mjs';
+import * as T from '../dist/vendor/three.module.min.js';
+import {createLand} from '../dist/landscape.mjs';
 
 test('three angular rock variants have closed triangle shells and buried heels',()=>{
  const shapes=[0,1,2].map(stoneGeometry);
@@ -33,4 +35,55 @@ test('shore stones are terrain-seated and leave the walking ribbon and road clea
  assert.ok(!rockClearance(end.x,end.z,1,path));
  assert.ok(!rockClearance(roadX(end.z),end.z,1,path));
  assert.deepEqual(stones,coastalStones(path));
+});
+
+test('broad rock seating uses the rotated surface footprint, not just its center',()=>{
+ const stone=[13,38,-4,3.2,1.31,2.8],v=stoneGeometry(2).attributes.position.array;
+ const slope=(x,z)=>25+.34*x-.72*z;
+ const [x,y,z,r,yaw,h]=stone,c=Math.cos(yaw),s=Math.sin(yaw);
+ const clearance=base=>{
+  let min=Infinity;
+  for(let i=0;i<v.length;i+=3){
+   const a=r*v[i],b=r*v[i+2];
+   min=Math.min(min,base+h*v[i+1]-slope(x+c*a+s*b,z-s*a+c*b));
+  }
+  return min;
+ };
+ assert.ok(clearance(y)>.25);
+ const seated=seatBroadRock(stone,v,slope);
+ assert.ok(seated<y&&Math.abs(clearance(seated)+.44)<1e-8);
+ assert.equal(seatBroadRock([x,seated,z,r,yaw,h],v,slope),seated);
+ assert.equal(seatBroadRock(stone,v,()=>WATER),y);
+});
+
+test('the actual rendered landscape seats previously suspended rocks and keeps authored shoreline stones',()=>{
+ const scene=new T.Scene(),{groundSurface,rockCount,shoreRockCount}=createLand(scene);
+ const matrix=new T.Matrix4(),point=new T.Vector3(),origin=new T.Vector3();
+ const path=lakeWalk(),author=coastalStones(path),near=new Map(author.map(p=>[p[0].toFixed(3)+','+p[2].toFixed(3),p]));
+ let found=0,moved=0,above=0,largest=0,world=0;
+ for(const mesh of scene.children.filter(o=>o.name.startsWith('Stratified rock '))){
+  const vertices=mesh.geometry.attributes.position;
+  for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,matrix);origin.setFromMatrixPosition(matrix);world++;
+   const {x,y,z}=origin;
+   const match=near.get(x.toFixed(3)+','+z.toFixed(3));
+   if(match){found++;assert.ok(Math.abs(match[1]-y)<.00003);continue;}
+   const analytic=terrain(x,z);
+   const width=Math.hypot(matrix.elements[0],matrix.elements[2]);
+   assert.ok(rockClearance(x,z,width,path),'rock center drifted into the road or footpath envelope');
+   let probe=Infinity;
+   for(let j=0;j<vertices.count;j++){
+    point.fromBufferAttribute(vertices,j).applyMatrix4(matrix);
+    probe=Math.min(probe,point.y-groundSurface(point.x,point.z));
+   }
+   largest=Math.max(largest,probe);
+   if(probe>.25005)above++;
+   if(y<analytic-.025){moved++;assert.ok(probe<0&&probe>=-.45);}
+   assert.ok(y-analytic<.025);
+  }
+ }
+ assert.equal(world,rockCount);
+ assert.equal(found,shoreRockCount);
+ assert.ok(moved>=490&&moved<=560,'systemic floating-rock coverage changed unexpectedly');
+ assert.equal(above,0,`boulders remain suspended more than 25 cm, largest clearance ${largest}`);
 });
