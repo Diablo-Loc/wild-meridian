@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {tuftGeometry,shoreTufts,westMeadow,meadowLeafGeometry} from '../dist/understory.mjs';
+import {tuftGeometry,shoreTufts,clusteredShoreTufts,westMeadow,meadowLeafGeometry} from '../dist/understory.mjs';
 import {coastalStones} from '../dist/stone.mjs';
 import {lakeWalk,roadX,terrain,WATER} from '../dist/world.mjs';
 
@@ -28,6 +28,24 @@ test('lakeside undergrowth is repeatable, follows dry terrain and preserves clea
  }
 });
 
+test('shore drifts reuse the original budget, keep the path clear, and root in the drawn surface',()=>{
+ const p=lakeWalk(),r=coastalStones(p),sample=(x,z)=>terrain(x,z)+.018;
+ const plants=clusteredShoreTufts(p,r,sample);
+ assert.deepEqual(plants,clusteredShoreTufts(p,r,sample));
+ assert.equal(plants.length,shoreTufts(p,r).length);
+ assert.ok(plants.filter(t=>t[5]>1.5).length>=40);
+ assert.ok(plants.filter(t=>t[5]<1).length>=15);
+ for(const [x,y,z,s] of plants){
+  assert.equal(y,sample(x,z)-.035);
+  assert.ok(y>WATER+.2&&x-roadX(z)>=6.7+.47*s);
+  assert.ok(r.every(([rx,,rz,rs])=>Math.hypot(x-rx,z-rz)>=rs*1.12+.47*s));
+  for(let i=1;i<p.length;i++)for(let k=0;k<=8;k++){
+   const near=[p[i-1].x+(p[i].x-p[i-1].x)*k/8,p[i-1].z+(p[i].z-p[i-1].z)*k/8];
+   assert.ok(Math.hypot(x-near[0],z-near[1])>=.96+.47*s);
+  }
+ }
+ assert.deepEqual(clusteredShoreTufts(p,r,()=>WATER),[]);
+});
 test('west meadow fills separated drifts without changing road clearance or breaking dry land',()=>{
  const {tufts,forbs}=westMeadow();
  const all=[...tufts,...forbs],cells=new Set(),slices=new Set();

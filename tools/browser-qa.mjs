@@ -626,6 +626,27 @@ try {
   assert.deepEqual(gravel.slice(0,96*12*4),strip.slice(0,96*12*4),'gravel changed the upper sky');
   console.log('Feathered trail at 113 degrees:',changedTrail,'near-ground cells; draw/triangle change',delta);
 
+  const scatteredShore=async route=>{
+   const response=await route.fetch(),source=await response.text(),flag='shorePlants=true';
+   assert.ok(source.includes(flag),'shore plant test switch missing');
+   await route.fulfill({response,body:source.replace(flag,'shorePlants=false')});
+  };
+  await capture('bay-east');
+  const drifts=await waterPixels(),driftBudget=await roadFootprint();
+  await page.route('**/landscape.mjs',scatteredShore);
+  await capture('bay-east');
+  const scattered=await waterPixels();
+  await page.unroute('**/landscape.mjs',scatteredShore);
+  assert.deepEqual(await roadFootprint(),driftBudget,'shore drifts exceeded the original rendering budget');
+  assert.deepEqual(drifts.slice(0,96*12*4),scattered.slice(0,96*12*4),'shore plants changed the upper sky');
+  let driftCells=0;
+  for(let y=19;y<51;y++)for(let x=0;x<59;x++){
+   const i=(y*96+x)*4;
+   if([0,1,2].reduce((n,c)=>n+Math.abs(drifts[i+c]-scattered[i+c]),0)>9)driftCells++;
+  }
+  assert.ok(driftCells>=12,'shore drifts are missing at the lay-by camera');
+  console.log('Shore drifts versus original scatter:',driftCells,'terrain cells, no geometry budget increase');
+
   if(v7Root){
    const previous=await import(pathToFileURL(resolve(v7Root,'visual-check.mjs')).href);
    const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);

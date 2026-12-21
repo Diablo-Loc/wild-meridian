@@ -14,7 +14,7 @@ import {addRidges} from './ridges.mjs';
 import {firPlant,shoreGrove} from './fir.mjs';
 import {applyHeadwallAlbedo} from './headwall-material.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
-import {tuftGeometry,shoreTufts,westMeadow,meadowLeafGeometry} from './understory.mjs';
+import {tuftGeometry,shoreTufts,clusteredShoreTufts,westMeadow,meadowLeafGeometry} from './understory.mjs';
 import {buildForest,spruceGeometry} from './forest.mjs';
 import {stoneGeometry,coastalStones,rockClearance,seatBroadRock,shapeDescentErratic} from './stone.mjs';
 import {contactRegion,makeContactAtlas,stoneContact,rootContact,applyGroundContact} from './ground-contact.mjs';
@@ -35,7 +35,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const descentColors=[0x8d9258,0x596c48,0xc4ae79,0xa59580].map(v=>new T.Color(v)),descentTone=new T.Color();
@@ -135,7 +135,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  addLakesideWalk(scene,!lakesideGravel);
  // Lighter curved grasses for the broad roadside, hand-shaped foreground at the lookout.
  const blades=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
- const localTufts=shoreTufts(shoreWalk,nearShore);
+ const localTufts=shorePlants?clusteredShoreTufts(shoreWalk,nearShore,groundSurface):shoreTufts(shoreWalk,nearShore);
  for(let i=0;i<4760;i++){
   const z=(rand()*2-1)*HALF,x=roadX(z)+(rand()<.5?-1:1)*(6.6+rand()**2*65),y=terrain(x,z);
   if(y<WATER+1||(Math.abs(z-shoreWalk[0].z)<30&&Math.abs(x-shoreWalk.at(-1).x)<40))continue;

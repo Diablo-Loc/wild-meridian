@@ -51,6 +51,49 @@ export function shoreTufts(path=lakeWalk(),rocks=[]){
  return out;
 }
 
+export const shoreDrifts=Object.freeze([
+ // Offset from the deck, ellipse, skew and instance budget.
+ [-16,-4.8,4.9,2.6,-.37,72],
+ [-10.8,7.3,4.6,3.1,.61,65],
+ [-4.3,-7.1,4.2,2.4,.45,65],
+ [-1.9,10.8,4.1,3.4,-.50,55],
+].map(Object.freeze));
+
+function distanceToTrail(path,x,z){
+ let d=Infinity;
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],u=b.x-a.x,v=b.z-a.z;
+  const t=Math.max(0,Math.min(1,((x-a.x)*u+(z-a.z)*v)/(u*u+v*v)));
+  d=Math.min(d,Math.hypot(x-a.x-u*t,z-a.z-v*t));
+ }
+ return d;
+}
+
+// Concentrate the same 257-instance budget in four uneven, porous drifts.
+// Taller seed leaves grow inside, short straw on open edges; keep gravel gaps.
+export function clusteredShoreTufts(path=lakeWalk(),rocks=[],sample=terrain){
+ const end=path.at(-1),out=[],bins=new Set();
+ for(let g=0;g<shoreDrifts.length;g++){
+  const [dx,dz,rx,rz,skew,count]=shoreDrifts[g];
+  const rnd=seedRand(972189+g*67421);
+  for(let i=0,k=0;i<count*14&&k<count;i++){
+   const a=rnd()*Math.PI*2,r=Math.sqrt(rnd()),ridge=.90+.14*Math.cos(3*a+g)+.09*Math.sin(7*a);
+   const nz=Math.sin(a)*r*ridge,z=end.z+dz+nz*rz;
+   const x=end.x+dx+Math.cos(a)*r*ridge*rx+nz*skew*rz;
+   const y=sample(x,z),sx=.69+.59*rnd(),az=rnd()*Math.PI*2;
+   const mature=(1-r)**.68,sy=.67+.62*rnd()+.84*mature,shade=.72+.42*rnd()+.10*mature;
+   const buffer=.47*sx;
+   if(!Number.isFinite(y)||y<WATER+.24||x-roadX(z)<6.7+buffer||
+      Math.hypot(x-end.x,z-end.z)<2.25+buffer||
+      distanceToTrail(path,x,z)<.96+buffer||rocks.some(([rx,,rz,rs])=>Math.hypot(x-rx,z-rz)<rs*1.12+buffer))continue;
+   const bin=Math.floor(x/.36)+':'+Math.floor(z/.36);
+   if(bins.has(bin))continue;
+   bins.add(bin);out.push([x,y-.035,z,sx,az,sy,shade]);k++;
+  }
+ }
+ return out;
+}
+
 // Deliberately leave corridors of bare gravel and open meadow between the
 // west-side drifts. Distances are perpendicular offsets from the road.
 export function westMeadow(path=lakeWalk(),rocks=[]){
