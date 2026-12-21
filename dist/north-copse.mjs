@@ -3,7 +3,7 @@ import {WATER,fb,roadX,seedRand,smooth} from './world.mjs';
 const stands=[
  // Offset upslope from the road, down-valley center, reach, depth and design cap.
  [49,-218,22,43,24],[67,-277,31,46,34],[88,-343,35,53,41],
- [63,-362,20,37,22],[106,-419,36,43,33],
+ [44,-351,15,42,22],[106,-419,36,43,33],
 ];
 
 function gap(d,z){
@@ -38,7 +38,7 @@ export function northCopse(ground,trees=[],rocks=[]){
    if(nearbyTrees.some(([tx,,tz])=>Math.hypot(x-tx,z-tz)<4.6)||
       planting.some(([tx,,tz])=>Math.hypot(x-tx,z-tz)<5.2)||
       nearbyRocks.some(([rx,,rz,s])=>Math.hypot(x-rx,z-rz)<Math.max(2.0,s*.76)))continue;
-   const h=6+12*form**.72+2.8*cover, breadth=h*(1.12+.37*growth);
+   const h=6+12*form**.72+2.8*cover, breadth=h*(1.32+.39*growth);
    planting.push([x,y-.06,z,breadth,turn,h,tint]);count++;
   }
  }

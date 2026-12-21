@@ -220,14 +220,14 @@ try {
    const bare=await waterPixels(), bareCanopyBudget=await roadFootprint();
    await page.unroute('**/landscape.mjs',withoutNorthCopse);
    assert.deepEqual(canopy.slice(0,96*9*4),bare.slice(0,96*9*4),'north copse changed upper sky');
-   let cells=0;const rows=new Set();
+   let cells=0;const rows=new Set(),cols=new Set();
    for(let y=12;y<38;y++)for(let x=0;x<75;x++){
     const i=(y*96+x)*4;
-    if([0,1,2].reduce((t,c)=>t+Math.abs(canopy[i+c]-bare[i+c]),0)>9){cells++;rows.add(y);}
+    if([0,1,2].reduce((t,c)=>t+Math.abs(canopy[i+c]-bare[i+c]),0)>9){cells++;rows.add(y);cols.add(x);}
    }
    const [draws,faces]=canopyBudget.map((v,i)=>Number(v)-Number(bareCanopyBudget[i]));
    console.log('Same-pose north copse',view+':',cells,'slope cells across',rows.size,'rows;',draws,'draws and',faces,'triangles');
-   assert.ok(cells>=52&&rows.size>=4,'north copse does not form a readable bank at '+view);
+   assert.ok(cells>=52&&rows.size>=4&&cols.size>=8,'north copse does not form a readable bank at '+view);
    assert.ok(draws<=8&&faces>0&&faces<33000,'north copse exceeded mid-distance geometry budget at '+view);
   }
 
