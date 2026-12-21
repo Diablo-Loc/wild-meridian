@@ -8,8 +8,8 @@ export function valleyAirStrength(hour,mist=0){
 }
 export function valleyAirSample(range,height,sunFacing,strength){
  const towards=clamp(sunFacing,0,1)**2;
- const low=1-.61*smooth(135,700,height-WATER);
- const amount=strength*.29*smooth(125,1520,range)*low;
+ const low=(1-.61*smooth(135,700,height-WATER))*(.70+.30*smooth(0,55,height-WATER));
+ const amount=strength*.18*smooth(125,1520,range)*low;
  const color=cool.map((x,i)=>mix(x,warm[i],.067+.62*towards));
  return {amount,color};
 }
@@ -45,8 +45,9 @@ uniform vec3 wmAirSun;
   float distanceToLand=length(ray);
   if(distanceToLand>125.0){
    float f=max(0.,dot(ray/distanceToLand,wmAirSun));
-   float lower=1.-.61*smoothstep(135.,700.,vWmValleyWorld.y-${WATER.toFixed(1)});
-   float haze=wmMorningAir*.29*smoothstep(125.,1520.,distanceToLand)*lower;
+   float altitude=vWmValleyWorld.y-${WATER.toFixed(1)};
+   float lower=(1.-.61*smoothstep(135.,700.,altitude))*(.70+.30*smoothstep(0.,55.,altitude));
+   float haze=wmMorningAir*.18*smoothstep(125.,1520.,distanceToLand)*lower;
    vec3 air=mix(vec3(${cool.join(',')}),vec3(${warm.join(',')}),.067+.62*f*f);
    outgoingLight=mix(outgoingLight,air,haze);
   }

@@ -156,7 +156,7 @@ try {
     amount+=d;max=Math.max(max,d);
    }
    console.log('Same-pose dawn atmospheric perspective',view+':',changed,'middle-slope pixels; mean', (amount/(29*94)).toFixed(2),'peak',max.toFixed(2));
-   assert.ok(changed>=65&&max<75,'insufficient or excessive dawn-contrast separation at '+view);
+   assert.ok(changed>=65&&max<60,'insufficient or excessive dawn-contrast separation at '+view);
   }
 
   for(const view of ['shore','bay-east','dusk']){
