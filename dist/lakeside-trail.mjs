@@ -46,7 +46,7 @@ export function applyLakesideTrail(material,b=trailBounds()) {
   float blend=smoothstep(-.6,.9,trailLocal.x)*(1.-smoothstep(trailLength-.9,trailLength+.6,trailLocal.x))*
     (1.-smoothstep(.42,ragged,offset));
   float worn=.88+.21*grain+.075*sin(trailLocal.x*2.1+trailLocal.y*3.1);
-  vec3 gravel=vec3(.43,.367,.279)*worn;
+  vec3 gravel=vec3(.64,.508,.343)*worn;
   diffuseColor.rgb=mix(diffuseColor.rgb,gravel,.93*blend);
  }`);
  };
