@@ -11,30 +11,30 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
-// Exact public runtime matching released v6. Camera and clock are unchanged.
+// Exact public runtime matching released v7. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
-const publishedV6='e1b20b7a1ef27b7861f8b031598b9746fbbf97e8';
-let v6Root,v6Temp;
+const publishedV7='e6df2b6e8e9f881d86e5d3aebf084c447a8d3957';
+let v7Root,v7Temp;
 if(process.env.GITHUB_ACTIONS==='true'){
- v6Temp=await mkdtemp(resolve(tmpdir(),'wm-v6-'));
+ v7Temp=await mkdtemp(resolve(tmpdir(),'wm-v7-'));
  try{
-  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV6],{timeout:45000,stdio:['ignore','ignore','pipe']});
-  const tree=execFileSync('git',['rev-parse',publishedV6+'^{tree}'],{encoding:'utf8'}).trim();
-  assert.equal(tree,'33710ef7d1fb5c20649354bbd0029d6bd77fb5e3','unexpected release baseline tree');
-  const bytes=execFileSync('git',['archive',publishedV6,'dist'],{maxBuffer:16*1024*1024});
-  execFileSync('tar',['-xf','-','-C',v6Temp],{input:bytes,timeout:15000});
-  v6Root=resolve(v6Temp,'dist');
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV7],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  const tree=execFileSync('git',['rev-parse',publishedV7+'^{tree}'],{encoding:'utf8'}).trim();
+  assert.equal(tree,'c2d6c81142d2ce724f2008ddcd5abd0bfa787302','unexpected release baseline tree');
+  const bytes=execFileSync('git',['archive',publishedV7,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v7Temp],{input:bytes,timeout:15000});
+  v7Root=resolve(v7Temp,'dist');
  }catch(e){
-  await rm(v6Temp,{recursive:true,force:true});throw e;
+  await rm(v7Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v6/'),base=released?v6Root:root;
+  const released=path.startsWith('/released-v7/'),base=released?v7Root:root;
   if(!base)throw Error('not found');
-  const pathname=released?path.slice('/released-v6'.length):path;
+  const pathname=released?path.slice('/released-v7'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
   if(!filename.startsWith(base+sep)||!(await stat(filename)).isFile())throw Error('not found');
   res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
@@ -626,8 +626,8 @@ try {
   assert.deepEqual(gravel.slice(0,96*12*4),strip.slice(0,96*12*4),'gravel changed the upper sky');
   console.log('Feathered trail at 113 degrees:',changedTrail,'near-ground cells; draw/triangle change',delta);
 
-  if(v6Root){
-   const previous=await import(pathToFileURL(resolve(v6Root,'visual-check.mjs')).href);
+  if(v7Root){
+   const previous=await import(pathToFileURL(resolve(v7Root,'visual-check.mjs')).href);
    const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
    const frameState=()=>page.locator('#game').evaluate(({dataset:d})=>
     [d.qaX,d.qaZ,d.qaGround,d.qaPerspective,d.qaMode,d.qaMist]);
@@ -646,27 +646,27 @@ try {
     }
     return {mean:Number((sum/count).toFixed(2)),above,count};
    };
-   let affectedRockViews=0;
+   let affectedShoreViews=0;
    for(const view of [...bays,'drive','shore']){
     const params=new URLSearchParams({view});
     assert.deepEqual(current.visualCheck(params),previous.visualCheck(params),'release camera changed at '+view);
-    const before=await sample(view,'/released-v6/');
+    const before=await sample(view,'/released-v7/');
     const after=await sample(view,'/');
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.ok(Math.abs(draws)<=4&&Math.abs(faces)<=24000,'candidate render budget exceeds v6 envelope at '+view);
+    assert.deepEqual([draws,faces],[0,0],'shore material changed geometry or draw budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
      foreground:region(before.pixels,after.pixels,0,96,36,54)};
-    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v6 at '+view);
-    if(['bay-east','drive','shore'].includes(view)&&bands.upper.above>=12)affectedRockViews++;
-    if(view==='bay-west')assert.ok(bands.foreground.mean<.5,'east rock passes into west foreground');
+    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v7 at '+view);
+    if(['bay-east','shore'].includes(view)&&bands.middle.above+bands.foreground.above>=9)affectedShoreViews++;
+    if(view==='bay-west')assert.deepEqual(after.pixels,before.pixels,'unrelated west frame changed');
     // Diagnostics only: a larger difference is not a prettier or faster frame.
-    console.log('Exact v6 regional comparison',view,JSON.stringify({bands,draws,faces}));
+    console.log('Exact v7 regional comparison',view,JSON.stringify({bands,draws,faces}));
    }
-   assert.ok(affectedRockViews>=2,'modeled east-wall change is missing in the rock views');
+   assert.ok(affectedShoreViews>=1,'shore changes are missing from the lakeside views');
   }
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
@@ -834,5 +834,5 @@ try {
 } finally {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
- if(v6Temp)await rm(v6Temp,{recursive:true,force:true});
+ if(v7Temp)await rm(v7Temp,{recursive:true,force:true});
 }

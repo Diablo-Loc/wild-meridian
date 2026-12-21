@@ -1,3 +1,4 @@
+import {applyShoreDeposits} from './shore-deposits.mjs';
 import {applyLakesideTrail} from './lakeside-trail.mjs';
 import {foregroundSpruceDetail,hangingSpruce} from './spruce-boughs.mjs';
 import {applyCanopyShade,crownVolume} from './canopy-shade.mjs';
@@ -34,7 +35,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const descentColors=[0x8d9258,0x596c48,0xc4ae79,0xa59580].map(v=>new T.Color(v)),descentTone=new T.Color();
@@ -117,6 +118,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  applyGroundContact(groundMaterial,contact);
  applyGroundDetail(groundMaterial);
  if(lakesideGravel)applyLakesideTrail(groundMaterial);
+ if(shoreDeposits)applyShoreDeposits(groundMaterial);
  const crowns=[
   ...grove.map(t=>crownVolume(t.x,t.y,t.z,t.height,t.width/t.height)),
   ...[firPlant,...shoreGrove].map(t=>crownVolume(t.x,terrain(t.x,t.z),t.z,t.height,t.width??1)),
