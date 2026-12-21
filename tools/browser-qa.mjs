@@ -185,6 +185,28 @@ try {
    assert.ok(changed>=110&&sum/(before.length/4)<23,'road grain is absent or too aggressive at '+view);
   }
 
+  const withoutNorthVerge=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='verge=true';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'verge=false')});
+  };
+  await capture('bay-north');
+  const planted=await waterPixels(), plantedBudget=await roadFootprint();
+  await page.route('**/landscape.mjs',withoutNorthVerge);
+  await capture('bay-north');
+  const unplanted=await waterPixels(), bareBudget=await roadFootprint();
+  await page.unroute('**/landscape.mjs',withoutNorthVerge);
+  assert.deepEqual(planted.slice(0,96*13*4),unplanted.slice(0,96*13*4),'verge affected the sky');
+  let vergeCells=0;
+  for(let y=26;y<54;y++)for(let x=0;x<96;x++){
+   const i=(y*96+x)*4;
+   if([0,1,2].reduce((t,c)=>t+Math.abs(planted[i+c]-unplanted[i+c]),0)>9)vergeCells++;
+  }
+  const [extraDraws,extraFaces]=plantedBudget.map((v,i)=>Number(v)-Number(bareBudget[i]));
+  assert.ok(vergeCells>=30,'north verge is not visible at the fixed road camera');
+  assert.ok(extraDraws>=0&&extraDraws<=1&&extraFaces>0&&extraFaces<18000,'north verge cost exceeds its budget');
+  console.log('Same-pose north verge:',vergeCells,'foreground cells,',extraDraws,'extra draw and',extraFaces,'triangles');
+
   const withoutWestSlope=async route=>{
    const res=await route.fetch(),src=await res.text(),mark='westSlope=true';
    assert.ok(src.includes(mark));
