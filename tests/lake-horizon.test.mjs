@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {lakeHorizonGrid,horizonRay,makeLakeHorizon,sampleLakeHorizon} from '../dist/lake-horizon.mjs';
+import {lakeHorizonGrid,horizonRay,makeLakeHorizon,loadLakeHorizon,sampleLakeHorizon} from '../dist/lake-horizon.mjs';
 import {lakeUniforms} from '../dist/lake.mjs';
 
 test('small skyline map produces different ridge profiles at different water patches',()=>{
- const b=makeLakeHorizon(),m=lakeHorizonGrid;
+ const b=loadLakeHorizon(),m=lakeHorizonGrid;
  assert.equal(b.byteLength,m.angles*m.nx*m.nz*4);
  assert.ok(b.byteLength<24000);
  let count=0,curve=[];
@@ -19,7 +19,7 @@ test('small skyline map produces different ridge profiles at different water pat
 });
 
 test('horizon stays continuous at azimuth wrap and origin-lattice edges',()=>{
- const b=makeLakeHorizon(),m=lakeHorizonGrid;
+ const b=loadLakeHorizon(),m=lakeHorizonGrid;
  for(const [x,z] of [[-190,-85],[360,85],[540,408]]){
   const low=sampleLakeHorizon(b,x,z,-.00002)[0], high=sampleLakeHorizon(b,x,z,Math.PI*2+.00002)[0];
   assert.ok(Math.abs(high-low)<.0004);
@@ -31,4 +31,8 @@ test('horizon stays continuous at azimuth wrap and origin-lattice edges',()=>{
  const reflection=lakeUniforms().lakeSkyline.value;
  assert.equal(reflection.image.width,m.angles);
  assert.equal(reflection.image.height,m.nx*m.nz);
+});
+
+test('baked lake skyline is byte-identical to the canonical terrain rays',()=>{
+ assert.deepEqual(loadLakeHorizon(),makeLakeHorizon(),'Run node tools/bake-lake-horizon.mjs after changing terrain or the lake horizon grid');
 });

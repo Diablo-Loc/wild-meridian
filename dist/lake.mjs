@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {lakeHorizonGrid,makeLakeHorizon} from './lake-horizon.mjs';
+import {lakeHorizonGrid,loadLakeHorizon} from './lake-horizon.mjs';
 import {HALF,WATER,LAKE_WALK_Z,terrain,lakeWalk,clamp,mix} from './world.mjs';
 
 const RANGE=48, FLOOR=-8;
@@ -38,7 +38,7 @@ function prepareAtlas(box){
 export function lakeUniforms() {
  const main=prepareAtlas(basinAtlas),shore=prepareAtlas(shoreAtlas);
  const {x,z,w,h,nx,nz,angles}=lakeHorizonGrid;
- const skyline=new T.DataTexture(makeLakeHorizon(),angles,nx*nz,T.RGBAFormat,T.UnsignedByteType);
+ const skyline=new T.DataTexture(loadLakeHorizon(),angles,nx*nz,T.RGBAFormat,T.UnsignedByteType);
  skyline.wrapS=T.RepeatWrapping;
  skyline.minFilter=skyline.magFilter=T.LinearFilter;skyline.generateMipmaps=false;skyline.needsUpdate=true;
  return {

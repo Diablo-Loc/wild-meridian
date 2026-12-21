@@ -98,6 +98,12 @@ try {
    return sampled.signature;
   };
   await capture('drive');await capture('roots');
+  assert.ok(await page.evaluate(async()=>{
+   const {loadLakeHorizon,makeLakeHorizon}=await import('/lake-horizon.mjs');
+   const baked=loadLakeHorizon(), traced=makeLakeHorizon();
+   return baked.length===traced.length&&baked.every((channel,i)=>channel===traced[i]);
+  }), 'baked skyline did not match terrain rays on the WebGL browser');
+  console.log('PASS baked lake skyline matches browser terrain rays byte-for-byte');
   const otherHours=new Map();
   for(const view of ['shore','dusk','stars']) otherHours.set(view,await capture(view));
   assert.notEqual(otherHours.get('shore'),otherHours.get('dusk'),'dusk did not change the scene');
