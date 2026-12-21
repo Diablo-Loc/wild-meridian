@@ -33,7 +33,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const descentColors=[0x8d9258,0x596c48,0xc4ae79,0xa59580].map(v=>new T.Color(v)),descentTone=new T.Color();
@@ -43,7 +43,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
    .lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y))
    .lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6);
   const exposure=dolomiteColorWeight(x,y,z,s);
-  if(bandedCliff)applyHeadwallAlbedo(c,x,y,z,s,exposure);else c.lerp(dolomite,exposure);
+  if(bandedCliff)applyHeadwallAlbedo(c,x,y,z,s,exposure,erodedHeadwall);else c.lerp(dolomite,exposure);
   if(westSlope)westSlopePalette(c,westSlopeWeights(x,y,z,s),grassBench,sheltered,exposedShelf,slopeTone);
   if(copse)c.lerp(copseMoss,.33*northCopseCover(x,y,z));
   if(verge)gradeNorthVerge(c,x,y,z,vergeGreen,vergeStraw);

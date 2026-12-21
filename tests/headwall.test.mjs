@@ -1,8 +1,8 @@
 import * as T from '../dist/vendor/three.module.min.js';
-import {applyHeadwallAlbedo,limestoneBands} from '../dist/headwall-material.mjs';
+import {applyHeadwallAlbedo,limestoneBands,gullySurface} from '../dist/headwall-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {terrain,WATER,dolomiteColorWeight} from '../dist/world.mjs';
+import {terrain,WATER,dolomiteColorWeight,headwallGully} from '../dist/world.mjs';
 
 test('east ridge is a long crest with defined saddles and a talus apron',()=>{
  const crest=(z)=>Math.max(...Array.from({length:41},(_,i)=>terrain(1320+i*8,z)));
@@ -46,4 +46,19 @@ test('tilted cliff bands create distinct highlights and seams without tinting un
  const range=Math.max(...samples.map(x=>x.color))-Math.min(...samples.map(x=>x.color));
  assert.ok(range>.15&&range<.65);
  assert.ok(samples.every(({v,color},i)=>i===0||Math.abs(color-samples[i-1].color)<.075));
+});
+
+test('gully shading follows rendered headwall incisions without crossing the apron or ridge',()=>{
+ for(const [x,z] of [[900,-700],[1730,-620],[1210,700]])assert.equal(headwallGully(x,z),0);
+ assert.deepEqual(gullySurface(1260,65,-730,1.3),{slot:0,rim:0});
+ let slots=0,rims=0,bare=0;
+ for(let z=-1175;z<=415;z+=13)for(let x=1120;x<=1590;x+=13){
+  const y=terrain(x,z),slope=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;
+  const d=headwallGully(x,z),{slot,rim}=gullySurface(x,y,z,slope);
+  assert.ok(d>=0&&d<=1&&slot>=0&&slot<=1&&rim>=0&&rim<=1);
+  if(d<.001){bare++;assert.equal(slot+rim,0);}
+  if(slot>.35){slots++;assert.ok(d>.29);}
+  if(rim>.55){rims++;assert.ok(d>0&&d<.51);}
+ }
+ assert.ok(slots>90&&rims>90&&bare>800,JSON.stringify({slots,rims,bare}));
 });

@@ -37,14 +37,22 @@ const headwallSections=[
 ];
 const sectionFade=(x)=>smooth(940,1075,x);
 const alongStrike=(z)=>smooth(-1500,-1310,z)*(1-smooth(505,680,z));
-function headwall(x,z){
+// The material reads the incision from this same profile, not a second
+// independent period; it cannot paint across the adjacent ribs.
+const wallGully=(z,u,amp=1)=>amp*Math.pow(.5+.5*Math.sin(z*.045+u*3.8),3)*smooth(.20,.47,u)*(1-smooth(.79,1,u));
+export const headwallGully=(x,z)=>headwall(x,z,true);
+function headwall(x,z,gullyOnly=false){
  if(x<=940||z<=-1500||z>=680)return 0;
  let i=0;while(z>headwallSections[i+1][0])i++;
  const [z0,x0,h0,w0]=headwallSections[i],[z1,x1,h1,w1]=headwallSections[i+1];
  const t=(z-z0)/(z1-z0),base= mix(x0,x1,t),width=mix(w0,w1,t);
- const relief=mix(h0,h1,t)+(fb(x/120+4,z/66)-.5)*39*smooth(0,145,mix(h0,h1,t));
  const crest=base+22*(fb(x/150,z/75)-.5)+12*Math.sin(z*.015);
  const across=(x-crest)/width;
+ if(gullyOnly){
+  if(across>=0||across<=-.87)return 0;
+  return wallGully(z,1+across);
+ }
+ const relief=mix(h0,h1,t)+(fb(x/120+4,z/66)-.5)*39*smooth(0,145,mix(h0,h1,t));
  if(across>0){
   const down=1-smooth(0,1.55,across);
   return relief*down*(.83+.17*down);
@@ -52,7 +60,7 @@ function headwall(x,z){
  // Gentle talus apron, two resistant steps, then a broken upper cap.
  const u=1+across,apron=.31*smooth(0,.64,u);
  const terrace=.32*smooth(.47,.65,u)+.26*smooth(.76,.89,u)+.11*smooth(.93,1,u);
- const ravine=(.09+.10*fb(x/78,z/49))*Math.pow(.5+.5*Math.sin(z*.045+u*3.8),3)*smooth(.20,.47,u)*(1-smooth(.79,1,u));
+ const ravine=wallGully(z,u,.09+.10*fb(x/78,z/49));
  return relief*(apron+terrace-ravine);
 }
 export function dolomiteColorWeight(x,y,z,slope){
