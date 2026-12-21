@@ -115,6 +115,12 @@ try {
    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
   }
   console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
+  const withoutValleyAir=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='valleyAir.install(scene);';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'')});
+  };
+
   const skyOnlyLake=async route=>{
    const res=await route.fetch(),src=await res.text(),
     mark='float ridgeShade=(1.-smoothstep(edge-.043,edge+.023,raySlope))';
@@ -130,6 +136,29 @@ try {
     return Array.from(ctx.getImageData(0,0,96,54).data);
    },png.toString('base64'));
   };
+  for(const view of ['bay-north','bay-east','bay-west','stars']){
+   await capture(view);
+   const air=await waterPixels();
+   const count=await page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]);
+   await page.route('**/game.mjs',withoutValleyAir);
+   await capture(view);
+   const clear=await waterPixels();
+   await page.unroute('**/game.mjs',withoutValleyAir);
+   assert.deepEqual(await page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]),count);
+   assert.deepEqual(air.slice(0,96*4*4),clear.slice(0,96*4*4),'air affected upper sky at '+view);
+   assert.deepEqual(air.slice(96*48*4),clear.slice(96*48*4),'air reached close ground at '+view);
+   if(view==='stars'){assert.deepEqual(air,clear,'air affected the night');continue;}
+   let changed=0,amount=0,max=0;
+   for(let y=8;y<37;y++)for(let x=1;x<95;x++){
+    const i=(y*96+x)*4;
+    const d=[0,1,2].reduce((sum,c)=>sum+Math.abs(air[i+c]-clear[i+c]),0)/3;
+    if(d>3)changed++;
+    amount+=d;max=Math.max(max,d);
+   }
+   console.log('Same-pose dawn atmospheric perspective',view+':',changed,'middle-slope pixels; mean', (amount/(29*94)).toFixed(2),'peak',max.toFixed(2));
+   assert.ok(changed>=65&&max<75,'insufficient or excessive dawn-contrast separation at '+view);
+  }
+
   for(const view of ['shore','bay-east','dusk']){
    await capture(view);
    const after=await waterPixels();
