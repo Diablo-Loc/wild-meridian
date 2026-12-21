@@ -109,6 +109,42 @@ try {
    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/alps-horizon.webp'))),false);
   }
   console.log('PASS dawn bearings use actual terrain against textureless 3D sky');
+  const skyOnlyLake=async route=>{
+   const res=await route.fetch(),src=await res.text(),
+    mark='float ridgeShade=(1.-smoothstep(edge-.043,edge+.023,raySlope))';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'float ridgeShade=0.0*(1.-smoothstep(edge-.043,edge+.023,raySlope))')});
+  };
+  const waterPixels=async()=>{
+   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   return page.evaluate(async b64=>{
+    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
+    const c=document.createElement('canvas');c.width=96;c.height=54;
+    const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0,96,54);bitmap.close();
+    return Array.from(ctx.getImageData(0,0,96,54).data);
+   },png.toString('base64'));
+  };
+  for(const view of ['shore','bay-east','dusk']){
+   await capture(view);
+   const after=await waterPixels();
+   const calls=await page.locator('#game').getAttribute('data-draw-calls');
+   await page.route('**/lake.mjs',skyOnlyLake);
+   await capture(view);
+   const before=await waterPixels();
+   await page.unroute('**/lake.mjs',skyOnlyLake);
+   assert.equal(await page.locator('#game').getAttribute('data-draw-calls'),calls,'lake reflection added an extra draw');
+   assert.deepEqual(before.slice(0,96*10*4),after.slice(0,96*10*4),'water reflection changed the sky');
+   let cells=0,mean=0;
+   for(let y=16;y<43;y++)for(let x=3;x<93;x++){
+    const i=(y*96+x)*4;
+    const d=[0,1,2].reduce((t,c)=>t+Math.abs(before[i+c]-after[i+c]),0)/3;
+    mean+=d;
+    if(d>2)cells++;
+   }
+   console.log('Same-pose lake skyline in',view+':',cells,'water-region cells, mean RGB',(mean/(27*90)).toFixed(2));
+   assert.ok(cells>=45&&mean/(27*90)<23,'ridge reflection missing or overpowering at '+view);
+  }
+
   const legacyRoad=async route=>{
    const res=await route.fetch(),src=await res.text(),mark='new T.Mesh(roadGeometry(),roadFinish())';
    assert.ok(src.includes(mark));

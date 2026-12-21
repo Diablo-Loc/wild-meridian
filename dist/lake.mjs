@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {lakeHorizonGrid,makeLakeHorizon} from './lake-horizon.mjs';
 import {HALF,WATER,LAKE_WALK_Z,terrain,lakeWalk,clamp,mix} from './world.mjs';
 
 const RANGE=48, FLOOR=-8;
@@ -36,9 +37,14 @@ function prepareAtlas(box){
 }
 export function lakeUniforms() {
  const main=prepareAtlas(basinAtlas),shore=prepareAtlas(shoreAtlas);
+ const {x,z,w,h,nx,nz,angles}=lakeHorizonGrid;
+ const skyline=new T.DataTexture(makeLakeHorizon(),angles,nx*nz,T.RGBAFormat,T.UnsignedByteType);
+ skyline.wrapS=T.RepeatWrapping;
+ skyline.minFilter=skyline.magFilter=T.LinearFilter;skyline.generateMipmaps=false;skyline.needsUpdate=true;
  return {
   basinDepth:{value:main.tex},basinBounds:{value:main.bounds},
   coastDepth:{value:shore.tex},coastBounds:{value:shore.bounds},
+  lakeSkyline:{value:skyline},lakeSkylineBounds:{value:new T.Vector4(x,z,w,h)},
   lakeHaze:{value:new T.Color()},lakeHazeDensity:{value:.000285}
  };
 }
@@ -48,6 +54,8 @@ uniform vec4 basinBounds;
 uniform sampler2D coastDepth;
 uniform vec4 coastBounds;
 uniform vec3 lakeHaze;
+uniform vec4 lakeSkylineBounds;
+uniform sampler2D lakeSkyline;
 uniform float lakeHazeDensity;
 varying vec3 wp;
 float depthRG(sampler2D tex,vec2 uv) {
@@ -58,6 +66,17 @@ float lakeDepth(vec2 p) {
  vec2 b=(p-basinBounds.xy)/basinBounds.zw,c=(p-coastBounds.xy)/coastBounds.zw;
  float margin=min(min(c.x,c.y),min(1.-c.x,1.-c.y));
  return mix(depthRG(basinDepth,b),depthRG(coastDepth,c),smoothstep(.0,.094,margin));
+}
+vec2 ridgeAt(vec2 tile,float angle){
+ float row=tile.y*6.+tile.x;
+ return texture2D(lakeSkyline,vec2(angle+0.5/128.,(row+0.5)/42.)).rg;
+}
+vec2 ridgeFromWater(vec2 p,vec3 ray){
+ vec2 t=clamp((p-lakeSkylineBounds.xy)/lakeSkylineBounds.zw,0.,1.)*vec2(5.,6.);
+ vec2 a=min(floor(t),vec2(4.,5.)),f=t-a;
+ float angle=atan(ray.x,-ray.z)/6.28318530718;
+ return mix(mix(ridgeAt(a,angle),ridgeAt(a+vec2(1.,0.),angle),f.x),
+            mix(ridgeAt(a+vec2(0.,1.),angle),ridgeAt(a+vec2(1.,1.),angle),f.x),f.y);
 }
 vec2 slopeWave(vec2 p,vec2 heading,float k,float a,float v) {
  return heading*(k*a*cos(dot(p,heading)*k-clock*v));
@@ -82,7 +101,17 @@ void main(){
  vec3 body=mix(vec3(.013,.033,.046),vec3(.036,.184,.172),day);
  vec3 through=bottom*transmitted+body*(1.-transmitted);
  vec3 skyRef=sky(reflected);
- float flash=pow(max(dot(reflected,sunDir),0.),390.)*day;
+ // Broad, terrain-derived silhouettes only. No added scene render, no
+ // printed backdrop. Four rim samples keep shore-to-shore parallax smooth.
+ vec2 ridge=ridgeFromWater(p,reflected);
+ float raySlope=max(0.,reflected.y)/max(.10,length(reflected.xz));
+ float edge=ridge.r*.88;
+ float ridgeShade=(1.-smoothstep(edge-.043,edge+.023,raySlope))
+   *smoothstep(.46,2.20,depth)*smoothstep(.008,.024,edge)*(.52+.28*day);
+ vec3 reflectedLand=mix(vec3(.014,.027,.042),vec3(.118,.152,.129),day);
+ reflectedLand=mix(reflectedLand,lakeHaze,ridge.g*(.18+.27*day));
+ skyRef=mix(skyRef,reflectedLand,ridgeShade);
+ float flash=pow(max(dot(reflected,sunDir),0.),390.)*day*(1.-ridgeShade*.86);
  vec3 radiance=mix(through,skyRef,fresnel)+vec3(.53,.39,.23)*flash;
  float haze=1.-exp(-pow(lakeHazeDensity*dist,2.));
  gl_FragColor=vec4(mix(radiance,lakeHaze,haze),1.);
