@@ -41,6 +41,30 @@ const alongStrike=(z)=>smooth(-1500,-1310,z)*(1-smooth(505,680,z));
 // independent period; it cannot paint across the adjacent ribs.
 const wallGully=(z,u,amp=1)=>amp*Math.pow(.5+.5*Math.sin(z*.045+u*3.8),3)*smooth(.20,.47,u)*(1-smooth(.79,1,u));
 export const headwallGully=(x,z)=>headwall(x,z,true);
+// Each asymmetric incision follows the fall line. Lower flanks fan out,
+// upper edges dissipate below the skyline and dolomite ribs flank the cut.
+const eastCouloirs=[
+ [-1118,32,38,39],[-940,-21,42,47],[-785,43,35,46],
+ [-602,-34,45,56],[-443,33,39,50],[-255,-26,44,48],
+ [-82,21,33,38],[124,-29,37,44],[305,18,42,34],
+];
+export function eastScarpRelief(u,z){
+ const lift=smooth(.17,.42,u)*(1-smooth(.80,.982,u));
+ if(lift===0||z<-1280||z>445)return 0;
+ let change=0;
+ const drift=1-u;
+ for(const [axis,bend,span,depth] of eastCouloirs){
+  if(Math.abs(z-axis)>span*2.1+Math.abs(bend))continue;
+  const w=span*(.80+.60*drift),d=(z-axis-bend*drift*drift)/w;
+  const floor=(1-smooth(.09,.69,Math.abs(d)))*depth;
+  const left=(1-smooth(.11,.55,Math.abs(d+.76)))*depth*.48;
+  const right=(1-smooth(.07,.55,Math.abs(d-.83)))*depth*.34;
+  const fractures=.82+.18*Math.sin(24*u+.02*axis);
+  change+=(left+right-floor)*fractures;
+ }
+ return lift*change;
+}
+
 function headwall(x,z,gullyOnly=false){
  if(x<=940||z<=-1500||z>=680)return 0;
  let i=0;while(z>headwallSections[i+1][0])i++;
@@ -61,7 +85,7 @@ function headwall(x,z,gullyOnly=false){
  const u=1+across,apron=.31*smooth(0,.64,u);
  const terrace=.32*smooth(.47,.65,u)+.26*smooth(.76,.89,u)+.11*smooth(.93,1,u);
  const ravine=wallGully(z,u,.09+.10*fb(x/78,z/49));
- return relief*(apron+terrace-ravine);
+ return relief*(apron+terrace-ravine)+eastScarpRelief(u,z);
 }
 export function dolomiteColorWeight(x,y,z,slope){
  const east=sectionFade(x)*smooth(-1490,-1260,z)*(1-smooth(415,650,z));

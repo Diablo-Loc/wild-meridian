@@ -2,7 +2,7 @@ import * as T from '../dist/vendor/three.module.min.js';
 import {applyHeadwallAlbedo,limestoneBands,gullySurface} from '../dist/headwall-material.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {terrain,WATER,dolomiteColorWeight,headwallGully} from '../dist/world.mjs';
+import {terrain,WATER,dolomiteColorWeight,headwallGully,eastScarpRelief} from '../dist/world.mjs';
 
 test('east ridge is a long crest with defined saddles and a talus apron',()=>{
  const crest=(z)=>Math.max(...Array.from({length:41},(_,i)=>terrain(1320+i*8,z)));
@@ -61,4 +61,22 @@ test('gully shading follows rendered headwall incisions without crossing the apr
   if(rim>.55){rims++;assert.ok(d>0&&d<.51);}
  }
  assert.ok(slots>90&&rims>90&&bare>800,JSON.stringify({slots,rims,bare}));
+});
+
+test('sculpted couloirs leave crest and toe unchanged and cut below paired shoulders',()=>{
+ for(const z of [-1130,-943,-784,-608,-443,-260,-77,128,305])
+  for(const u of [0,.15,.17,.982,1,1.25])assert.equal(eastScarpRelief(u,z),0);
+ for(const z of [-1550,-1300,450,700])assert.equal(eastScarpRelief(.6,z),0);
+ const center=eastScarpRelief(.6,-602-34*.4*.4);
+ assert.ok(center < -40 && center > -60);
+ assert.ok(eastScarpRelief(.6,-642)>8);
+ assert.ok(eastScarpRelief(.6,-570)>7);
+ let grooves=0,flanks=0;
+ for(let z=-1260;z<445;z+=4)for(let u=.16;u<=.984;u+=.019){
+  const d=eastScarpRelief(u,z);
+  assert.ok(d>-61&&d<32);
+  assert.ok(Math.abs(eastScarpRelief(u,z+.005)-d)<.04);
+  if(d<-25)grooves++;if(d>9)flanks++;
+ }
+ assert.ok(grooves>700&&flanks>700);
 });
