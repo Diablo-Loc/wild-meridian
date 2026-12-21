@@ -37,7 +37,7 @@ vec3 sky(vec3 d) {
 }
 `;
 const vert=`varying vec3 wp;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
-export function addAtmo(scene,onSun=()=>{}){
+export function addAtmo(scene,onSun=()=>{},drawnSurface){
  const u={clock:{value:0},sunDir:{value:new T.Vector3()},day:{value:1},dusk:{value:.5},mist:{value:0}};
  const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:u,vertexShader:vert,fragmentShader:skySource+`
  varying vec3 wp; void main(){vec3 d=normalize(wp-cameraPosition),col=sky(d),base=col;
@@ -52,7 +52,7 @@ export function addAtmo(scene,onSun=()=>{}){
  if(day<.8)col=mix(col,base,mist*.64);
  gl_FragColor=vec4(col,1.);}`});
  const dome=new T.Mesh(new T.SphereGeometry(6200,40,22),sm);dome.renderOrder=-20;dome.frustumCulled=false;scene.add(dome);
- const lake=lakeUniforms();
+ const lake=lakeUniforms(drawnSurface);
  const lakeMat=new T.ShaderMaterial({uniforms:{...u,...lake},vertexShader:vert,depthWrite:true,fragmentShader:lakeFragment(skySource)});
  const water=new T.Mesh(new T.PlaneGeometry(5300,5300),lakeMat);water.rotation.x=-Math.PI/2;water.position.y=WATER;scene.add(water);
  const sun=new T.DirectionalLight(0xffe5bd,2),hemi=new T.HemisphereLight(0xcfe0ee,0x677048,2);scene.add(sun,hemi);

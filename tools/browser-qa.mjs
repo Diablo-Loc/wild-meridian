@@ -130,6 +130,11 @@ try {
    assert.ok(src.includes(mark));
    await route.fulfill({response:res,body:src.replace(mark,'float ridgeShade=0.0*(1.-smoothstep(edge-.043,edge+.023,raySlope))')});
   };
+  const analyticLakeDepth=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='const lake=lakeUniforms(drawnSurface);';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'const lake=lakeUniforms();')});
+  };
   const waterPixels=async()=>{
    const png=await page.locator('#world canvas').screenshot({timeout:16000});
    return page.evaluate(async b64=>{
@@ -183,6 +188,22 @@ try {
    }
    console.log('Same-pose lake skyline in',view+':',cells,'water-region cells, mean RGB',(mean/(27*90)).toFixed(2));
    assert.ok(cells>=45&&mean/(27*90)<23,'ridge reflection missing or overpowering at '+view);
+   const budget=await page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]);
+   await page.route('**/atmosphere.mjs',analyticLakeDepth);
+   await capture(view);
+   const original=await waterPixels();
+   await page.unroute('**/atmosphere.mjs',analyticLakeDepth);
+   assert.deepEqual(await page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]),budget);
+   assert.deepEqual(original.slice(0,96*10*4),after.slice(0,96*10*4),'lake depth changed the sky at '+view);
+   let edge=0,peak=0,total=0;
+   for(let i=0;i<after.length;i+=4){
+    const d=[0,1,2].reduce((t,c)=>t+Math.abs(original[i+c]-after[i+c]),0)/3;
+    if(d>1)edge++;
+    total+=d;peak=Math.max(peak,d);
+   }
+   assert.ok(peak<36&&total/(96*54)<.40,'lake depth added a broad band or halo at '+view);
+   console.log('Same-pose basin depth in',view+':',edge,'visible cells above 1 RGB; peak',peak.toFixed(2));
+
   }
 
   const legacyRoad=async route=>{

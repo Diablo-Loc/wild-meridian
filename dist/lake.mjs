@@ -14,10 +14,11 @@ export function encodeLakeDepth(depth) {
  return [v>>8,v&255,0,255];
 }
 export function decodeLakeDepth(hi,lo) {return FLOOR+(hi*256+lo)*RANGE/65535}
-export function makeLakeAtlas(box) {
+export function makeLakeAtlas(box,surface=terrain) {
  const {x,z,spanX,spanZ,n}=box, bytes=new Uint8Array(n*n*4);
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-  const depth=WATER-terrain(x+(i+.5)*spanX/n,z+(j+.5)*spanZ/n);
+  const wx=x+(i+.5)*spanX/n,wz=z+(j+.5)*spanZ/n;
+  const depth=WATER-(surface(wx,wz)??terrain(wx,wz));
   bytes.set(encodeLakeDepth(depth),(j*n+i)*4);
  }
  return {box,bytes};
@@ -29,14 +30,16 @@ export function sampleLakeAtlas({box,bytes},x,z){
  const get=(i,j)=>{const k=(Math.min(j,n-1)*n+Math.min(i,n-1))*4;return decodeLakeDepth(bytes[k],bytes[k+1])};
  return mix(mix(get(ix,iz),get(ix+1,iz),fx-ix),mix(get(ix,iz+1),get(ix+1,iz+1),fx-ix),fz-iz);
 }
-function prepareAtlas(box){
- const {bytes}=makeLakeAtlas(box);
+function prepareAtlas(box,surface){
+ const {bytes}=makeLakeAtlas(box,surface);
  const tex=new T.DataTexture(bytes,box.n,box.n,T.RGBAFormat,T.UnsignedByteType);
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
  return {tex,bounds:new T.Vector4(box.x,box.z,box.spanX,box.spanZ)};
 }
-export function lakeUniforms() {
- const main=prepareAtlas(basinAtlas),shore=prepareAtlas(shoreAtlas);
+export function lakeUniforms(drawnSurface) {
+ // The far bank is clipped by the rendered triangles, not the analytic
+ // field. Keep the existing fine atlas around the walk and viewing deck.
+ const main=prepareAtlas(basinAtlas,drawnSurface),shore=prepareAtlas(shoreAtlas);
  const {x,z,w,h,nx,nz,angles}=lakeHorizonGrid;
  const skyline=new T.DataTexture(loadLakeHorizon(),angles,nx*nz,T.RGBAFormat,T.UnsignedByteType);
  skyline.wrapS=T.RepeatWrapping;
