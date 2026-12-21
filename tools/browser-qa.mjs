@@ -4,34 +4,37 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
 import {extname,resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
 
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
-// Exact public runtime matching released v4. Camera and clock are unchanged.
+// Exact public runtime matching released v5. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
-const publishedV4='0b19d68aa71846eea281c26b32978542a0e03f28';
-let v4Root,v4Temp;
+const publishedV5='a33fa26839e5fc1b1ed8f2c967044bd8adcc5731';
+let v5Root,v5Temp;
 if(process.env.GITHUB_ACTIONS==='true'){
- v4Temp=await mkdtemp(resolve(tmpdir(),'wm-v4-'));
+ v5Temp=await mkdtemp(resolve(tmpdir(),'wm-v5-'));
  try{
-  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV4],{timeout:45000,stdio:['ignore','ignore','pipe']});
-  const bytes=execFileSync('git',['archive',publishedV4,'dist'],{maxBuffer:16*1024*1024});
-  execFileSync('tar',['-xf','-','-C',v4Temp],{input:bytes,timeout:15000});
-  v4Root=resolve(v4Temp,'dist');
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV5],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  const tree=execFileSync('git',['rev-parse',publishedV5+'^{tree}'],{encoding:'utf8'}).trim();
+  assert.equal(tree,'c9f44697f740c53e1d6d000016da25868b57afa6','unexpected release baseline tree');
+  const bytes=execFileSync('git',['archive',publishedV5,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v5Temp],{input:bytes,timeout:15000});
+  v5Root=resolve(v5Temp,'dist');
  }catch(e){
-  await rm(v4Temp,{recursive:true,force:true});throw e;
+  await rm(v5Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v4/'),base=released?v4Root:root;
+  const released=path.startsWith('/released-v5/'),base=released?v5Root:root;
   if(!base)throw Error('not found');
-  const pathname=released?path.slice('/released-v4'.length):path;
+  const pathname=released?path.slice('/released-v5'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
   if(!filename.startsWith(base+sep)||!(await stat(filename)).isFile())throw Error('not found');
   res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
@@ -87,11 +90,11 @@ try {
    },png.toString('base64'));
    return sampled;
   };
-  const capture=async view=>{
-   await page.goto(url+'/?qa=1&view='+view);
+  const capture=async (view,route='/')=>{
+   await page.goto(url+route+'?qa=1&view='+view);
    await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
    if(view==='roots'||view.startsWith('bay-'))await page.locator('#game[data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:12000});
-   if(view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
+   if(route!=='/'||view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
    const sampled=await sampleFrame();
    assert.ok(sampled.colors>(view==='stars'?2:9),view+' rendered a near-uniform canvas');
    console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
@@ -545,31 +548,42 @@ try {
   }
   console.log('Same-pose west meadow contribution:',cells,'foreground pixels across',rows.size,'rows');
   assert.ok(cells>=24&&rows.size>=4,'the meadow is not visible across the west foreground');
-  if(v4Root){
-   // Each region covers the actual changed subject, not the mostly fixed sky.
-   const regions={'bay-north':[12,32,0,12],'bay-east':[0,32,3,12]};
-   for(const view of bays){
-    await page.goto(url+'/released-v4/?qa=1&view='+view);
-    await page.locator('#game[data-drawn="webgl"][data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:15000});
-    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
-    if(view==='bay-west'){
-     const before=await westRoi();
-     let changed=0;
-     for(let i=0;i<before.length;i+=4){
-      const rgb=[0,1,2].reduce((sum,c)=>sum+Math.abs(before[i+c]-plantedWest[i+c]),0)/3;
-      if(rgb>4)changed++;
-     }
-     console.log('Exact v4 comparison at',view+':',changed,'changed foreground cells');
-     assert.ok(changed>=24,'released v4 and current west foreground match');
-     continue;
+  if(v5Root){
+   const previous=await import(pathToFileURL(resolve(v5Root,'visual-check.mjs')).href);
+   const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
+   const frameState=()=>page.locator('#game').evaluate(({dataset:d})=>
+    [d.qaX,d.qaZ,d.qaGround,d.qaPerspective,d.qaMode,d.qaMist]);
+   const sample=async(view,route)=>{
+    await capture(view,route);
+    await page.waitForFunction(()=>performance.getEntriesByType('resource')
+     .some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
+    return {pixels:await waterPixels(),state:await frameState(),budget:(await roadFootprint()).map(Number)};
+   };
+   const region=(a,b,x0,x1,y0,y1)=>{
+    let sum=0,above=0;const count=(x1-x0)*(y1-y0);
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+     const i=(y*96+x)*4;
+     const rgb=(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]))/3;
+     sum+=rgb;if(rgb>4)above++;
     }
-    const [x0,x1,y0,y1]=regions[view], before=await sampleFrame(), after=terrainFrames.get(view);
-    let delta=0,count=0;
-    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)for(let c=0;c<3;c++){
-     const i=(y*32+x)*4+c;delta+=Math.abs(before.pixels[i]-after.pixels[i]);count++;
-    }
-    console.log('Exact v4 comparison at',view+':',(delta/count).toFixed(2),'mean RGB within the review region');
-    assert.ok(delta/count>.6,'released v4 and current regional render match at '+view);
+    return {mean:Number((sum/count).toFixed(2)),above,count};
+   };
+   for(const view of [...bays,'drive','shore']){
+    const params=new URLSearchParams({view});
+    assert.deepEqual(current.visualCheck(params),previous.visualCheck(params),'release camera changed at '+view);
+    const before=await sample(view,'/released-v5/');
+    const after=await sample(view,'/');
+    assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
+    assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
+    const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
+    assert.ok(draws<=8&&faces<=65000,'candidate render budget exceeds v5 envelope at '+view);
+    const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
+     upper:region(before.pixels,after.pixels,0,96,0,18),
+     middle:region(before.pixels,after.pixels,0,96,18,36),
+     foreground:region(before.pixels,after.pixels,0,96,36,54)};
+    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v5 at '+view);
+    // Diagnostics only: a larger difference is not a prettier or faster frame.
+    console.log('Exact v5 regional comparison',view,JSON.stringify({bands,draws,faces}));
    }
   }
   await capture('shore');
@@ -738,5 +752,5 @@ try {
 } finally {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
- if(v4Temp)await rm(v4Temp,{recursive:true,force:true});
+ if(v5Temp)await rm(v5Temp,{recursive:true,force:true});
 }
