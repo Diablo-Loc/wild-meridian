@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {stoneGeometry,coastalStones,rockClearance,seatBroadRock} from '../dist/stone.mjs';
+import {stoneGeometry,coastalStones,rockClearance,seatBroadRock,shapeDescentErratic} from '../dist/stone.mjs';
 import {terrain,lakeWalk,roadX,WATER} from '../dist/world.mjs';
 import * as T from '../dist/vendor/three.module.min.js';
 import {createLand} from '../dist/landscape.mjs';
@@ -60,7 +60,7 @@ test('the actual rendered landscape seats previously suspended rocks and keeps a
  const scene=new T.Scene(),{groundSurface,rockCount,shoreRockCount}=createLand(scene);
  const matrix=new T.Matrix4(),point=new T.Vector3(),origin=new T.Vector3();
  const path=lakeWalk(),author=coastalStones(path),near=new Map(author.map(p=>[p[0].toFixed(3)+','+p[2].toFixed(3),p]));
- let found=0,moved=0,above=0,largest=0,world=0;
+ let found=0,moved=0,above=0,largest=0,world=0,dressed=0;
  for(const mesh of scene.children.filter(o=>o.name.startsWith('Stratified rock '))){
   const vertices=mesh.geometry.attributes.position;
   for(let i=0;i<mesh.count;i++){
@@ -71,6 +71,12 @@ test('the actual rendered landscape seats previously suspended rocks and keeps a
    const analytic=terrain(x,z);
    const width=Math.hypot(matrix.elements[0],matrix.elements[2]);
    assert.ok(rockClearance(x,z,width,path),'rock center drifted into the road or footpath envelope');
+   if((Math.abs(x+496.56)<.02&&Math.abs(z-302.76)<.02)
+     ||(Math.abs(x+443.76)<.02&&Math.abs(z-224.43)<.02)){
+    const vertical=Math.hypot(matrix.elements[4],matrix.elements[5],matrix.elements[6]);
+    assert.ok(width>5.5&&width<6&&vertical>3.5&&vertical<4.9,'route dressing was not applied before instancing');
+    dressed++;
+   }
    let probe=Infinity;
    for(let j=0;j<vertices.count;j++){
     point.fromBufferAttribute(vertices,j).applyMatrix4(matrix);
@@ -84,6 +90,21 @@ test('the actual rendered landscape seats previously suspended rocks and keeps a
  }
  assert.equal(world,rockCount);
  assert.equal(found,shoreRockCount);
+ assert.equal(dressed,2);
  assert.ok(moved>=490&&moved<=560,'systemic floating-rock coverage changed unexpectedly');
  assert.equal(above,0,`boulders remain suspended more than 25 cm, largest clearance ${largest}`);
+});
+
+test('only the two marked descent rocks are resized, turned, and lightened without changing their sites',()=>{
+ for(const [x,z] of [[-496.56,302.76],[-443.76,224.43]]){
+  const old=[x,40,z,8,1,6,.74],stone=shapeDescentErratic(old);
+  assert.equal(stone[0],x);assert.equal(stone[2],z);
+  assert.equal(stone[1],old[1],"surface seating, not the art pass, owns the base height");
+  assert.ok(stone[3]<old[3]&&stone[5]<old[5]);
+  assert.notEqual(stone[4],old[4]);
+  assert.ok(stone[6]>.74&&stone[6]<=1.32);
+  assert.ok(rockClearance(x,z,stone[3]));
+  const neighbor=[x+.05,...old.slice(1)];
+  assert.equal(shapeDescentErratic(neighbor),neighbor);
+ }
 });

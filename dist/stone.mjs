@@ -88,3 +88,17 @@ export function coastalStones(path=lakeWalk()) {
  }
  return stones;
 }
+
+// Two roadside erratics were oversized in the descent composition. Keep
+// both on their existing sites; face the fracture obliquely to the road
+// and reduce the exposed height. The rest of the field stays fully procedural.
+const descentErratics=[
+ {x:-496.56,z:302.76,width:.72,height:.59,turn:.58,light:1.55},
+ {x:-443.76,z:224.43,width:.83,height:.74,turn:-.47,light:1.42},
+];
+export function shapeDescentErratic(rock){
+ const dressing=descentErratics.find(p=>Math.abs(p.x-rock[0])<.02&&Math.abs(p.z-rock[2])<.02);
+ if(!dressing)return rock;
+ const [x,y,z,r,turn,h,tint]=rock;
+ return [x,y,z,r*dressing.width,turn+dressing.turn,h*dressing.height,Math.min(1.32,tint*dressing.light)];
+}

@@ -13,7 +13,7 @@ import {applyHeadwallAlbedo} from './headwall-material.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
 import {tuftGeometry,shoreTufts,westMeadow,meadowLeafGeometry} from './understory.mjs';
 import {buildForest,spruceGeometry} from './forest.mjs';
-import {stoneGeometry,coastalStones,rockClearance,seatBroadRock} from './stone.mjs';
+import {stoneGeometry,coastalStones,rockClearance,seatBroadRock,shapeDescentErratic} from './stone.mjs';
 import {contactRegion,makeContactAtlas,stoneContact,rootContact,applyGroundContact} from './ground-contact.mjs';
 const rand=seedRand(280720),color=new T.Color(),v=new T.Vector3(),q=new T.Quaternion(),axis=new T.Vector3(0,1,0),m=new T.Matrix4(),sz=new T.Vector3();
 const mat=(col)=>new T.MeshStandardMaterial({color:col,roughness:.94});function obj(geo,ma,x,y,z,g){let a=new T.Mesh(geo,ma);a.position.set(x,y,z);g.add(a);return a}
@@ -32,7 +32,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{
@@ -96,6 +96,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   rocks.push([x,y,z,r,turn,sy,tint]);
  }
  const groundSurface=triangleSurface(ground.attributes.position.array,257);
+ if(descentErratics)rocks=rocks.map(shapeDescentErratic);
  const stoneGeometries=Array.from({length:3},(_,i)=>stoneGeometry(i));
  if(groundedBoulders){
   for(let i=0;i<rocks.length;i++){
