@@ -1,3 +1,4 @@
+import {applyLakesideTrail} from './lakeside-trail.mjs';
 import {foregroundSpruceDetail,hangingSpruce} from './spruce-boughs.mjs';
 import {applyCanopyShade,crownVolume} from './canopy-shade.mjs';
 import {northCopse,northCopseCover} from './north-copse.mjs';
@@ -33,7 +34,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const descentColors=[0x8d9258,0x596c48,0xc4ae79,0xa59580].map(v=>new T.Color(v)),descentTone=new T.Color();
@@ -115,6 +116,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact),...groveRoots]);
  applyGroundContact(groundMaterial,contact);
  applyGroundDetail(groundMaterial);
+ if(lakesideGravel)applyLakesideTrail(groundMaterial);
  const crowns=[
   ...grove.map(t=>crownVolume(t.x,t.y,t.z,t.height,t.width/t.height)),
   ...[firPlant,...shoreGrove].map(t=>crownVolume(t.x,terrain(t.x,t.z),t.z,t.height,t.width??1)),
@@ -128,7 +130,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  for(let z=-HALF+10;z<HALF;z+=38)for(let side of [-1,1]){let x=roadX(z)+side*5.2;posts.push([x,terrain(x,z)+.48,z,.17,0,1.02])}addInst(scene,new T.BoxGeometry(1,1,1),mat(0xc6c8ba),posts);
  // Rust-coloured trail markers at the overlooks give a human scale in both camera modes.
  for(const stop of stops){let z=stop.z-8,x=roadX(z)+6.4,y=terrain(x,z),pole=obj(new T.CylinderGeometry(.11,.16,2.85,8),mat(0x584235),x,y+1.43,z,scene);obj(new T.BoxGeometry(2.1,.79,.15),mat(0x936043),x,y+2.30,z,scene)}
- addLakesideWalk(scene);
+ addLakesideWalk(scene,!lakesideGravel);
  // Lighter curved grasses for the broad roadside, hand-shaped foreground at the lookout.
  const blades=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
  const localTufts=shoreTufts(shoreWalk,nearShore);
@@ -170,21 +172,24 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  };
  return {groundSurface,setCanopySun,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
-function addLakesideWalk(scene){
- const points=lakeWalk(), positions=[],uv=[],indices=[];
- for(let i=0;i<points.length;i++){
-  const {x,z}=points[i];
-  for(const k of [-1,1]){
-   const zz=z+k*(.76+.12*Math.sin(i*.81));
-   positions.push(x,terrain(x,zz)+.04,zz);uv.push(x/2.4,zz/2.4);
+function addLakesideWalk(scene,legacyStrip){
+ const points=lakeWalk();
+ if(legacyStrip){
+  const positions=[],uv=[],indices=[];
+  for(let i=0;i<points.length;i++){
+   const {x,z}=points[i];
+   for(const k of [-1,1]){
+    const zz=z+k*(.76+.12*Math.sin(i*.81));
+    positions.push(x,terrain(x,zz)+.04,zz);uv.push(x/2.4,zz/2.4);
+   }
+   if(i>0){const j=(i-1)*2;indices.push(j,j+1,j+2,j+1,j+3,j+2)}
   }
-  if(i>0){const j=(i-1)*2;indices.push(j,j+1,j+2,j+1,j+3,j+2)}
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  scene.add(new T.Mesh(geo,surface('mossy_rock',{color:0xa7a291,relief:.32,side:T.DoubleSide})));
  }
- const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- geo.setIndex(indices);geo.computeVertexNormals();
- scene.add(new T.Mesh(geo,surface('mossy_rock',{color:0xa7a291,relief:.32,side:T.DoubleSide})));
  // Low viewing deck, kept on land; swimming/boat mechanics are not implied.
  const end=points.at(-1), deck=new T.Group();deck.name='Lakeside lookout';scene.add(deck);
  const b0=mat(0x685341),b1=mat(0x75604c),post=mat(0x4c3f33);

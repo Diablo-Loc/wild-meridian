@@ -602,6 +602,30 @@ try {
   }
   console.log('Same-pose west meadow contribution:',cells,'foreground pixels across',rows.size,'rows');
   assert.ok(cells>=24&&rows.size>=4,'the meadow is not visible across the west foreground');
+  // Ablate only the trail material, restoring the original strip at the
+  // same camera, clock and player position. The deck stays in both scenes.
+  const legacyTrail=async route=>{
+   const response=await route.fetch(),source=await response.text(),flag='lakesideGravel=true';
+   assert.ok(source.includes(flag),'trail feature switch missing');
+   await route.fulfill({response,body:source.replace(flag,'lakesideGravel=false')});
+  };
+  await capture('bay-east');
+  const gravel=await waterPixels(),gravelBudget=(await roadFootprint()).map(Number);
+  await page.route('**/landscape.mjs',legacyTrail);
+  await capture('bay-east');
+  const strip=await waterPixels(),stripBudget=(await roadFootprint()).map(Number);
+  await page.unroute('**/landscape.mjs',legacyTrail);
+  const delta=gravelBudget.map((v,i)=>v-stripBudget[i]);
+  assert.deepEqual(delta,[-1,-32],'gravel path did not replace the old raised draw');
+  let changedTrail=0;
+  for(let y=23;y<42;y++)for(let x=12;x<51;x++){
+   const i=(y*96+x)*4;
+   if([0,1,2].reduce((n,c)=>n+Math.abs(gravel[i+c]-strip[i+c]),0)>9)changedTrail++;
+  }
+  assert.ok(changedTrail>=4,'gravel path is not visible from the lay-by');
+  assert.deepEqual(gravel.slice(0,96*12*4),strip.slice(0,96*12*4),'gravel changed the upper sky');
+  console.log('Feathered trail at 113 degrees:',changedTrail,'near-ground cells; draw/triangle change',delta);
+
   if(v6Root){
    const previous=await import(pathToFileURL(resolve(v6Root,'visual-check.mjs')).href);
    const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
