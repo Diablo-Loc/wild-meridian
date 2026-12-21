@@ -41,28 +41,47 @@ const alongStrike=(z)=>smooth(-1500,-1310,z)*(1-smooth(505,680,z));
 // independent period; it cannot paint across the adjacent ribs.
 const wallGully=(z,u,amp=1)=>amp*Math.pow(.5+.5*Math.sin(z*.045+u*3.8),3)*smooth(.20,.47,u)*(1-smooth(.79,1,u));
 export const headwallGully=(x,z)=>headwall(x,z,true);
-// Each asymmetric incision follows the fall line. Lower flanks fan out,
-// upper edges dissipate below the skyline and dolomite ribs flank the cut.
+// Two chutes share a shoulder; broader benches separate them from quieter
+// tributaries. Centres and widths change down the slope instead of repeating.
 const eastCouloirs=[
- [-1118,32,38,39],[-940,-21,42,47],[-785,43,35,46],
- [-602,-34,45,56],[-443,33,39,50],[-255,-26,44,48],
- [-82,21,33,38],[124,-29,37,44],[305,18,42,34],
+ // ridge Z, toe drift, upper width, lower width, depth, left bank, right bank
+ [-1112,42,39,76,35,.48,.23],
+ [-897,-28,55,96,56,.44,.11],
+ [-746,62,27,54,45,.21,.33],
+ [-464,34,59,79,20,.38,.08],
+ [-177,-57,39,73,35,.34,.23],
+ [224,47,28,60,22,.13,.29],
 ];
+function chuteD(u,z,axis,bend,top,toe){
+ const down=1-u;
+ return (z-axis-bend*down**1.35)/mix(top,toe,down);
+}
+function authoredGully(u,z){
+ let slot=0;
+ for(const [axis,bend,top,toe,depth] of eastCouloirs){
+  if(Math.abs(z-axis)>toe+Math.abs(bend))continue;
+  const d=chuteD(u,z,axis,bend,top,toe);
+  slot=Math.max(slot,(1-smooth(.06,.83,Math.abs(d)))*depth/56);
+ }
+ return slot*smooth(.19,.43,u)*(1-smooth(.79,.971,u));
+}
 export function eastScarpRelief(u,z){
- const lift=smooth(.17,.42,u)*(1-smooth(.80,.982,u));
+ const lift=smooth(.17,.43,u)*(1-smooth(.82,.982,u));
  if(lift===0||z<-1280||z>445)return 0;
  let change=0;
- const drift=1-u;
- for(const [axis,bend,span,depth] of eastCouloirs){
-  if(Math.abs(z-axis)>span*2.1+Math.abs(bend))continue;
-  const w=span*(.80+.60*drift),d=(z-axis-bend*drift*drift)/w;
-  const floor=(1-smooth(.09,.69,Math.abs(d)))*depth;
-  const left=(1-smooth(.11,.55,Math.abs(d+.76)))*depth*.48;
-  const right=(1-smooth(.07,.55,Math.abs(d-.83)))*depth*.34;
-  const fractures=.82+.18*Math.sin(24*u+.02*axis);
-  change+=(left+right-floor)*fractures;
+ for(const [axis,bend,top,toe,depth,westBank,eastBank] of eastCouloirs){
+  if(Math.abs(z-axis)>toe*1.7+Math.abs(bend))continue;
+  const d=chuteD(u,z,axis,bend,top,toe);
+  const floor=(1-smooth(.06,d<0?.79:.94,Math.abs(d)))*depth;
+  const left=(1-smooth(.09,.53,Math.abs(d+.98)))*depth*westBank;
+  const right=(1-smooth(.04,.43,Math.abs(d-1.05)))*depth*eastBank;
+  const joint=.91+.09*Math.sin(19*u+.013*axis);
+  change+=(left+right-floor)*joint;
  }
- return lift*change;
+ // Scree lobe below the larger chute, feathered into the existing apron.
+ const fan=(1-smooth(.08,1,Math.abs(z+927+70*(u-.27))/(38+114*(1-u))))*
+  smooth(.19,.28,u)*(1-smooth(.30,.54,u));
+ return lift*change+10*fan;
 }
 
 function headwall(x,z,gullyOnly=false){
@@ -74,7 +93,9 @@ function headwall(x,z,gullyOnly=false){
  const across=(x-crest)/width;
  if(gullyOnly){
   if(across>=0||across<=-.87)return 0;
-  return wallGully(z,1+across);
+  const u=1+across;
+  const sculpted=smooth(-1250,-1110,z)*(1-smooth(330,440,z));
+  return mix(wallGully(z,u),Math.max(wallGully(z,u,.31),authoredGully(u,z)),sculpted);
  }
  const relief=mix(h0,h1,t)+(fb(x/120+4,z/66)-.5)*39*smooth(0,145,mix(h0,h1,t));
  if(across>0){
@@ -84,7 +105,8 @@ function headwall(x,z,gullyOnly=false){
  // Gentle talus apron, two resistant steps, then a broken upper cap.
  const u=1+across,apron=.31*smooth(0,.64,u);
  const terrace=.32*smooth(.47,.65,u)+.26*smooth(.76,.89,u)+.11*smooth(.93,1,u);
- const ravine=wallGully(z,u,.09+.10*fb(x/78,z/49));
+ const sculpted=smooth(-1250,-1110,z)*(1-smooth(330,440,z));
+ const ravine=wallGully(z,u,(.09+.10*fb(x/78,z/49))*mix(1,.30,sculpted));
  return relief*(apron+terrace-ravine)+eastScarpRelief(u,z);
 }
 export function dolomiteColorWeight(x,y,z,slope){

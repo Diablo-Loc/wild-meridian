@@ -63,14 +63,18 @@ test('gully shading follows rendered headwall incisions without crossing the apr
  assert.ok(slots>90&&rims>90&&bare>800,JSON.stringify({slots,rims,bare}));
 });
 
-test('sculpted couloirs leave crest and toe unchanged and cut below paired shoulders',()=>{
+test('twin chutes leave crest, toe, and broad intervening benches intact',()=>{
  for(const z of [-1130,-943,-784,-608,-443,-260,-77,128,305])
   for(const u of [0,.15,.17,.982,1,1.25])assert.equal(eastScarpRelief(u,z),0);
  for(const z of [-1550,-1300,450,700])assert.equal(eastScarpRelief(.6,z),0);
- const center=eastScarpRelief(.6,-602-34*.4*.4);
- assert.ok(center < -40 && center > -60);
- assert.ok(eastScarpRelief(.6,-642)>8);
- assert.ok(eastScarpRelief(.6,-570)>7);
+ const main=eastScarpRelief(.6,-905);
+ const tributary=eastScarpRelief(.6,-730);
+ assert.ok(main < -46 && main > -60);
+ assert.ok(tributary < -40 && tributary > main);
+ assert.ok(eastScarpRelief(.6,-970)>19);
+ assert.ok(eastScarpRelief(.6,-829)>5);
+ for(const z of [-660,-610,-110,20,100,145])assert.equal(eastScarpRelief(.6,z),0);
+ assert.ok(eastScarpRelief(.32,-835)>2); // low fan fades before the apron
  let grooves=0,flanks=0;
  for(let z=-1260;z<445;z+=4)for(let u=.16;u<=.984;u+=.019){
   const d=eastScarpRelief(u,z);
