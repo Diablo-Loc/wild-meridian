@@ -47,3 +47,13 @@ test('bowed side glass keeps its seal endpoints and shifts the center outward',(
  assert.equal(tris(now)-tris(old),368);
  assert.deepEqual(new T.Box3().setFromObject(old),new T.Box3().setFromObject(now));
 });
+
+test('panel finish preserves chassis positions, render batches and material topology',()=>{
+ const base=makeCar(new T.Scene(),{panelFinish:false}),updated=makeCar(new T.Scene());
+ assert.equal(base.children.length,updated.children.length);
+ for(let i=0;i<base.children.length;i++){
+  assert.deepEqual(base.children[i].geometry.attributes.position.array,updated.children[i].geometry.attributes.position.array);
+  assert.deepEqual(base.children[i].geometry.index.array,updated.children[i].geometry.index.array);
+ }
+ assert.notEqual(base.children[0].material.customProgramCacheKey(),updated.children[0].material.customProgramCacheKey());
+});

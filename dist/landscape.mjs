@@ -1,3 +1,4 @@
+import {wagonContact,installWagonContact} from './vehicle-contact.mjs';
 import {applyShoreDeposits} from './shore-deposits.mjs';
 import {applyLakesideTrail} from './lakeside-trail.mjs';
 import {foregroundSpruceDetail,hangingSpruce} from './spruce-boughs.mjs';
@@ -35,7 +36,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const descentColors=[0x8d9258,0x596c48,0xc4ae79,0xa59580].map(v=>new T.Color(v)),descentTone=new T.Color();
@@ -54,7 +55,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  });
  let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
  addRidges(scene);
- addRoad(scene);
+ const roadMesh=addRoad(scene),contactShadow=wagonContact();
  let trees=[],rocks=[],posts=[],grass=[];const place=(x,z)=>{let y=terrain(x,z);if((x>roadX(z)+4&&x<roadX(z)+36&&Math.abs(z-stops[1].z)<29)||(x>roadX(z)+5&&Math.abs(z-635)<105&&x<roadX(z)+190)||y<WATER+2.1||Math.abs(x-roadX(z))<12||Math.abs(x-roadX(z))<24&&Math.abs(z-635)<22)return;let k=fb(x/280+17,z/280),h=(6+rand()*10)*(k+.55),r=rand()*6.28;if(k<.34||rand()<.12)return;trees.push([x,y-.45,z,h,r,h,.75+.35*rand()])};
  for(let i=0;i<9600;i++)place((rand()*2-1)*HALF,(rand()*2-1)*HALF);for(let i=0;i<1400;i++){let z=(rand()*2-1)*2100;place(roadX(z)+(rand()<.5?-1:1)*(12+rand()*126),z)}
  // Open up the footpath and lake view, frame it with asymmetrical groups
@@ -119,6 +120,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  applyGroundDetail(groundMaterial);
  if(lakesideGravel)applyLakesideTrail(groundMaterial);
  if(shoreDeposits)applyShoreDeposits(groundMaterial);
+ if(wagonShadow){installWagonContact(groundMaterial,contactShadow);installWagonContact(roadMesh.material,contactShadow);}
  const crowns=[
   ...grove.map(t=>crownVolume(t.x,t.y,t.z,t.height,t.width/t.height)),
   ...[firPlant,...shoreGrove].map(t=>crownVolume(t.x,terrain(t.x,t.z),t.z,t.height,t.width??1)),
@@ -172,7 +174,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
    t.near=near;
   }
  };
- return {groundSurface,setCanopySun,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ return {groundSurface,setCanopySun,updateWagonContact:contactShadow.update,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene,legacyStrip){
  const points=lakeWalk();

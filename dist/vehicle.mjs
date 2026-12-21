@@ -1,13 +1,16 @@
+import {addWagonPanelFinish} from './vehicle-paint.mjs';
 import * as T from './vendor/three.module.min.js';
 
 // Original short-wheelbase expedition wagon; forward is -Z. Keep the same
 // wheelbase, parking point, and cameras as the placeholder it replaces.
 export const wheelbase=Object.freeze([-1.27,1.32]);
 const paint=new T.MeshStandardMaterial({color:0x58705e,roughness:.38,metalness:.17});
+const panelPaint=addWagonPanelFinish(paint.clone());
 const trim=new T.MeshStandardMaterial({color:0x232a29,roughness:.87});
 const rubber=new T.MeshStandardMaterial({color:0x1e211f,roughness:.96});
 const steel=new T.MeshStandardMaterial({color:0x9aaba8,roughness:.48,metalness:.22});
 const hub=new T.MeshStandardMaterial({color:0x4d5858,roughness:.55,metalness:.18});
+const realSteel=new T.MeshStandardMaterial({color:0x737f7c,roughness:.54,metalness:.24});
 const roof=new T.MeshStandardMaterial({color:0xb2b7aa,roughness:.53});
 const lamp=new T.MeshStandardMaterial({color:0xffe9cf,roughness:.32,emissive:0xffca82,emissiveIntensity:.11});
 const tail=new T.MeshStandardMaterial({color:0xa22820,roughness:.36,emissive:0xb91f16,emissiveIntensity:.08});
@@ -130,12 +133,12 @@ function batch(car){
  for(const geo of new Set(meshes.map(m=>m.geometry)))geo.dispose();
  car.userData.parts=meshes.map(m=>m.name);
 }
-export function makeCar(scene,{shapedGlass=true}={}){
+export function makeCar(scene,{shapedGlass=true,panelFinish=true}={}){
  const car=new T.Group();car.name='Meridian expedition wagon';
  const add=(geometry,material,x=0,y=0,z=0,name='')=>{
   const m=new T.Mesh(geometry,material);m.position.set(x,y,z);m.name=name;car.add(m);return m;
  };
- add(body(),paint,0,0,0,'Rounded body with wheel pockets');
+ add(body(),panelFinish?panelPaint:paint,0,0,0,'Rounded body with wheel pockets');
  // Inset solid behind the panes has a dedicated dark finish at oblique angles.
  const cabin=new T.MeshStandardMaterial({color:0x141d20,roughness:.81,side:T.DoubleSide});
  add(loft(shellRows),cabin,0,0,0,'Cabin interior');
@@ -156,7 +159,7 @@ export function makeCar(scene,{shapedGlass=true}={}){
   // Tubular painted posts frame the glazing; geometry is short and static.
   for(const [l,u,r] of [[-.707,-.05,.048],[.425,.459,.024],[1.148,1.14,.028],[1.81,1.67,.035]]){
    const a=new T.Vector3(bx,1.27,l),b=new T.Vector3(tx,1.946,u);
-   const m=add(strips,shapedGlass?accent:paint,...a.clone().lerp(b,.5).toArray(),'Cabin pillar');
+   const m=add(strips,shapedGlass?accent:panelFinish?panelPaint:paint,...a.clone().lerp(b,.5).toArray(),'Cabin pillar');
    m.scale.set(r/.018,a.distanceTo(b),r/.018);
    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());
   }
@@ -168,7 +171,7 @@ export function makeCar(scene,{shapedGlass=true}={}){
   for(const name of ['front','rear']){
    const z=name==='front'?wheelbase[0]:wheelbase[1];
    add(tire,rubber,side*.932,.442,z,'Rounded tyre '+name);
-   add(disc,steel,side*1.049,.442,z,'Rim '+name);
+   add(disc,panelFinish?realSteel:steel,side*1.049,.442,z,'Rim '+name);
    add(center,hub,side*1.077,.442,z,'Hub '+name);
    for(let j=0;j<5;j++){
     const a=tau*j/5;
@@ -190,7 +193,7 @@ export function makeCar(scene,{shapedGlass=true}={}){
  add(box(1.60,.153,.28),trim,0,.555,-2.018,'Front bumper');
  add(box(1.57,.15,.265),trim,0,.555,2.015,'Rear bumper');
  add(box(.81,.166,.027),trim,0,.972,-2.152,'Radiator recess');
- for(const y of [.919,.961,1.003])add(box(.78,.017,.023),steel,0,y,-2.168,'Grille fin');
+ for(const y of [.919,.961,1.003])add(box(.78,.017,.023),panelFinish?realSteel:steel,0,y,-2.168,'Grille fin');
  add(box(.31,.079,.014),hub,0,.655,-2.169,'Unmarked front plate');
  add(box(.31,.079,.014),hub,0,.707,2.157,'Unmarked rear plate');
  batch(car);scene.add(car);return car;

@@ -549,6 +549,30 @@ try {
   // pass. Require a screen footprint as well as the mean pixel difference.
   assert.ok(vehicleDiff/vehiclePixels>4&&visibleFootprint>=18,'the wagon has no recognizable pixel footprint in its parked review view');
   console.log('PASS wagon geometry in the near review pose');
+  await capture('bay-car');
+  const groundedWagon=await waterPixels(),groundedBudget=await roadFootprint();
+  const wagonSwitch=flag=>async route=>{
+   const response=await route.fetch(),source=await response.text();
+   assert.ok(source.includes(flag+'=true'));
+   await route.fulfill({response,body:source.replace(flag+'=true',flag+'=false')});
+  };
+  const barePanels=wagonSwitch('panelFinish'),bareGround=wagonSwitch('wagonShadow');
+  await page.route('**/vehicle.mjs',barePanels);
+  await page.route('**/landscape.mjs',bareGround);
+  await capture('bay-car');
+  const oldFinish=await waterPixels();
+  await page.unroute('**/vehicle.mjs',barePanels);
+  await page.unroute('**/landscape.mjs',bareGround);
+  assert.deepEqual(await roadFootprint(),groundedBudget,'temporary panel and contact ablation changed frame geometry');
+  assert.deepEqual(oldFinish.slice(0,96*10*4),groundedWagon.slice(0,96*10*4),'wagon finish reached the sky');
+  let wagonFinishCells=0;
+  for(let y=14;y<54;y++)for(let x=0;x<96;x++){
+   const i=(y*96+x)*4;
+   if([0,1,2].reduce((n,c)=>n+Math.abs(oldFinish[i+c]-groundedWagon[i+c]),0)>9)wagonFinishCells++;
+  }
+  assert.ok(wagonFinishCells>=28,'wagon contact and body panels do not read at the parked camera');
+  console.log('Grounded wagon finish:',wagonFinishCells,'local pixels, draw/face budget unchanged');
+
 
   const westRoi=async()=>{
    const png=await canvasPixels();
@@ -676,7 +700,7 @@ try {
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.deepEqual([draws,faces],[0,0],'shore material changed geometry or draw budget at '+view);
+    assert.deepEqual([draws,faces],[0,0],'localized materials changed geometry or draw budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
