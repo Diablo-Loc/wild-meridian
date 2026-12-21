@@ -207,6 +207,47 @@ try {
   assert.ok(extraDraws>=0&&extraDraws<=1&&extraFaces>0&&extraFaces<18000,'north verge cost exceeds its budget');
   console.log('Same-pose north verge:',vergeCells,'foreground cells,',extraDraws,'extra draw and',extraFaces,'triangles');
 
+  const withoutCanopy=async route=>{
+   const res=await route.fetch(),src=await res.text(),mark='canopy=true';
+   assert.ok(src.includes(mark));
+   await route.fulfill({response:res,body:src.replace(mark,'canopy=false')});
+  };
+  for(const view of ['bay-north','bay-east','roots','canopy-dawn','canopy-noon']){
+   await capture(view);
+   const photo=await waterPixels(),budget=await roadFootprint();
+   await page.route('**/landscape.mjs',withoutCanopy);
+   await capture(view);
+   const clear=await waterPixels();
+   await page.unroute('**/landscape.mjs',withoutCanopy);
+   assert.deepEqual(await roadFootprint(),budget,'shade added a scene render or geometry');
+   assert.deepEqual(photo.slice(0,96*8*4),clear.slice(0,96*8*4),'shade changed the upper sky');
+   let changed=0,strongest=0,lightened=0;
+   for(let i=0;i<photo.length;i+=4){
+    const d=(clear[i]+clear[i+1]+clear[i+2]-photo[i]-photo[i+1]-photo[i+2])/3;
+    if(d>2)changed++;
+    if(d< -3)lightened++;
+    strongest=Math.max(strongest,d);
+   }
+   console.log('Same-pose local canopy shade',view+':',changed,'affected pixels,',strongest.toFixed(2),'max RGB reduction');
+   assert.ok(lightened<3&&strongest<55,'shade altered unrelated lighting: '+view);
+   if(view==='canopy-noon')assert.ok(changed>=20,'local noon shade not visible');
+  }
+
+  for(const view of ['canopy-dawn','canopy-noon']){
+   await capture(view);
+   const control=page.locator('#game');
+   const p=()=>control.evaluate(({dataset:d})=>[Number(d.qaX),Number(d.qaZ)]);
+   const start=await p();
+   await page.keyboard.down('KeyW');
+   try{
+    await page.waitForFunction(([x,z])=>{
+     const d=document.querySelector('#game').dataset;
+     return d.drawn==='webgl'&&d.qaMode==='walk'&&Math.hypot(+d.qaX-x,+d.qaZ-z)>6.25;
+    },start,{timeout:17000});
+   }finally{await page.keyboard.up('KeyW');}
+   console.log('PASS regular-speed local canopy walk',view,Math.hypot(...(await p()).map((x,i)=>x-start[i])).toFixed(2),'m');
+  }
+
   const withoutNorthCopse=async route=>{
    const res=await route.fetch(),src=await res.text(),mark='copse=true';
    assert.ok(src.includes(mark));
