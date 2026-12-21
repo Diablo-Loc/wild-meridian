@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.min.js';
-import {makeCar,wheelbase} from '../dist/vehicle.mjs';
+import {makeCar,wheelbase,curvedPane} from '../dist/vehicle.mjs';
 import {visualCheck} from '../dist/visual-check.mjs';
 import {roadX,spawn,terrain,WATER} from '../dist/world.mjs';
 test('original wagon is compact, grouped by finish, and within its legacy chassis footprint',()=>{
@@ -28,4 +28,22 @@ test('parked view reproduces the bay spawn and is on dry walkable ground',()=>{
  assert.ok(terrain(p.x,p.z)>WATER+.4);
  assert.ok(Math.abs(Math.hypot(x-p.x,z-p.z)-5.48)<.1);
  assert.ok(Math.abs(p.yaw-Math.atan2(x-p.x,p.z-z))<.000001);
+});
+
+test('bowed side glass keeps its seal endpoints and shifts the center outward',()=>{
+ for(const side of [-1,1]){
+  const corners=[[side*.914,1.31,-.68],[side*.914,1.31,.4],[side*.795,1.888,.43],[side*.795,1.888,0]];
+  const g=curvedPane(corners,.023),p=g.attributes.position;
+  assert.equal(g.index.count/3,48);
+  for(const [index,corner] of [[0,0],[6,1],[34,2],[28,3]]){
+   const v=new T.Vector3().fromBufferAttribute(p,index);
+   assert.ok(v.distanceTo(new T.Vector3(...corners[corner]))<.00001);
+  }
+  assert.ok(side*p.getX(17)>.871&&side*p.getX(17)<.883);
+ }
+ const old=makeCar(new T.Scene(),{shapedGlass:false}),now=makeCar(new T.Scene());
+ const tris=o=>o.children.reduce((n,m)=>n+m.geometry.index.count/3,0);
+ assert.equal(old.children.length,now.children.length);
+ assert.equal(tris(now)-tris(old),368);
+ assert.deepEqual(new T.Box3().setFromObject(old),new T.Box3().setFromObject(now));
 });

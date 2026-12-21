@@ -12,6 +12,23 @@ const roof=new T.MeshStandardMaterial({color:0xb2b7aa,roughness:.53});
 const lamp=new T.MeshStandardMaterial({color:0xffe9cf,roughness:.32,emissive:0xffca82,emissiveIntensity:.11});
 const tail=new T.MeshStandardMaterial({color:0xa22820,roughness:.36,emissive:0xb91f16,emissiveIntensity:.08});
 const pane=new T.MeshStandardMaterial({color:0x314b55,vertexColors:true,roughness:.22,side:T.DoubleSide});
+// A small directional sky sheen on opaque tinted glass. It needs neither
+// a second scene render nor transparent sorting around the cabin.
+const cabinGlass=pane.clone();
+cabinGlass.name='Curved tinted wagon glazing';
+cabinGlass.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+  vec3 reflectedRay = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+  float angleToGlass = clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+  float skyShare = smoothstep(-0.12,0.42,reflectedRay.y);
+  float cloudBand = smoothstep(0.15,0.8,sin(reflectedRay.x*8.0+reflectedRay.z*4.0)*0.26+reflectedRay.y);
+  float lightLevel = clamp(length(reflectedLight.indirectDiffuse) * 12.0,0.0,0.85);
+  float glint = (0.09+0.43*pow(1.0-angleToGlass,2.1))*lightLevel;
+  vec3 skySheen = mix(vec3(0.035,0.052,0.052),vec3(0.19,0.25,0.31),skyShare);
+  outgoingLight += glint * skySheen * (0.73+0.27*cloudBand);
+  #include <opaque_fragment>`);
+};
+cabinGlass.customProgramCacheKey=()=> 'meridian-wagon-glass-1';
 const accent=new T.MeshStandardMaterial({color:0x394846,roughness:.5});
 const tau=2*Math.PI;
 const box=(x,y,z)=>new T.BoxGeometry(x,y,z);
@@ -58,6 +75,25 @@ function tyre(){
 function face(pts,glass=false){
  return sheet(pts,[0,1,2,0,2,3],glass?[[.61,.69,.70],[.61,.69,.70],[1.08,1.10,1.1],[.96,1,1.05]]:null);
 }
+// A small compound bow in each pane gives the reflection a readable
+// rolloff. Perimeter points are exact so seals still meet the posts.
+export function curvedPane(corners,depth){
+ const points=[],colors=[],ix=[],N=6,M=4;
+ const unitNormal=new T.Vector3(...corners[1]).sub(new T.Vector3(...corners[0]))
+  .cross(new T.Vector3(...corners[3]).sub(new T.Vector3(...corners[0]))).normalize();
+ const c=corners[0],front=c[2]<-.70&&Math.abs(corners[1][0]-c[0])>.8;
+ const s=front ? (unitNormal.z>0?-1:1) :
+  Math.abs(corners[1][0]-c[0])>.8 ? (unitNormal.z<0?-1:1) : (unitNormal.x*c[0]<0?-1:1);
+ for(let j=0;j<=M;j++)for(let i=0;i<=N;i++){
+  const u=i/N,v=j/M,k=depth*Math.sin(Math.PI*u)*Math.sin(Math.PI*v);
+  const weights=[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v];
+  points.push([0,1,2].map(axis=>corners.reduce((sum,p,n)=>sum+p[axis]*weights[n],0)+k*s*unitNormal.getComponent(axis)));
+  const t=.56+v*.46-(1-v)*.08*Math.sin(Math.PI*u);
+  colors.push([t*.95,t,t*1.06]);
+  if(i<N&&j<M){const q=j*(N+1)+i;ix.push(q,q+1,q+N+2,q,q+N+2,q+N+1);}
+ }
+ return sheet(points,ix,colors);
+}
 const shellRows=[
  [[-.75,1.22,-.77],[.75,1.22,-.77],[.89,1.245,-.76],[.90,1.255,1.83],[.74,1.25,1.91],[-.74,1.25,1.91],[-.90,1.255,1.83],[-.89,1.245,-.76]],
  [[-.635,1.96,-.153],[.635,1.96,-.153],[.757,1.956,-.04],[.779,1.956,1.65],[.682,1.96,1.74],[-.682,1.96,1.74],[-.779,1.956,1.65],[-.757,1.956,-.04]],
@@ -94,7 +130,7 @@ function batch(car){
  for(const geo of new Set(meshes.map(m=>m.geometry)))geo.dispose();
  car.userData.parts=meshes.map(m=>m.name);
 }
-export function makeCar(scene){
+export function makeCar(scene,{shapedGlass=true}={}){
  const car=new T.Group();car.name='Meridian expedition wagon';
  const add=(geometry,material,x=0,y=0,z=0,name='')=>{
   const m=new T.Mesh(geometry,material);m.position.set(x,y,z);m.name=name;car.add(m);return m;
@@ -106,19 +142,21 @@ export function makeCar(scene){
  const ceiling=[shellRows[1].map(([x,y,z])=>[x*1.07,y-.012,z*1.038-.018]),
   shellRows[1].map(([x,y,z])=>[x*1.01,y+.068,z*1.007-.01])];
  add(loft(ceiling),roof,0,0,0,'Rounded pale roof');
- add(face([[-.772,1.312,-.754],[.772,1.312,-.754],[.683,1.898,-.238],[-.683,1.898,-.238]],true),pane,0,0,0,'Raked windshield');
- add(face([[.73,1.307,1.912],[-.73,1.307,1.912],[-.662,1.885,1.768],[.662,1.885,1.768]],true),pane,0,0,0,'Rear window');
+ const glass=(p,d)=>shapedGlass?curvedPane(p,d):face(p,true);
+ const glazing=shapedGlass?cabinGlass:pane;
+ add(glass([[-.772,1.312,-.754],[.772,1.312,-.754],[.683,1.898,-.238],[-.683,1.898,-.238]],.040),glazing,0,0,0,'Raked windshield');
+ add(glass([[.73,1.307,1.912],[-.73,1.307,1.912],[-.662,1.885,1.768],[.662,1.885,1.768]],.026),glazing,0,0,0,'Rear window');
  const tire=tyre(),disc=new T.CylinderGeometry(.27,.27,.033,24).rotateZ(Math.PI/2),center=new T.CylinderGeometry(.092,.092,.042,16).rotateZ(Math.PI/2);
  const strips=new T.CylinderGeometry(.018,.018,1,8);
  for(const side of [-1,1]){
   const bx=side*.914,tx=side*.795;
   for(const [lo0,lo1,up0,up1] of [[-.681,.40,-.012,.43],[.459,1.12,.486,1.109],[1.177,1.77,1.169,1.64]]){
-   add(face([[bx,1.31,lo0],[bx,1.31,lo1],[tx,1.888,up1],[tx,1.888,up0]],true),pane,0,0,0,'Side glazing');
+   add(glass([[bx,1.31,lo0],[bx,1.31,lo1],[tx,1.888,up1],[tx,1.888,up0]],.023),glazing,0,0,0,'Side glazing');
   }
   // Tubular painted posts frame the glazing; geometry is short and static.
   for(const [l,u,r] of [[-.707,-.05,.048],[.425,.459,.024],[1.148,1.14,.028],[1.81,1.67,.035]]){
    const a=new T.Vector3(bx,1.27,l),b=new T.Vector3(tx,1.946,u);
-   const m=add(strips,paint,...a.clone().lerp(b,.5).toArray(),'Cabin pillar');
+   const m=add(strips,shapedGlass?accent:paint,...a.clone().lerp(b,.5).toArray(),'Cabin pillar');
    m.scale.set(r/.018,a.distanceTo(b),r/.018);
    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());
   }
