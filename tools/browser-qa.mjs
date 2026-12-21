@@ -78,8 +78,14 @@ try {
   console.log('BLOCKED runner returned no WebGL2 context with default browser settings');
  }else{
   console.log('WebGL2 available:',capability);
+  // Locator screenshots contain composited overlays. The transient toast uses
+  // wall-clock time even in a fixed scene, so exclude it from pixel comparisons.
+  // It remains visible and testable during every gameplay/DOM assertion.
+  const canvasPixels=()=>page.locator('#world canvas').screenshot({
+   timeout:16000,style:'#status.toast { visibility:hidden !important }',
+  });
   const sampleFrame=async()=>{
-   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   const png=await canvasPixels();
    const sampled=await page.evaluate(async b64=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
     const canvas=document.createElement('canvas');canvas.width=32;canvas.height=18;
@@ -136,7 +142,7 @@ try {
    await route.fulfill({response:res,body:src.replace(mark,'const lake=lakeUniforms();')});
   };
   const waterPixels=async (width=96,height=54)=>{
-   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   const png=await canvasPixels();
    return page.evaluate(async ([b64,width,height])=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
     const c=document.createElement('canvas');c.width=width;c.height=height;
@@ -212,7 +218,7 @@ try {
    await route.fulfill({response:res,body:src.replace(mark,'new T.Mesh(roadGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.96}))')});
   };
   const roadPixels=async()=>{
-   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   const png=await canvasPixels();
    return page.evaluate(async b64=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
     const c=document.createElement('canvas');c.width=128;c.height=72;
@@ -335,7 +341,7 @@ try {
   // This middle-distance bank projects to a thin strip around the
   // horizon, above the close meadow. Don't average it into the foreground.
   const readWestSlope=async()=>{
-   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   const png=await canvasPixels();
    return page.evaluate(async b64=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
     const canvas=document.createElement('canvas');canvas.width=96;canvas.height=54;
@@ -545,7 +551,7 @@ try {
   console.log('PASS wagon geometry in the near review pose');
 
   const westRoi=async()=>{
-   const png=await page.locator('#world canvas').screenshot({timeout:16000});
+   const png=await canvasPixels();
    return await page.evaluate(async b64=>{
     const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
     const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;
