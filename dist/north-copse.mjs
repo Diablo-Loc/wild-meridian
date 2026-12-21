@@ -3,7 +3,7 @@ import {WATER,fb,roadX,seedRand,smooth} from './world.mjs';
 const stands=[
  // Offset upslope from the road, down-valley center, reach, depth and design cap.
  [49,-218,22,43,24],[67,-277,31,46,34],[88,-343,35,53,41],
- [44,-351,15,42,22],[106,-419,36,43,33],
+ [44,-351,15,42,22],[106,-419,36,43,33],[39,-232,10,27,14],
 ];
 
 function gap(d,z){

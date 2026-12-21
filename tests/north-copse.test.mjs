@@ -5,7 +5,7 @@ import {terrain,roadX,WATER} from '../dist/world.mjs';
 
 test('north copse grows in local groups with a clearing and dry roadside setback',()=>{
  const trees=northCopse(terrain);
- assert.ok(trees.length>=95&&trees.length<=154);
+ assert.ok(trees.length>=95&&trees.length<=168);
  assert.deepEqual(trees,northCopse(terrain));
  for(const [i,[x,y,z,w,,h,tint]] of trees.entries()){
   assert.ok(x<roadX(z)-29&&z< -177&&z> -470&&y>WATER+2.24);

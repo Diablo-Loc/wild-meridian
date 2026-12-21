@@ -226,7 +226,7 @@ try {
     if([0,1,2].reduce((t,c)=>t+Math.abs(canopy[i+c]-bare[i+c]),0)>9){cells++;rows.add(y);cols.add(x);}
    }
    const [draws,faces]=canopyBudget.map((v,i)=>Number(v)-Number(bareCanopyBudget[i]));
-   console.log('Same-pose north copse',view+':',cells,'slope cells across',rows.size,'rows;',draws,'draws and',faces,'triangles');
+   console.log('Same-pose north copse',view+':',cells,'slope cells across',rows.size,'rows and',cols.size,'columns;',draws,'draws and',faces,'triangles');
    assert.ok(cells>=52&&rows.size>=4&&cols.size>=8,'north copse does not form a readable bank at '+view);
    assert.ok(draws<=8&&faces>0&&faces<33000,'north copse exceeded mid-distance geometry budget at '+view);
   }
