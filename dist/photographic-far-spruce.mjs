@@ -2,21 +2,23 @@ import * as T from './vendor/three.module.min.js';
 
 const atlas=new URL('./media/fir/far-crowns.png',import.meta.url);
 export const farCrownBounds=Object.freeze({half:.30,bottom:-.020,top:1.028});
-// Six triangles, three world-fixed crossing planes. Only the truly distant
-// district batch uses these complete crowns. Local photosourced 3-D boughs
-// and all tree positions/rotations remain untouched.
+// Eighteen triangles, three world-fixed crossing planes. Each card is
+// physically trimmed to the crown's tapered envelope. Even at the coarsest
+// alpha mip, the silhouette cannot become a rectangular patch on a hillside.
+export const crownProfile=Object.freeze([[-.020,.025],[.060,.260],[.200,.260],[1.028,.055]]);
 export function farCrownGeometry(variant=0){
  const tile=((Math.trunc(variant)%3)+3)%3,positions=[],uv=[],colors=[];
  const {half,bottom,top}=farCrownBounds;
- const u0=(tile*128+.5)/512,u1=(tile*128+127.5)/512;
- const v0=.5/256,v1=255.5/256;
+ const u=r=>(tile*128+.5+(r/half*.5+.5)*127)/512;
+ const v=y=>(.5+(y-bottom)/(top-bottom)*255)/256;
  for(let plane=0;plane<3;plane++){
-  const theta=plane*Math.PI/3;
-  const x=Math.cos(theta)*half,z=Math.sin(theta)*half;
-  const a=[-x,bottom,-z],b=[x,bottom,z],c=[x,top,z],d=[-x,top,-z];
-  positions.push(...a,...b,...c,...a,...c,...d);
-  uv.push(u0,v0,u1,v0,u1,v1,u0,v0,u1,v1,u0,v1);
-  for(let j=0;j<6;j++)colors.push(1,1,1);
+  const theta=plane*Math.PI/3,wx=Math.cos(theta),wz=Math.sin(theta);
+  function vertex(r,y){positions.push(wx*r,y,wz*r);uv.push(u(r),v(y));colors.push(1,1,1);}
+  for(let row=0;row<crownProfile.length-1;row++){
+   const [a,ra]=crownProfile[row],[b,rb]=crownProfile[row+1];
+   vertex(-ra,a);vertex(ra,a);vertex(rb,b);
+   vertex(-ra,a);vertex(rb,b);vertex(-rb,b);
+  }
  }
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
@@ -44,8 +46,8 @@ export function farCrownTexture({loadTexture}={}){
 export function farCrownMaterial(solid,map){
  const material=solid.clone(),compile=solid.onBeforeCompile,key=solid.customProgramCacheKey.call(solid);
  material.name='Distant photographic spruce crown silhouettes';
- material.map=map;material.color.set(0xe9f0e2);
- material.alphaTest=.18;material.alphaToCoverage=true;
+ material.map=map;material.color.set(0xc5d4c6);
+ material.alphaTest=.25;material.alphaToCoverage=true;
  material.transparent=false;material.depthWrite=true;
  material.side=T.DoubleSide;material.roughness=1;
  // Retain the existing dawn-air and fog hooks. The upward-biased normal
@@ -54,7 +56,7 @@ export function farCrownMaterial(solid,map){
  material.onBeforeCompile=function(shader,renderer){
   compile.call(this,shader,renderer);
   shader.fragmentShader=shader.fragmentShader.replace('#include <clearcoat_normal_fragment_begin>',`
-   normal=normalize(normal*.34+normalize(mat3(viewMatrix)*vec3(0.,1.,0.))*.78);
+   normal=normalize(normal*.50+normalize(mat3(viewMatrix)*vec3(0.,1.,0.))*.72);
    #include <clearcoat_normal_fragment_begin>`);
  };
  material.customProgramCacheKey=()=>key+':far-photographic-crown-v1';

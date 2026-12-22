@@ -46,7 +46,7 @@ try{
   return /llvmpipe|softpipe|swiftshader|software/i.test(r)?'software':'available';
  });
  assert.ok(capability,'actual WebGL2 is mandatory');console.log('WebGL2 available:',capability);
- async function capture(view,route='/',active=false){
+ async function capture(view,route='/',active=false,grove=false){
   await page.goto(url+route+'?qa=1&view='+view);
   const game=page.locator('#game[data-drawn="webgl"]');await game.waitFor({timeout:20000});
   if(view.startsWith('bay-'))await page.locator('#game[data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:15000});
@@ -61,6 +61,7 @@ try{
    await page.locator('#game[data-qa-far-boughs="ready"]').waitFor({timeout:18000});
    await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.qaFarBoughCount)>1000,undefined,{timeout:15000});
   }else if(route==='/')assert.equal(Number(await game.getAttribute('data-qa-far-bough-count')),0);
+  if(route==='/')assert.equal(Number(await game.getAttribute('data-qa-pass-grove'))>0,grove);
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const png=await page.locator('#world canvas').screenshot({timeout:20000,style:'#status.toast {visibility:hidden!important}'});
   const pixels=await page.evaluate(async b64=>{
@@ -75,6 +76,7 @@ try{
  }
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  const block=route=>route.abort();
+ await page.route('**/pass-grove.mjs',block);
  for(const view of ['far-valley','drive','bay-north']){
   if(oldCamera&&view!=='far-valley')assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view,'/',true);
@@ -105,7 +107,28 @@ try{
   assert.ok(cells<96*54*.42&&mean<8,'distant crowns replaced too much of the landscape');
   console.log('Distant photographic crown A/B',view,cells,'changed cells; mean RGB',mean.toFixed(2),';',after.budget[2],'far trees;',draws,'draws;',faces,'triangles');
  }
- assert.deepEqual(errors,[]);console.log('PASS distant crown texture, exact v21 fallback, unchanged near plants, pavement and sky');
+ await page.unroute('**/pass-grove.mjs',block);
+ // The actual pass is a distinct addition, isolated from the distant crown
+ // optimization. Keep the older planted trees, player and road geography.
+ for(const view of ['far-valley','pass-forest']){
+  const after=await capture(view,'/',true,true);
+  await page.route('**/pass-grove.mjs',block);
+  const before=await capture(view,'/',true,false);
+  await page.unroute('**/pass-grove.mjs',block);
+  assert.deepEqual(after.state.slice(0,7),before.state.slice(0,7),'pass grove moved player or changed near fir specimens');
+  const newNear=Number(after.state[7])+Number(after.state[8])-Number(before.state[7])-Number(before.state[8]);
+  const [draws,faces]=after.budget.slice(0,2).map((v,i)=>v-before.budget[i]);
+  assert.ok(newNear>=40&&newNear<=98,'unexpected number of new near or middle pass trees');
+  assert.ok(draws>=-4&&draws<=24&&faces>=0&&faces<=230000,'pass grove exceeded visual geometry budget');
+  let cells=0,sum=0;
+  for(let i=0;i<after.pixels.length;i+=4){
+   const d=[0,1,2].reduce((n,c)=>n+Math.abs(after.pixels[i+c]-before.pixels[i+c]),0);
+   if(d>15)cells++;sum+=d;
+  }
+  assert.ok(cells>=70&&cells<96*54*.58,'pass grove not visibly natural/bounded');
+  console.log('Pass grove A/B',view,cells,'changed cells;',newNear,'new near/middle trees;',draws,'draws;',faces,'triangles');
+ }
+ assert.deepEqual(errors,[]);console.log('PASS tapered distant crowns, exact v21 fallback and new pass woodland with unchanged controls');
 }finally{
  if(browser)await browser.close();if(server)await new Promise(r=>server.close(r));if(temp)await rm(temp,{recursive:true,force:true});
 }
