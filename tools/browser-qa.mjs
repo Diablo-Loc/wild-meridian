@@ -319,13 +319,13 @@ try {
   await page.unroute('**/landscape.mjs',bareVerge);
   assert.deepEqual(await roadFootprint(),vergeBudget,'verge color added a draw or triangles');
   assert.deepEqual(gradedVerge.slice(0,96*16*4),bareGrade.slice(0,96*16*4),'roadside dust reached the sky');
-  let vergeCells=0;
+  let seatedVergeCells=0;
   for(let i=96*21*4;i<gradedVerge.length;i+=4){
    const diff=[0,1,2].reduce((a,c)=>a+Math.abs(gradedVerge[i+c]-bareGrade[i+c]),0)/3;
-   if(diff>2.5)vergeCells++;
+   if(diff>2.5)seatedVergeCells++;
   }
-  assert.ok(vergeCells>=12&&vergeCells<580,'verge affected too little or painted too much terrain');
-  console.log('Same-pose road verge:',vergeCells,'ground cells without added geometry');
+  assert.ok(seatedVergeCells>=12&&seatedVergeCells<580,'verge affected too little or painted too much terrain');
+  console.log('Same-pose road verge:',seatedVergeCells,'ground cells without added geometry');
   const withoutNorthCopse=async route=>{
    const res=await route.fetch(),src=await res.text(),mark='copse=true';
    assert.ok(src.includes(mark));
