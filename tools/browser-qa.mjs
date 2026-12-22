@@ -170,6 +170,7 @@ try {
   // Every prior independent ablation remains exactly on the previous
   // forest fallback; the new near atlas is exercised independently below.
   const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort(),blockWoodland=route=>route.abort(),blockLayby=route=>route.abort();
+  await page.route('**/photographic-far-spruce.mjs',route=>route.abort());
   await page.route('**/shoulder-blend.mjs',route=>route.abort());
   await page.route('**/layby.mjs',blockLayby);
   await page.route('**/woodland-shade.mjs',blockWoodland);
@@ -1250,7 +1251,8 @@ try {
   // New fixed low-grade pull-off, then a real daytime drive across at least
   // two 20m shadow grid origins. No performance claim from software rendering.
   await capture('bay-layby');
-  await page.locator('#game[data-qa-layby="true"][data-qa-shoulder-blend="true"]').waitFor({timeout:20000});
+  await page.locator('#game[data-qa-layby="true"][data-qa-shoulder-blend="true"][data-qa-far-boughs="ready"]').waitFor({timeout:25000});
+  await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.qaFarBoughCount)>1000,undefined,{timeout:15000});
   const apronStart=await page.locator('#game').evaluate(({dataset:d})=>[+d.qaX,+d.qaZ]);
   await page.keyboard.down('KeyW');
   try{

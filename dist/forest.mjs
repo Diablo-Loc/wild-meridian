@@ -161,7 +161,7 @@ export function spruceLevel(distance,last=-1) {
 // that cell. Compact the two existing instanced meshes when a near cell
 // straddles the individual tree cutoff. No added geometry or asset.
 export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
-export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null}={}) {
+export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,farCrowns=true}={}) {
  const cells = new Map(), districts = new Map();
  for(const tree of trees){
   const ix=Math.floor(tree[0]/CELL), iz=Math.floor(tree[2]/CELL);
@@ -227,13 +227,34 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
   instances.push(cell);
  }
  for(const district of districts.values()){
-  const variant=variants[Math.abs(district.bx*11+district.bz*5)%3];
+  district.variant=Math.abs(district.bx*11+district.bz*5)%3;
+  const variant=variants[district.variant];
   district.mesh=make({trees:district.cells.flatMap(c=>c.trees)},variant[2].foliage,leaf,'Spruce crown 2',true);
   // Keep the larger immutable bounds, even when some subcells are near.
   district.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   district.mesh.count=0;
  }
  let lastX=Infinity,lastZ=Infinity,photoReady=false,midReady=false;
+ let farLod=null,farVariants=null,farMaterialFactory=null,farReady=false;
+ if(farCrowns&&typeof document!=='undefined'){
+  import('./photographic-far-spruce.mjs').then(m=>{
+   farLod=m.farCrownTexture();farVariants=[0,1,2].map(m.farCrownGeometry);farMaterialFactory=m.farCrownMaterial;
+   farLod.load();
+  }).catch(()=>{});
+ }
+ function applyFar(){
+  if(farReady||farLod?.state!=='ready'||!farMaterialFactory)return;
+  farReady=true;
+  const material=farMaterialFactory(leaf,farLod.map);
+  for(const district of districts.values()){
+   const mesh=district.mesh;
+   mesh.geometry=farVariants[district.variant];mesh.material=material;
+   // Keep conservative immutable instance bounds for the slightly broader
+   // crown sprites, including trees currently assigned to another tier.
+   if(mesh.boundingSphere)mesh.boundingSphere.radius+=Math.max(...district.cells.flatMap(c=>c.trees.map(t=>Math.max(t[3],t[5]??t[3]))))*.12;
+  }
+ }
+
  function applyPhoto(){
   if(!boughPhotos||boughPhotos.state!=='ready')return;
   if(!photoReady){
@@ -256,7 +277,7 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
   }
  }
  function update(x,z) {
-  applyPhoto();
+  applyPhoto();applyFar();
   if(Math.hypot(x-lastX,z-lastZ)<7)return;
   lastX=x;lastZ=z;
   const dirty=new Set();
@@ -286,5 +307,5 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
    mesh.instanceColor.needsUpdate=true;
   }
  }
- return {update,cellCount:cells.size,get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;},get midPhotoState(){return midLod?.state??'disabled';},get midPhotoCount(){return midReady?instances.reduce((n,c)=>n+(c.lod[1][0].visible?c.lod[1][0].count:0),0):0;}};
+ return {update,cellCount:cells.size,get farPhotoState(){return farLod?.state??'disabled';},get farPhotoCount(){return farReady?[...districts.values()].reduce((n,d)=>n+d.mesh.count,0):0;},get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;},get midPhotoState(){return midLod?.state??'disabled';},get midPhotoCount(){return midReady?instances.reduce((n,c)=>n+(c.lod[1][0].visible?c.lod[1][0].count:0),0):0;}};
 }

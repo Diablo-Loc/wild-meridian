@@ -1,0 +1,82 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "name": "Fir Sapling Medium / original photographic bough derivative",
+      "authors": [
+        "Rico Cilliers",
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/fir_sapling_medium"
+    },
+    {
+      "name": "Fir Sapling Medium / source mesh and bark",
+      "authors": [
+        "Rico Cilliers",
+        "Rob Tuytel"
+      ],
+      "page": "https://polyhaven.com/a/fir_sapling_medium"
+    }
+  ],
+  "description": "Three orthographic crowns rendered with deterministic CPU depth/alpha rasterization from CC0 fir mesh and original mature photographic bough geometry, existing local CC0 textures, no sky or directional sun. Premultiplied 2x downsampling and transparent RGB bleed. One 512x256 RGBA atlas; tile 3 duplicate of tile 0.",
+  "local_bounds": [
+    -0.3,
+    -0.02,
+    0.3,
+    1.028
+  ],
+  "variants": [
+    {
+      "seed": 72,
+      "angle": 0.13,
+      "coverage": 0.326,
+      "opaque_pixels": 11619
+    },
+    {
+      "seed": 7201,
+      "angle": 1.07,
+      "coverage": 0.3215,
+      "opaque_pixels": 11480
+    },
+    {
+      "seed": 14330,
+      "angle": 2.19,
+      "coverage": 0.3337,
+      "opaque_pixels": 11887
+    }
+  ],
+  "sources": [
+    {
+      "path": "dist/media/fir/boughs.webp",
+      "sha256": "4b6ae5e2a364c7abe990df9b7add1e1edeb0c3e3b69da31f6c296dd46c5f7d2b"
+    },
+    {
+      "path": "dist/media/fir/needles.webp",
+      "sha256": "063b21f3ff8330563115c747bd11b79cf2de26d1c73a55240631cbe37da9288e"
+    },
+    {
+      "path": "dist/media/fir/bark.webp",
+      "sha256": "1383c02945bd4c0f68b36ea3bc0207524c5bee9c440b52f09be4385475d9fe1d"
+    },
+    {
+      "path": "dist/media/fir/tree.bin",
+      "sha256": "cd83b7e70a15a0e39a4859f7073aa12081febe7ec613c1d6e3821ef7e3090804"
+    },
+    {
+      "path": "dist/photographic-spruce.mjs",
+      "sha256": "53b5f5405d1929c5b26fe9b49dd6f870e7695114326a12042d39b2020e110742"
+    },
+    {
+      "path": "dist/fir.mjs",
+      "sha256": "f2d80fc8d30c1856f1723600d9945958fc0af45871fdd885cda177d641093e93"
+    }
+  ],
+  "files": [
+    {
+      "name": "far-crowns.png",
+      "size": 152525,
+      "sha256": "7b3d17614ddef36b3054360dcaeebfa0772f6bbdec9c4017f87412c31622e79e"
+    }
+  ]
+}
