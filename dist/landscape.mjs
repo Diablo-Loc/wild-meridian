@@ -1,3 +1,4 @@
+import {wetMeadow,wetMeadowCover,willowGeometry} from './wet-meadow.mjs';
 import {valleyForest,valleyForestCover,exposedHeadwall} from './valley-forest.mjs';
 import {needleSprays,spruceNeedleMaterial,spruceNeedlesNear} from './spruce-needles.mjs';
 import {applyRoadVerge,vergeSunStrength} from './road-verge.mjs';
@@ -40,10 +41,10 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true,wetMargin=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
- const duff=new T.Color(0x536047);
+ const duff=new T.Color(0x536047),wetGreen=new T.Color(0x82975a);
  const descentColors=[0x8d9258,0x596c48,0xc4ae79,0xa59580].map(v=>new T.Color(v)),descentTone=new T.Color();
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{
   const k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;
@@ -58,6 +59,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   if(descentMeadow)gradeDescentMeadow(c,descentMeadowWeights(x,y,z,s),...descentColors,descentTone);
   if(woodland)c.lerp(duff,.48*woodlandCover(x,y,z));
   if(forestedValley)c.lerp(duff,.3*valleyForestCover(x,y,z,s));
+  if(wetMargin)c.lerp(wetGreen,.70*wetMeadowCover(x,y,z));
   c.multiplyScalar(.76+.39*k);
  });
  let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
@@ -191,6 +193,19 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  if(drift)drift.name='West meadow tussocks';
  const leaves=addInst(scene,meadowLeafGeometry(),meadowMat,west.forbs,0xffffff);
  if(leaves)leaves.name='West meadow rosettes';
+ const wet=wetMargin?wetMeadow(groundSurface,rocks,vergeTrees):{shrubs:[],sedges:[],sprouts:[]};
+ const willowMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide});
+ let wetTriangles=0;
+ for(let i=0;i<2;i++){
+  const geo=willowGeometry(i),group=wet.shrubs.filter((_,j)=>j%2===i);
+  const w=addInst(scene,geo,willowMat,group,0xffffff);
+  if(w){w.name='Wet meadow willow '+i;wetTriangles+=geo.attributes.position.count/3*group.length;}
+ }
+ const close=wet.sedges.filter(([x,,z])=>roadX(z)-x<22&&Math.abs(z+85)<31),far=wet.sedges.filter(([x,,z])=>roadX(z)-x>=22||Math.abs(z+85)>=31);
+ for(const [g,group,label] of [[tuftGeometry(2),close,'near'],[tuftGeometry(2,true),[...far,...wet.sprouts],'far']]){
+  const sedge=addInst(scene,g,blades,group,0xffffff);
+  if(sedge){sedge.name='Wet meadow sedges '+label;wetTriangles+=g.attributes.position.count/3*group.length;}
+ }
  const updateForest=(x,z)=>{
   forest.update(x,z);
   for(const t of closeSpruces){
@@ -204,7 +219,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
    }
   }
  };
- return {get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ return {get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,wetShrubs:wet.shrubs.length,wetSedges:wet.sedges.length,wetSprouts:wet.sprouts.length,wetTriangles,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene,legacyStrip){
  const points=lakeWalk();
