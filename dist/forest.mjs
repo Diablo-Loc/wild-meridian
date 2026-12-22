@@ -35,6 +35,31 @@ export function spruceGeometry(level, seed = 72, mature = false) {
   }
  }
  const shootTip=new T.Color(0x52654a), shootShade=new T.Color(0x304635);
+ // Distant crowns resolve to just a few screen pixels. Closed staggered
+ // skirts keep their silhouette from dissolving into isolated twig pixels.
+ // Four six-sided whorls plus the leader retain the original 28-face budget.
+ if(level===2){
+  const rings=[[.155,.218,.52],[.385,.171,.71],[.590,.123,.89],[.777,.074,1.012]];
+  for(const [base,radius,top] of rings){
+   const offset=rng()*TAU,points=[];
+   const apex=point(offset,.014*(rng()-.5),top);
+   for(let i=0;i<6;i++){
+    const a=offset+i*TAU/6;
+    points.push(point(a,radius*(.82+.29*rng()),base+(rng()-.5)*.045));
+   }
+   for(let i=0;i<6;i++)
+    fan(points[i],points[(i+1)%6],apex,underside,near,tip);
+  }
+  for(let i=0;i<4;i++){
+   const a=i*TAU/4;
+   fan(point(a,.025,.91),[0,1.012,0],point(a+TAU/4,.017,.926),near,tip,underside);
+  }
+  const foliage=new T.BufferGeometry();
+  foliage.setAttribute('position',new T.Float32BufferAttribute(position,3));
+  foliage.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  foliage.computeVertexNormals();
+  return {foliage,bark:null};
+ }
  const whorlHeights=mature?[.215,.277,.344,.404,.465,.526,.578,.629,.688,.741,.792,.848,.899,.943]:[.155,.248,.309,.393,.462,.523,.617,.674,.767,.852,.925];
  const tiers=level===0?whorlHeights.length:level===1?9:4;
  for(let k=0;k<tiers;k++){

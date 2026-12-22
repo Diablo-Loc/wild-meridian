@@ -764,7 +764,8 @@ try {
     }
     return {mean:Number((sum/count).toFixed(2)),above,count};
    };
-   let richerFirViews=0;
+   let richerFirViews=0, woodedViews=0;
+   const limits={'bay-north':[7,90000],'bay-east':[4,55000],'bay-west':[9,135000],drive:[6,140000],shore:[5,65000]};
    for(const view of [...bays,'drive','shore']){
     const params=new URLSearchParams({view});
     assert.deepEqual(current.visualCheck(params),previous.visualCheck(params),'release camera changed at '+view);
@@ -773,18 +774,25 @@ try {
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.ok(draws>=0&&draws<=3&&faces>=0&&faces<=4350,'fir fill exceeded cumulative budget at '+view);
+    const [maxDraws,maxFaces]=limits[view];
+    assert.ok(draws>=-4&&draws<=maxDraws&&faces>=-16000&&faces<=maxFaces,'wooded valley exceeded cumulative budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
      foreground:region(before.pixels,after.pixels,0,96,36,54)};
     assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v10 at '+view);
     if(['bay-north','bay-east'].includes(view)&&bands.upper.above+bands.middle.above>=10)richerFirViews++;
-    if(view==='drive')assert.deepEqual(after.pixels,before.pixels,'unrelated distant driving pose changed');
+    if(bands.middle.above>=30)woodedViews++;
+    if(view==='drive'){
+     assert.ok(bands.middle.above>=45,'wooded slopes not visible from the descent');
+     const road=region(before.pixels,after.pixels,39,57,43,54);
+     assert.ok(road.mean<1,'unchanged near road surface differs');
+    }
     // Diagnostics only: a larger difference is not a prettier or faster frame.
     console.log('Exact v10 regional comparison',view,JSON.stringify({bands,draws,faces}));
    }
    assert.equal(richerFirViews,2,'both bay perspectives must show new foliage');
+   assert.ok(woodedViews>=3,'forest must read from multiple vistas');
   }
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');

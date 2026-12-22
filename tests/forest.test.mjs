@@ -68,3 +68,15 @@ test('only the closest stems use full bough detail inside a mixed cell',()=>{
  forest.update(1100,0);assert.deepEqual(active(),[0,0,3]);
  forest.update(0,0);assert.deepEqual(active(),[1,2,0]);
 });
+
+test('far crown retains 28 triangles with closed six-sided silhouettes',()=>{
+ for(const seed of [72,7201,14330]){
+  const p=spruceGeometry(2,seed).foliage.attributes.position.array;
+  assert.equal(p.length/9,28);
+  for(let ring=0;ring<4;ring++)for(let side=0;side<6;side++){
+   const face=(ring*6+side)*9,next=(ring*6+(side+1)%6)*9;
+   assert.deepEqual(p.slice(face+3,face+6),p.slice(next,next+3));
+   assert.deepEqual(p.slice(face+6,face+9),p.slice(next+6,next+9));
+  }
+ }
+});
