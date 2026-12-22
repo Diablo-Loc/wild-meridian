@@ -36,10 +36,10 @@ export function spruceGeometry(level, seed = 72, mature = false) {
  }
  const shootTip=new T.Color(0x52654a), shootShade=new T.Color(0x304635);
  const whorlHeights=mature?[.215,.277,.344,.404,.465,.526,.578,.629,.688,.741,.792,.848,.899,.943]:[.155,.248,.309,.393,.462,.523,.617,.674,.767,.852,.925];
- const tiers=level===0?whorlHeights.length:level===1?7:4;
+ const tiers=level===0?whorlHeights.length:level===1?9:4;
  for(let k=0;k<tiers;k++){
   const y=(level===0?whorlHeights[k]:.17+k*(.77/(tiers-1)))+rng()*.014;
-  const branches=level===0?5+(k%2):level===1?5:3;
+  const branches=level===0?5+(k%2):level===1?4+(k%2):3;
   const offset=rng()*TAU;
   for(let j=0;j<branches;j++){
    const a=offset+TAU*j/branches+(rng()-.5)*(level===0?.67:.27);
@@ -48,10 +48,29 @@ export function spruceGeometry(level, seed = 72, mature = false) {
    const w=len*(.19+rng()*.13);
    if(level!==0){
     const sag=(.028+.019*Math.sin(a*2+seed))*(1-y);
-    const base=point(a,.012,y+.008),end=point(a,len*1.12,lengthEnd-sag);
-    const le=point(a,len*.62,y-.022,w*1.63),ri=point(a,len*.54,y-.031,-w*1.39);
-    fan(base,le,end,underside,near,tip);
-    fan(base,end,ri,underside,tip,near);
+    if(level===1){
+     // Stagger individual sprays around the trunk: unbroken whorls show
+     // up as artificial horizontal rings once trees switch to this LOD.
+     const stagger=Math.max(.174-y,(rng()-.5)*.092*(1.16-y*.60));
+     const drift=(.89+.17*Math.sin(a*1.7+seed)+.13*rng());
+     const B=len*drift*1.22,U=w*drift;
+     const join=point(a,.014,y+stagger*.28);
+     const spine=point(a,B*.48,y+stagger+.018);
+     const wingL=point(a,B*.50,y+stagger-.026,U*1.89);
+     const wingR=point(a,B*.68,y+stagger-.045,-U*1.66);
+     const spray=point(a,B,lengthEnd+stagger-sag*1.32,U*.14);
+     const hanging=point(a,B*.71,y+stagger-.056,U*.28);
+     fan(join,wingL,spine,underside,near,tip);
+     fan(join,spine,wingR,underside,tip,near);
+     fan(spine,wingL,spray,near,shootShade,shootTip);
+     fan(spine,spray,wingR,near,shootTip,near);
+     fan(spine,spray,hanging,near,shootTip,underside);
+    }else{
+     const base=point(a,.012,y+.008),end=point(a,len*1.12,lengthEnd-sag);
+     const le=point(a,len*.62,y-.022,w*1.63),ri=point(a,len*.54,y-.031,-w*1.39);
+     fan(base,le,end,underside,near,tip);
+     fan(base,end,ri,underside,tip,near);
+    }
    }else{
     // Stitch narrow needles along the visible shoot instead of a broad
     // umbrella across the branch. Secondary shoots tip forward as they hang.
@@ -137,7 +156,10 @@ export function buildForest(scene,trees) {
   const [x,y,z,h,r,sy=h,c=1]=tree;
   q.setFromAxisAngle(wood,r);
   mesh.setMatrixAt(i,mat.compose(p.set(x,y,z),q,scale.set(h,sy,h)));
-  if(tint)mesh.setColorAt(i,col.setRGB(c,c,c));
+  if(tint){
+   const tone=(Math.sin(r*2.7+x*.041+z*.029)+1)*.5;
+   mesh.setColorAt(i,col.setRGB(c*(.96+.10*tone),c*(.96+.08*tone),c*(1.07-.14*tone)));
+  }
  }
  function make(cell,geom,material,name,tint=false) {
   const mesh=new T.InstancedMesh(geom,material,cell.trees.length); mesh.name=name;
