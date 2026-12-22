@@ -439,7 +439,7 @@ try {
    // Restore only the old terrain albedo to isolate it from the new sky.
    const original=await res.text();
    assert.ok(original.includes('applyGroundDetail(groundMaterial);'));
-   const body=original.replace('applyGroundDetail(groundMaterial);','groundMaterial.color.setHex(0xd4cdbe);');
+   const body=original.replace('meadowFloor=true','meadowFloor=false').replace('applyGroundDetail(groundMaterial);','groundMaterial.color.setHex(0xd4cdbe);');
    await route.fulfill({response:res,body});
   };
   const band=(frame,y0,y1)=>{
@@ -469,10 +469,22 @@ try {
   }
   await page.unroute('**/atmosphere.mjs',withoutDawnFill);
   console.log('PASS dawn terrain fill preserves midday, sunset and starlight');
+  // The old terrain-albedo comparison predates the photographed meadow.
+  // Disable the dependent meadow shader on BOTH sides, so the old base
+  // material improvement is still tested in its own isolated conditions.
+  const noMeadow=async route=>{
+   const res=await route.fetch(),src=await res.text();
+   assert.ok(src.includes('meadowFloor=true'));
+   await route.fulfill({response:res,body:src.replace('meadowFloor=true','meadowFloor=false')});
+  };
+  const baseTerrain=new Map();
+  await page.route('**/landscape.mjs',noMeadow);
+  for(const view of bays){await capture(view,'/','ready','idle');baseTerrain.set(view,await sampleFrame());}
+  await page.unroute('**/landscape.mjs',noMeadow);
   await page.route('**/landscape.mjs',legacyTerrain);
   for(const view of bays){
-   await capture(view);
-   const old=await sampleFrame(),current=terrainFrames.get(view);
+   await capture(view,'/','ready','idle');
+   const old=await sampleFrame(),current=baseTerrain.get(view);
    const before=band(old,13,17),after=band(current,13,17);
    console.log('Median displayed terrain-band luma at',view+':',before.toFixed(1),'to',after.toFixed(1));
    assert.ok(Math.abs(band(old,0,4)-band(current,0,4))<3,'terrain correction unexpectedly changed the sky');
