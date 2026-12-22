@@ -26,8 +26,9 @@ function masks(offset,z,mottle=.5){
  return {core:core*taper*turn,spill:spill*taper*turn};
 }
 export const vergeWeights=masks;
+export const vergeSunStrength=y=>smooth(.16,.43,y);
 let texture;
-export function applyRoadVerge(material){
+export function applyRoadVerge(material,light={value:1}){
  if(!texture){
   texture=new T.DataTexture(bakeVergeAxis(),samples,1,T.RGBAFormat,T.UnsignedByteType);
   texture.name='Descent road centerline';
@@ -38,9 +39,10 @@ export function applyRoadVerge(material){
  material.onBeforeCompile=function(shader,renderer){
   before.call(this,shader,renderer);
   shader.uniforms.wmVergeAxis={value:texture};
-  shader.fragmentShader='uniform sampler2D wmVergeAxis;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.uniforms.wmVergeLight=light;
+  shader.fragmentShader='uniform sampler2D wmVergeAxis;\nuniform float wmVergeLight;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 vg=vMeridianGround;
-   if(vg.y>${Z0.toFixed(1)}&&vg.y<${Z1.toFixed(1)}&&vg.x>-630.&&vg.x<-290.){
+   if(wmVergeLight>0.&&vg.y>${Z0.toFixed(1)}&&vg.y<${Z1.toFixed(1)}&&vg.x>-630.&&vg.x<-290.){
     float row=(vg.y-(${Z0.toFixed(1)}))/${STEP.toFixed(1)};
     vec2 code=texture2D(wmVergeAxis,vec2((row+.5)/${samples.toFixed(1)},.5)).rg;
     float center=${X0.toFixed(1)}+dot(code,vec2(256.,1.))*(255.*${SPAN.toFixed(1)}/65535.);
@@ -52,8 +54,8 @@ export function applyRoadVerge(material){
      float gravel=smoothstep(4.68,5.35,d)*(1.-smoothstep(5.85,6.9+m*.82,d));
      float fines=smoothstep(5.40,5.92,d)*(1.-smoothstep(7.,8.6+m*1.42,d));
      vec3 loam=vec3(.15,.125,.086)*(.84+.31*m),chip=vec3(.14,.124,.099)*(.77+.46*m);
-     diffuseColor.rgb=mix(diffuseColor.rgb,loam,a*fines*.30);
-     diffuseColor.rgb=mix(diffuseColor.rgb,chip,a*gravel*.74);
+     diffuseColor.rgb=mix(diffuseColor.rgb,loam,wmVergeLight*a*fines*.30);
+     diffuseColor.rgb=mix(diffuseColor.rgb,chip,wmVergeLight*a*gravel*.74);
     }
    }`);
  };

@@ -1,4 +1,4 @@
-import {applyRoadVerge} from './road-verge.mjs';
+import {applyRoadVerge,vergeSunStrength} from './road-verge.mjs';
 import {descentWoodland,woodlandCover} from './descent-woodland.mjs';
 import {wagonContact,installWagonContact} from './vehicle-contact.mjs';
 import {applyShoreDeposits} from './shore-deposits.mjs';
@@ -124,7 +124,8 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact),...groveRoots]);
  applyGroundContact(groundMaterial,contact);
  applyGroundDetail(groundMaterial);
- if(roadVerge)applyRoadVerge(groundMaterial);
+ const vergeLight={value:0};
+ if(roadVerge)applyRoadVerge(groundMaterial,vergeLight);
  if(lakesideGravel)applyLakesideTrail(groundMaterial);
  if(shoreDeposits)applyShoreDeposits(groundMaterial);
  if(wagonShadow){installWagonContact(groundMaterial,contactShadow);installWagonContact(roadMesh.material,contactShadow);}
@@ -132,7 +133,8 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   ...grove.map(t=>crownVolume(t.x,t.y,t.z,t.height,t.width/t.height)),
   ...[firPlant,...shoreGrove].map(t=>crownVolume(t.x,terrain(t.x,t.z),t.z,t.height,t.width??1)),
  ];
- const setCanopySun=canopy?applyCanopyShade(groundMaterial,crowns):()=>{};
+ const updateCanopy=canopy?applyCanopyShade(groundMaterial,crowns):()=>{};
+ const setCanopySun=(dir,mist)=>{updateCanopy(dir,mist);if(roadVerge)vergeLight.value=vergeSunStrength(dir.y);};
  const strata=surface('mossy_rock',{color:0xd8d4be,relief:.54,vertexColors:true});
  for(let j=0;j<3;j++){
   const obj=addInst(scene,stoneGeometries[j],strata,rocks.filter((_,i)=>i%3===j),0xffffff);

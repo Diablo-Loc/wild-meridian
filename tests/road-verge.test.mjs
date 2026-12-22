@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roadX,LAKE_WALK_Z} from '../dist/world.mjs';
-import {bakeVergeAxis,vergeAxisAt,vergeWeights} from '../dist/road-verge.mjs';
+import {bakeVergeAxis,vergeAxisAt,vergeSunStrength,vergeWeights} from '../dist/road-verge.mjs';
 
 test('verge material follows the drawn centerline accurately and ends before the lake path',()=>{
  const data=bakeVergeAxis();
@@ -22,4 +22,11 @@ test('verge material follows the drawn centerline accurately and ends before the
  assert.ok(vergeWeights(-6,LAKE_WALK_Z).core>.85);
  assert.equal(vergeWeights(6,635).core,0);
  assert.equal(vergeWeights(-6,-425).spill,0);
+});
+
+test('the gravel blend preserves the original dawn ground palette',()=>{
+ assert.equal(vergeSunStrength(.096),0);
+ assert.equal(vergeSunStrength(.151),0);
+ assert.ok(vergeSunStrength(.28)>.32&&vergeSunStrength(.28)<.6);
+ assert.equal(vergeSunStrength(.90),1);
 });

@@ -326,6 +326,11 @@ try {
   }
   assert.ok(seatedVergeCells>=12&&seatedVergeCells<580,'verge affected too little or painted too much terrain');
   console.log('Same-pose road verge:',seatedVergeCells,'ground cells without added geometry');
+  await capture('bay-west');const sunriseVerge=await waterPixels();
+  await page.route('**/landscape.mjs',bareVerge);
+  await capture('bay-west');const sunriseNative=await waterPixels();
+  await page.unroute('**/landscape.mjs',bareVerge);
+  assert.deepEqual(sunriseVerge,sunriseNative,'roadside grade must not darken the original west dawn ground');
   const withoutNorthCopse=async route=>{
    const res=await route.fetch(),src=await res.text(),mark='copse=true';
    assert.ok(src.includes(mark));
