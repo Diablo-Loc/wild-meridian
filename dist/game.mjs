@@ -29,7 +29,7 @@ function reportFrame(ts,ground){
  const e=renderEvidence(render,stats?.fir?.readiness??'idle');
  const a=mode==='drive'?car:p;
  Object.assign(game.dataset,{
-  drawn:e.draw,fir:e.fir,qaFirs:String(stats?.fir?.visibleDetail??0),qaNeedles:stats?.needleState??'idle',qaSprigs:String(stats?.visibleSprigs??0),drawCalls:String(e.calls??0),drawTriangles:String(e.triangles??0),
+  drawn:e.draw,fir:e.fir,qaFirs:String(stats?.fir?.visibleDetail??0),qaNeedles:stats?.needleState??'idle',qaSprigs:String(stats?.visibleSprigs??0),qaFirFill:String(stats?.fir?.visibleFill??0),drawCalls:String(e.calls??0),drawTriangles:String(e.triangles??0),
   qaMode:mode,qaPerspective:first?'first':'third',qaMist:mist.toFixed(2),qaX:a.x.toFixed(2),qaZ:a.z.toFixed(2),qaSpeed:speed.toFixed(2),
   qaGround:ground.toFixed(3),qaAnalytic:terrain(a.x,a.z).toFixed(3),
   qaFootY:render&&mode==='walk'?hero.position.y.toFixed(3):'',

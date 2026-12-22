@@ -40,6 +40,13 @@ test('only requests the fir nearby and preserves fallback on failure',async()=>{
  assert.ok(detail.isMesh&&detail.visible&&!backup.visible);
  assert.equal(detail.material[1].alphaTest,.46);
  assert.equal(sample.visibleDetail,4);
+ assert.equal(sample.visibleFill,3);
+ assert.equal(sample.plant.children[1].children.length,0,'retain sparse sapling');
+ for(const group of sample.plants.slice(1)){
+  const fill=group.children[1].children[0];
+  assert.ok(fill.visible&&fill.geometry.attributes.position.count/3<1450);
+  assert.equal(fill.material.map,detail.material[1].map);
+ }
  assert.equal(sample.plants.length,4);
  for(const g of sample.plants){
   assert.equal(g.children[1].geometry,detail.geometry,'mesh data must be shared');
@@ -53,7 +60,9 @@ test('only requests the fir nearby and preserves fallback on failure',async()=>{
  }
  assert.ok(4*detail.geometry.index.count/3<34000);
  sample.update(0,0);assert.ok(!detail.visible&&backup.visible);
+ assert.equal(sample.visibleFill,0);
  assert.equal(await sample.update(firPlant.x,firPlant.z),true);assert.equal(requests.length,1);
+ assert.equal(sample.visibleFill,3);
  const broken=addShoreFir(scene,{fetchFn:async()=>new Response('',{status:404}),loadTexture});
  assert.equal(await broken.update(firPlant.x,firPlant.z),false);
  assert.equal(broken.plant.children[0].children.length,2);

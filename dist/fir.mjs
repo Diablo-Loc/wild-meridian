@@ -1,3 +1,4 @@
+import {fullerFirCrown} from './fir-branch-fill.mjs';
 // One shared CC0 fir geometry for the close Bến Sương grove.
 import * as T from './vendor/three.module.min.js';
 import {spruceGeometry} from './forest.mjs';
@@ -65,7 +66,7 @@ async function realAsset(fetchFn,loadTexture){
  const [geometry,bark,needles]=results.map(r=>r.value);
  return {geometry,material:newFirMaterial(bark,needles)};
 }
-export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture}={}){
+export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture,fullCrown=true}={}){
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  const leaf=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
  const bark=surface('pine_bark',{color:0xad9f89,relief:.6});
@@ -75,14 +76,14 @@ export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture}={}){
   plant.position.set(x,terrain(x,z),z);plant.rotation.y=rotation;scene.add(plant);
   fallback.add(new T.Mesh(g.foliage,leaf),new T.Mesh(g.bark,bark));
   fallback.scale.set(height*width/1.012,height/1.012,height*width/1.012);plant.add(fallback);
-  return {x,z,height,width,tint,plant,fallback,nearby:false,detail:null};
+  return {x,z,height,width,tint,plant,fallback,nearby:false,detail:null,fill:null,fillNear:false,seed:1973+i*41719,useFill:fullCrown&&i>0};
  });
  let attempt,readiness='idle';
- const sync=e=>{if(e.detail){e.detail.visible=e.nearby;e.fallback.visible=!e.nearby;}};
+ const sync=e=>{if(e.detail){e.detail.visible=e.nearby;e.fallback.visible=!e.nearby;if(e.fill)e.fill.visible=e.fillNear&&e.nearby;}};
  const update=(x,z)=> {
   for(const e of entries){
    const distance=Math.hypot(x-e.x,z-e.z);
-   e.nearby=distance<(e.nearby?135:95);sync(e);
+   e.nearby=distance<(e.nearby?135:95);e.fillNear=distance<(e.fillNear?66:51);sync(e);
   }
   if(!attempt&&entries.some(e=>e.nearby)){
    readiness='loading';
@@ -94,6 +95,13 @@ export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture}={}){
      e.detail=new T.Mesh(o.geometry,materialsFor(e.tint));
      const scale=e.height/o.geometry.boundingBox.max.y;
      e.detail.scale.set(scale*e.width,scale,scale*e.width);
+     if(e.useFill){
+      const leaf=materialsFor(e.tint)[1].clone();
+      leaf.name='fir:interleaved foliage';leaf.vertexColors=true;leaf.alphaToCoverage=true;
+      const color=leaf.color; color.r*=.94;color.g*=.97;color.b*=.91;
+      e.fill=new T.Mesh(fullerFirCrown(e.seed,o.geometry.boundingBox.max.y),leaf);
+      e.fill.visible=false;e.fill.name='Living secondary fir boughs';e.detail.add(e.fill);
+     }
      e.plant.add(e.detail);sync(e);
     }
     readiness='ready';return true;
@@ -102,5 +110,5 @@ export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture}={}){
   return attempt;
  };
  return {update,plant:entries[0].plant,plants:entries.map(e=>e.plant),get readiness(){return readiness},
-  get visibleDetail(){return entries.filter(e=>e.detail?.visible).length;}};
+  get visibleDetail(){return entries.filter(e=>e.detail?.visible).length;},get visibleFill(){return entries.filter(e=>e.detail?.visible&&e.fill?.visible).length;}};
 }

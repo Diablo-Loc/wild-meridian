@@ -6,7 +6,7 @@ const atlas=new URL('./media/fir/needles.webp',import.meta.url);
 // and the root of the photographed sprig on the bottom edge.
 const windows=[[92,18,225,161,149],[326,17,489,190,417],[144,203,305,407,244]];
 
-export function needleSprays(anchors,seed){
+export function needleSprays(anchors,seed,{reachScale=1,widthScale=1,maxReach=.105}={}){
  const rnd=seedRand(seed^0x2353a713),positions=[],uvs=[],colors=[];
  const up=new T.Vector3(0,1,0),horizontal=new T.Vector3(1,0,0);
  const add=(p,u,v,t)=>{positions.push(p.x,p.y,p.z);uvs.push(u,v);colors.push(t,t,t);};
@@ -16,10 +16,10 @@ export function needleSprays(anchors,seed){
   // The supporting solid branch and the card share their modeled origin.
   const dir=tip.clone().sub(from).normalize(),length=tip.distanceTo(from);
   if(length<.008)continue;
-  const extent=Math.min(.105,length*(1.54+rnd()*.35));
+  const extent=Math.min(maxReach,length*(1.54+rnd()*.35)*reachScale);
   const root=from.clone().lerp(mid,.16),last=root.clone().addScaledVector(dir,extent);
   const [x0,y0,x1,y1,stem]=windows[k%windows.length];
-  const cw=extent*(.63+.15*rnd()),leftRatio=(stem-x0)/(x1-x0);
+  const cw=extent*(.63+.15*rnd())*widthScale,leftRatio=(stem-x0)/(x1-x0);
   const basis=new T.Vector3().crossVectors(dir,Math.abs(dir.y)>.94?horizontal:up).normalize();
   const angles=k%5===0?[.32,-.94]:[(k%2===0?-1:1)*(.36+.67*rnd())];
   for(const angle of angles){

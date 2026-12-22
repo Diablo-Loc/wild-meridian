@@ -11,30 +11,30 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
-// Exact public runtime matching released v9. Camera and clock are unchanged.
+// Exact public runtime matching released v10. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
-const publishedV9='9c5fcca15761ed6c06969223748be91543dc0854';
-let v9Root,v9Temp;
+const publishedV10='6af746fe274721918b65089b7c1b7a0f93f6ac95';
+let v10Root,v10Temp;
 if(process.env.GITHUB_ACTIONS==='true'){
- v9Temp=await mkdtemp(resolve(tmpdir(),'wm-v9-'));
+ v10Temp=await mkdtemp(resolve(tmpdir(),'wm-v10-'));
  try{
-  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV9],{timeout:45000,stdio:['ignore','ignore','pipe']});
-  const tree=execFileSync('git',['rev-parse',publishedV9+'^{tree}'],{encoding:'utf8'}).trim();
-  assert.equal(tree,'9f1368d2c19597e04004b38803f1c9157dc11294','unexpected release baseline tree');
-  const bytes=execFileSync('git',['archive',publishedV9,'dist'],{maxBuffer:16*1024*1024});
-  execFileSync('tar',['-xf','-','-C',v9Temp],{input:bytes,timeout:15000});
-  v9Root=resolve(v9Temp,'dist');
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV10],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  const tree=execFileSync('git',['rev-parse',publishedV10+'^{tree}'],{encoding:'utf8'}).trim();
+  assert.equal(tree,'ad8f8b4d977aebe16a79d125fe9fe17f946df847','unexpected release baseline tree');
+  const bytes=execFileSync('git',['archive',publishedV10,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v10Temp],{input:bytes,timeout:15000});
+  v10Root=resolve(v10Temp,'dist');
  }catch(e){
-  await rm(v9Temp,{recursive:true,force:true});throw e;
+  await rm(v10Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v9/'),base=released?v9Root:root;
+  const released=path.startsWith('/released-v10/'),base=released?v10Root:root;
   if(!base)throw Error('not found');
-  const pathname=released?path.slice('/released-v9'.length):path;
+  const pathname=released?path.slice('/released-v10'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
   if(!filename.startsWith(base+sep)||!(await stat(filename)).isFile())throw Error('not found');
   res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
@@ -560,6 +560,27 @@ try {
    console.log('Same-pose mature needle detail',view,cells,'changed cells;',draws,'draws',faces,'faces');
   }
   assert.equal(changedSprigViews,2,'sprig detail did not read at both fixed headings');
+  const sparseFir=async route=>{
+   const res=await route.fetch(),src=await res.text(),flag='fullCrown=true';
+   assert.ok(src.includes(flag));
+   await route.fulfill({response:res,body:src.replace(flag,'fullCrown=false')});
+  };
+  for(const view of ['bay-north','bay-east']){
+   await capture(view);
+   assert.equal(await page.locator('#game').getAttribute('data-qa-fir-fill'),'3');
+   const full=await waterPixels(),budget=await roadFootprint();
+   await page.route('**/fir.mjs',sparseFir);
+   await capture(view);
+   const bare=await waterPixels(),oldBudget=await roadFootprint();
+   await page.unroute('**/fir.mjs',sparseFir);
+   assert.equal(await page.locator('#game').getAttribute('data-qa-fir-fill'),'0');
+   const [draws,faces]=budget.map((q,i)=>Number(q)-Number(oldBudget[i]));
+   let cells=0;
+   for(let i=0;i<full.length;i+=4)if([0,1,2].reduce((t,c)=>t+Math.abs(full[i+c]-bare[i+c]),0)>9)cells++;
+   assert.ok(draws>=1&&draws<=3&&faces>=1000&&faces<=4350,'localized mature fir mesh budget');
+   assert.ok(cells>=12,'interleaved fir boughs must read at '+view);
+   console.log('Same-pose fuller fir crown',view,cells,'changed cells;',draws,'draws',faces,'faces');
+  }
   const flatCliff=async route=>{
    const res=await route.fetch(),src=await res.text();
    assert.ok(src.includes('createLand(scene);'));
@@ -723,8 +744,8 @@ try {
   assert.ok(driftCells>=12,'shore drifts are missing at the lay-by camera');
   console.log('Shore drifts versus original scatter:',driftCells,'terrain cells, no geometry budget increase');
 
-  if(v9Root){
-   const previous=await import(pathToFileURL(resolve(v9Root,'visual-check.mjs')).href);
+  if(v10Root){
+   const previous=await import(pathToFileURL(resolve(v10Root,'visual-check.mjs')).href);
    const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
    const frameState=()=>page.locator('#game').evaluate(({dataset:d})=>
     [d.qaX,d.qaZ,d.qaGround,d.qaPerspective,d.qaMode,d.qaMist]);
@@ -743,26 +764,27 @@ try {
     }
     return {mean:Number((sum/count).toFixed(2)),above,count};
    };
-   let driveRoadCells=0;
+   let richerFirViews=0;
    for(const view of [...bays,'drive','shore']){
     const params=new URLSearchParams({view});
     assert.deepEqual(current.visualCheck(params),previous.visualCheck(params),'release camera changed at '+view);
-    const before=await sample(view,'/released-v9/');
+    const before=await sample(view,'/released-v10/');
     const after=await sample(view,'/');
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.ok(draws>=0&&draws<=2&&faces>=0&&faces<=1800,'close needle sprays exceeded the cumulative budget at '+view);
+    assert.ok(draws>=0&&draws<=3&&faces>=0&&faces<=4350,'fir fill exceeded cumulative budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
      foreground:region(before.pixels,after.pixels,0,96,36,54)};
-    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v9 at '+view);
-    if(view==='drive')driveRoadCells=bands.middle.above+bands.foreground.above;
+    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v10 at '+view);
+    if(['bay-north','bay-east'].includes(view)&&bands.upper.above+bands.middle.above>=10)richerFirViews++;
+    if(view==='drive')assert.deepEqual(after.pixels,before.pixels,'unrelated distant driving pose changed');
     // Diagnostics only: a larger difference is not a prettier or faster frame.
-    console.log('Exact v9 regional comparison',view,JSON.stringify({bands,draws,faces}));
+    console.log('Exact v10 regional comparison',view,JSON.stringify({bands,draws,faces}));
    }
-   assert.ok(driveRoadCells>=24,'crown, asphalt and verge must read from the driver pose');
+   assert.equal(richerFirViews,2,'both bay perspectives must show new foliage');
   }
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
@@ -930,5 +952,5 @@ try {
 } finally {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
- if(v9Temp)await rm(v9Temp,{recursive:true,force:true});
+ if(v10Temp)await rm(v10Temp,{recursive:true,force:true});
 }
