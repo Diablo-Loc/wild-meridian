@@ -60,7 +60,8 @@ export function spruceGeometry(level, seed = 72, mature = false) {
     const stem=point(a,.007,y0);
     const spine=point(a,len*.53,axisY(.53)+.004);
     const shootEnd=point(a,len*1.05,axisY(1)+.010,w*.08);
-    const cover=mature?1.48:y>.52?1.42:1.04;
+    const mantle=mature?1:1.06+.09*Math.sin(seed+2*a);
+    const cover=(mature?1.48:y>.52?1.42:1.04)*mantle;
     const topL=point(a,len*.53,axisY(.53),w*.25*cover);
     const topR=point(a,len*.57,axisY(.57)-.003,-w*.23*cover);
     fan(stem,topL,spine,underside,near,tip);fan(stem,spine,topR,underside,near,near);
@@ -112,6 +113,10 @@ export function spruceLevel(distance,last=-1) {
  const m=last===2 ? 420 : 480;
  return distance<n?0:distance<m?1:2;
 }
+// Cell distance chooses a streaming band, not the detail for every tree in
+// that cell. Compact the two existing instanced meshes when a near cell
+// straddles the individual tree cutoff. No added geometry or asset.
+export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
 export function buildForest(scene,trees) {
  const cells = new Map(), districts = new Map();
  for(const tree of trees){
@@ -128,15 +133,32 @@ export function buildForest(scene,trees) {
   spruceGeometry(0,72+j*7129),spruceGeometry(1,72+j*7129),spruceGeometry(2,72+j*7129)]);
  const midBark=new T.CylinderGeometry(.006,.019,.75,5).translate(0,.36,0);
  const p=new T.Vector3(),scale=new T.Vector3(), mat=new T.Matrix4(), q=new T.Quaternion(), col=new T.Color();
+ function write(mesh,i,tree,tint){
+  const [x,y,z,h,r,sy=h,c=1]=tree;
+  q.setFromAxisAngle(wood,r);
+  mesh.setMatrixAt(i,mat.compose(p.set(x,y,z),q,scale.set(h,sy,h)));
+  if(tint)mesh.setColorAt(i,col.setRGB(c,c,c));
+ }
  function make(cell,geom,material,name,tint=false) {
   const mesh=new T.InstancedMesh(geom,material,cell.trees.length); mesh.name=name;
-  for(let i=0;i<cell.trees.length;i++){
-   const [x,y,z,h,r,sy=h,c=1]=cell.trees[i];
-   q.setFromAxisAngle(wood,r);
-   mesh.setMatrixAt(i,mat.compose(p.set(x,y,z),q,scale.set(h,sy,h)));
-   if(tint)mesh.setColorAt(i,col.setRGB(c,c,c));
-  }
+  cell.trees.forEach((tree,i)=>write(mesh,i,tree,tint));
   mesh.computeBoundingSphere();scene.add(mesh);return mesh;
+ }
+ function split(cell,x,z,near){
+  const next=cell.trees.map(([X,,Z],i)=>near&&detailedSpruce(Math.hypot(X-x,Z-z),cell.detailed?.[i]));
+  if(cell.detailed&&next.every((flag,i)=>flag===cell.detailed[i]))return;
+  cell.detailed=next;
+  const counts=[0,0];
+  cell.trees.forEach((tree,k)=>{
+   const level=next[k]?0:1,i=counts[level]++;
+   cell.lod[level].forEach((mesh,j)=>write(mesh,i,tree,j===0));
+  });
+  cell.lod.forEach((pair,level)=>pair.forEach(mesh=>{
+   mesh.count=counts[level];
+   mesh.visible=mesh.count>0;
+   mesh.instanceMatrix.needsUpdate=true;
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  }));
  }
  for(const cell of cells.values()){
   const variant=variants[Math.abs(cell.ix*7+cell.iz*13)%3];
@@ -169,10 +191,12 @@ export function buildForest(scene,trees) {
    const dx=Math.max(cell.minX-x,0,x-cell.maxX);
    const dz=Math.max(cell.minZ-z,0,z-cell.maxZ);
    const lod=spruceLevel(Math.hypot(dx,dz),cell.last);
-   if(lod===cell.last)continue;
-   if(cell.last>=0&&cell.last<2)for(const mesh of cell.lod[cell.last])mesh.visible=false;
-   if(lod<2)for(const mesh of cell.lod[lod])mesh.visible=true;
-   if(lod===2||cell.last===2)dirty.add(cell.district);
+   if(lod===cell.last&&lod!==0)continue;
+   if(lod===2){
+    for(const pair of cell.lod)for(const mesh of pair)mesh.visible=false;
+    cell.detailed=null;
+   }else split(cell,x,z,lod===0);
+   if(lod!==cell.last&&(lod===2||cell.last===2))dirty.add(cell.district);
    cell.last=lod;
   }
   for(const district of dirty){
@@ -180,12 +204,7 @@ export function buildForest(scene,trees) {
    let i=0;
    for(const cell of district.cells){
     if(cell.last!==2)continue;
-    // The close-crown instances share transforms and tint with the far geometry.
-    const source=cell.lod[0][0];
-    for(let j=0;j<source.count;j++,i++){
-     source.getMatrixAt(j,mat);mesh.setMatrixAt(i,mat);
-     source.getColorAt(j,col);mesh.setColorAt(i,col);
-    }
+    for(const tree of cell.trees)write(mesh,i++,tree,true);
    }
    mesh.count=i;
    mesh.visible=i>0;

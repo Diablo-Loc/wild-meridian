@@ -1,6 +1,7 @@
 import {test} from 'node:test';
+import {Scene} from '../dist/vendor/three.module.min.js';
 import assert from 'node:assert/strict';
-import {spruceGeometry,spruceLevel} from '../dist/forest.mjs';
+import {buildForest,spruceGeometry,spruceLevel} from '../dist/forest.mjs';
 
 test('three spruce levels keep proportional silhouettes, close trunks and roots',()=>{
  const levels=[0,1,2].map(n=>spruceGeometry(n));
@@ -52,4 +53,18 @@ test('mature spruce geometry fills a broader, layered crown with no new assets',
  assert.ok(b1.max.x-b1.min.x>(b0.max.x-b0.min.x)*1.1);
  assert.ok(grown.foliage.attributes.position.count>old.foliage.attributes.position.count*1.26);
  assert.ok(grown.foliage.attributes.position.count/3<2400);
+});
+
+test('only the closest stems use full bough detail inside a mixed cell',()=>{
+ const scene=new Scene();
+ const forest=buildForest(scene,[[12,30,20,14,0],[128,32,18,11,0],[310,34,20,16,0]]);
+ const active=()=>[0,1,2].map(level=>scene.children.filter(o=>o.visible&&o.name==='Spruce crown '+level)
+  .reduce((sum,o)=>sum+o.count,0));
+ forest.update(0,0);assert.deepEqual(active(),[1,2,0]);
+ forest.update(35,0);assert.deepEqual(active(),[1,2,0]);
+ forest.update(65,0);assert.deepEqual(active(),[2,1,0]);
+ forest.update(30,0);assert.deepEqual(active(),[2,1,0]);
+ forest.update(0,0);assert.deepEqual(active(),[1,2,0]);
+ forest.update(1100,0);assert.deepEqual(active(),[0,0,3]);
+ forest.update(0,0);assert.deepEqual(active(),[1,2,0]);
 });
