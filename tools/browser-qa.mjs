@@ -11,30 +11,30 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
-// Exact public runtime matching released v11. Camera and clock are unchanged.
+// Exact public runtime matching released v12. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
-const publishedV11='3b2ec9b39ad9535e28f69934639e63a97ae5609e';
-let v11Root,v11Temp;
+const publishedV12='98e55065c26032962c90a38805fea043cb0cb8e8';
+let v12Root,v12Temp;
 if(process.env.GITHUB_ACTIONS==='true'){
- v11Temp=await mkdtemp(resolve(tmpdir(),'wm-v11-'));
+ v12Temp=await mkdtemp(resolve(tmpdir(),'wm-v12-'));
  try{
-  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV11],{timeout:45000,stdio:['ignore','ignore','pipe']});
-  const tree=execFileSync('git',['rev-parse',publishedV11+'^{tree}'],{encoding:'utf8'}).trim();
-  assert.equal(tree,'1a7b3c8fcdb98fe972ccab54f97273aa404d363d','unexpected release baseline tree');
-  const bytes=execFileSync('git',['archive',publishedV11,'dist'],{maxBuffer:16*1024*1024});
-  execFileSync('tar',['-xf','-','-C',v11Temp],{input:bytes,timeout:15000});
-  v11Root=resolve(v11Temp,'dist');
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV12],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  const tree=execFileSync('git',['rev-parse',publishedV12+'^{tree}'],{encoding:'utf8'}).trim();
+  assert.equal(tree,'8a53e34b51383fd9d472b89f7d290246c74bb29e','unexpected release baseline tree');
+  const bytes=execFileSync('git',['archive',publishedV12,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v12Temp],{input:bytes,timeout:15000});
+  v12Root=resolve(v12Temp,'dist');
  }catch(e){
-  await rm(v11Temp,{recursive:true,force:true});throw e;
+  await rm(v12Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v11/'),base=released?v11Root:root;
+  const released=path.startsWith('/released-v12/'),base=released?v12Root:root;
   if(!base)throw Error('not found');
-  const pathname=released?path.slice('/released-v11'.length):path;
+  const pathname=released?path.slice('/released-v12'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
   if(!filename.startsWith(base+sep)||!(await stat(filename)).isFile())throw Error('not found');
   res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
@@ -103,8 +103,8 @@ try {
    if(view==='roots'||view.startsWith('bay-'))
     await page.waitForFunction(()=>document.querySelector('#game').dataset.qaNeedles!=='loading');
    if(route!=='/'||view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
-   if(route==='/'){
-    await page.waitForFunction(async expected=>(await import('/road-surface.mjs')).roadPhotoState()===expected,expectPhoto,{timeout:12000});
+   {
+    await page.waitForFunction(async ({expected,modulePath})=>(await import(modulePath)).roadPhotoState()===expected,{expected:expectPhoto,modulePath:route+'road-surface.mjs'},{timeout:12000});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    }
    const sampled=await sampleFrame();
@@ -767,8 +767,24 @@ try {
   assert.ok(driftCells>=12,'shore drifts are missing at the lay-by camera');
   console.log('Shore drifts versus original scatter:',driftCells,'terrain cells, no geometry budget increase');
 
-  if(v11Root){
-   const previous=await import(pathToFileURL(resolve(v11Root,'visual-check.mjs')).href);
+  // Same parked pose and materials with the original vehicle detail set.
+  await capture('bay-car');
+  const crafted=await waterPixels(),craftedBudget=(await roadFootprint()).map(Number);
+  const oldDetails=wagonSwitch('craftedDetails');
+  await page.route('**/vehicle.mjs',oldDetails);
+  await capture('bay-car');
+  const basic=await waterPixels(),basicBudget=(await roadFootprint()).map(Number);
+  await page.unroute('**/vehicle.mjs',oldDetails);
+  assert.deepEqual(crafted.slice(0,96*10*4),basic.slice(0,96*10*4),'vehicle detail affected high sky');
+  let newCarCells=0;
+  for(let i=0;i<crafted.length;i+=4)if([0,1,2].reduce((n,c)=>n+Math.abs(crafted[i+c]-basic[i+c]),0)>9)newCarCells++;
+  const [extraDraw,extraFace]=craftedBudget.map((n,i)=>n-basicBudget[i]);
+  assert.ok(extraDraw===0&&extraFace<=0&&extraFace>=-250,'crafted wagon exceeded the old mesh budget');
+  assert.ok(newCarCells>=70,'crafted wagon is not visible at the parked pose');
+  console.log('Same-pose crafted wagon',newCarCells,'changed cells, draw/face difference',extraDraw,extraFace);
+
+  if(v12Root){
+   const previous=await import(pathToFileURL(resolve(v12Root,'visual-check.mjs')).href);
    const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
    const frameState=()=>page.locator('#game').evaluate(({dataset:d})=>
     [d.qaX,d.qaZ,d.qaGround,d.qaPerspective,d.qaMode,d.qaMist]);
@@ -787,35 +803,30 @@ try {
     }
     return {mean:Number((sum/count).toFixed(2)),above,count};
    };
-   let readableMeadow=0,readableRoad=0;
-   for(const view of [...bays,'drive','shore']){
+   let readableCar=0;
+   for(const view of [...bays,'drive','shore','bay-car']){
     const params=new URLSearchParams({view});
     assert.deepEqual(current.visualCheck(params),previous.visualCheck(params),'release camera changed at '+view);
-    const before=await sample(view,'/released-v11/');
+    const before=await sample(view,'/released-v12/');
     const after=await sample(view,'/');
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.ok(draws>=0&&draws<=4&&faces>=0&&faces<=59000,'wet margin exceeded cumulative budget at '+view);
-    if(view==='drive')assert.equal(draws+faces,0,'distant small meadow plants did not cull');
+    assert.ok(draws===0&&faces<=0&&faces>=-250,'crafted vehicle exceeded cumulative budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
      foreground:region(before.pixels,after.pixels,0,96,36,54)};
-    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v11 at '+view);
-    if(['bay-north','bay-west'].includes(view)&&bands.middle.above+bands.foreground.above>=30)readableMeadow++;
-    if(view==='shore')assert.deepEqual(after.pixels,before.pixels,'unrelated lake-facing view changed');
-    if(view==='drive'||view==='bay-north'){
-     const road=region(before.pixels,after.pixels,40,64,43,54);
-     assert.ok(road.above>=60&&road.mean<28,'new road material missing or overblown at '+view);
-     readableRoad++;
-    }
-    assert.ok(bands.upper.mean<1,'road or meadow changed unrelated upper scenery');
+    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v12 at '+view);
+    if(view==='bay-east'||view==='bay-car'){
+     assert.ok(bands.middle.above+bands.foreground.above>=50,'new wagon is not visible at '+view);
+     readableCar++;
+    }else assert.deepEqual(after.pixels,before.pixels,'unrelated terrain or sky changed at '+view);
+    assert.ok(bands.upper.mean<1,'crafted vehicle changed unrelated upper scenery');
     // Diagnostics only: a larger difference is not a prettier or faster frame.
-    console.log('Exact v11 regional comparison',view,JSON.stringify({bands,draws,faces}));
+    console.log('Exact v12 regional comparison',view,JSON.stringify({bands,draws,faces}));
    }
-   assert.equal(readableMeadow,2,'low wet meadow must read from both road and west vistas');
-   assert.equal(readableRoad,2,'photo road must read at both road poses');
+   assert.equal(readableCar,2,'new wagon must read in both close views');
   }
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
@@ -983,5 +994,5 @@ try {
 } finally {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
- if(v11Temp)await rm(v11Temp,{recursive:true,force:true});
+ if(v12Temp)await rm(v12Temp,{recursive:true,force:true});
 }

@@ -57,3 +57,26 @@ test('panel finish preserves chassis positions, render batches and material topo
  }
  assert.notEqual(base.children[0].material.customProgramCacheKey(),updated.children[0].material.customProgramCacheKey());
 });
+
+test('crafted wagon has readable hollow rim parts and remains below old geometry cost',async()=>{
+ const {alloyLip,wheelSpokes,hubLugs,beveledBox}=await import('../dist/vehicle-detail.mjs');
+ for(const side of [-1,1])for(const fn of [alloyLip,wheelSpokes,hubLugs]){
+  const g=fn(side,.442,-1.27),n=g.attributes.normal,p=g.attributes.position;
+  assert.ok(n.array.every(Number.isFinite));
+  let outward=0;
+  for(let i=0;i<n.count;i++){outward+=side*n.getX(i);assert.ok(side*p.getX(i)>1&&side*p.getX(i)<1.12);}
+  assert.ok(outward/n.count>.45,'visible alloy detail has inward faces');
+ }
+ const lens=beveledBox(.286,.138,.035,.016);
+ lens.computeBoundingBox(); assert.ok(Math.abs(lens.boundingBox.max.z-.0175)<.0001);
+ const bounds=o=>new T.Box3().setFromObject(o),tris=o=>o.children.reduce((n,m)=>n+m.geometry.index.count/3,0);
+ const old=makeCar(new T.Scene(),{craftedDetails:false}),now=makeCar(new T.Scene());
+ assert.ok(tris(now)<=tris(old),'crafted wagon added to old triangle budget');
+ assert.equal(now.children.length,old.children.length);
+ for(const s of [old,now]){
+  assert.ok(s.userData.parts.filter(name=>name.startsWith('Rounded tyre')).length===4);
+  assert.ok(Math.abs(bounds(s).min.y+.015)<.0001);
+ }
+ assert.ok(now.userData.parts.filter(name=>name.startsWith('Recessed alloy rim')).length===4);
+ assert.ok(now.userData.parts.includes('Headlamp recess'));
+});
