@@ -8,10 +8,13 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    # Reserve separate time for slow hosted apt/npm setup; the actual
-    # browser checks remain bounded and are not skipped. The added v14
-    # A/B and offline fallback checks reached their final step at 12 min.
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [visual, gameplay]
+    # Both jobs are required. Independent visual and live control gates
+    # run concurrently; only the gameplay job requires an audio sink.
+    timeout-minutes: 42
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,6 +28,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/wm-qa" --no-audit --no-fund playwright@1.58.2
           "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install --with-deps firefox
       - name: Start ephemeral local audio output
+        if: matrix.phase == 'gameplay'
         timeout-minutes: 8
         run: |
           command -v pulseaudio >/dev/null && command -v pactl >/dev/null || sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
@@ -34,5 +38,7 @@ jobs:
           pactl get-default-sink | grep -Fx wm_test
           echo 'PULSE_SINK=wm_test' >> "$GITHUB_ENV"
       - name: Probe WebGL2 and draw public code from loopback
-        timeout-minutes: 16
+        timeout-minutes: 20
+        env:
+          WM_BROWSER_PHASE: ${{ matrix.phase }}
         run: WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/wm-qa/node_modules/playwright" xvfb-run -a node tools/browser-qa.mjs

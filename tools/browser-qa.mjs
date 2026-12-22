@@ -11,11 +11,14 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
+const phase=process.env.WM_BROWSER_PHASE??'all';
+assert.ok(['all','visual','gameplay'].includes(phase),'unknown browser QA phase');
+const runVisual=phase!=='gameplay',runGameplay=phase!=='visual';
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
 let v13Root,v13Temp,v14Root,v14Temp;
-if(process.env.GITHUB_ACTIONS==='true'){
+if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
  v13Temp=await mkdtemp(resolve(tmpdir(),'wm-v13-'));
  try{
   execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV13],{timeout:45000,stdio:['ignore','ignore','pipe']});
@@ -85,6 +88,7 @@ try {
  });
  if(!capability){
   console.log('BLOCKED runner returned no WebGL2 context with default browser settings');
+  if(process.env.GITHUB_ACTIONS==='true')throw Error('Hosted QA requires actual WebGL2');
  }else{
   console.log('WebGL2 available:',capability);
   // Locator screenshots contain composited overlays. The transient toast uses
@@ -122,6 +126,7 @@ try {
    console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
    return sampled.signature;
   };
+  if(runVisual){
   // Every prior independent ablation remains exactly on the previous
   // forest fallback; the new near atlas is exercised independently below.
   const blockBoughs=route=>route.abort();
@@ -944,6 +949,13 @@ try {
    console.log('Photographic crown A/B',view,cells,'cells; mean',+(mean/(96*54)).toFixed(2),';',after.count,'near trees;',draws,'draws;',faces,'triangles');
   }
   assert.ok(readableBoughs>=2,'new branch silhouettes must be visible from at least two fixed views');
+  console.log('PASS all independent visual, release-baseline and photographic bough checks');
+  }
+  if(runGameplay){
+  await capture('bay-north');
+  const readyGrove=page.locator('#game[data-qa-boughs="ready"]');
+  await readyGrove.waitFor({timeout:12000});
+  assert.ok(Number(await readyGrove.getAttribute('data-qa-bough-count'))>0,'gameplay phase did not load photographic boughs');
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
@@ -1037,7 +1049,9 @@ try {
   assert.ok(thirdWest.eye-thirdWest.eyeBase>=1.099);
   assert.ok(Math.abs(thirdWest.foot-thirdWest.mesh-.08)<.005);
   console.log('PASS west foothill walking and camera clearance:',(startWest.mesh-startWest.analytic).toFixed(2),'m corrected at the fixed pose;', (startWest.x-travelWest.x).toFixed(2),'m walked');
+  }
  }
+ if(runGameplay){
  // Audio can be verified even if the runner lacks WebGL.
  await page.goto(url+'/?renderer=relief');
  await page.locator('#menuBtn').click();
@@ -1106,6 +1120,8 @@ try {
  assert.ok(levels.shore.peak>.002&&levels.shore.peak<.25&&levels.road.peak>.002&&levels.road.peak<.25,'actual ambience must be audible without clipping');
  assert.notEqual(levels.shore.signature,levels.road.signature);
  console.log('PASS distinct quiet PCM at road and shoreline');
+ console.log('PASS all gameplay, camera, weather and audio checks');
+ }
  assert.deepEqual(problems,[]);
 } finally {
  if(browser)await browser.close();
