@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Reserve separate time for slow hosted apt/npm setup; the actual
     # browser checks remain bounded and are not skipped.
-    timeout-minutes: 22
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,9 +24,9 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/wm-qa" --no-audit --no-fund playwright@1.58.2
           "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install --with-deps firefox
       - name: Start ephemeral local audio output
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: |
-          command -v pulseaudio >/dev/null && command -v pactl >/dev/null || sudo apt-get install -y pulseaudio pulseaudio-utils
+          command -v pulseaudio >/dev/null && command -v pactl >/dev/null || sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=wm_test rate=48000
           pactl set-default-sink wm_test
