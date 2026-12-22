@@ -40,3 +40,14 @@ test('willow has foliage and rooted branching silhouettes within its 896-triangl
  }
  assert.notDeepEqual(a.attributes.position.array,b.attributes.position.array);
 });
+
+test('wet margin fades rooted foliage before hysteretic distance culling',async()=>{
+ const {wetFade,wetMarginVisible}=await import('../dist/wet-meadow.mjs');
+ const bounds={minX:-400,maxX:-310,minZ:-175,maxZ:-60};
+ assert.equal(wetFade(140),1);assert.equal(wetFade(205),0);
+ assert.ok(wetFade(175)>.1&&wetFade(175)<.9);
+ assert.ok(wetMarginVisible(-308,-85,bounds,false));
+ assert.ok(wetMarginVisible(-400,-390,bounds,true));
+ assert.equal(wetMarginVisible(-400,-390,bounds,false),false);
+ assert.equal(wetMarginVisible(-400,385,bounds,true),false);
+});

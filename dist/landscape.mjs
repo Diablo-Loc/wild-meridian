@@ -1,4 +1,4 @@
-import {wetMeadow,wetMeadowCover,willowGeometry} from './wet-meadow.mjs';
+import {wetMeadow,wetMeadowCover,willowGeometry,wetMarginVisible,installWetMarginLOD} from './wet-meadow.mjs';
 import {valleyForest,valleyForestCover,exposedHeadwall} from './valley-forest.mjs';
 import {needleSprays,spruceNeedleMaterial,spruceNeedlesNear} from './spruce-needles.mjs';
 import {applyRoadVerge,vergeSunStrength} from './road-verge.mjs';
@@ -194,20 +194,29 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  const leaves=addInst(scene,meadowLeafGeometry(),meadowMat,west.forbs,0xffffff);
  if(leaves)leaves.name='West meadow rosettes';
  const wet=wetMargin?wetMeadow(groundSurface,rocks,vergeTrees):{shrubs:[],sedges:[],sprouts:[]};
- const willowMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide});
- let wetTriangles=0;
+ const willowMat=installWetMarginLOD(new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}));
+ const wetBlades=installWetMarginLOD(new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));
+ const wetMeshes=[];let wetTriangles=0;
  for(let i=0;i<2;i++){
   const geo=willowGeometry(i),group=wet.shrubs.filter((_,j)=>j%2===i);
   const w=addInst(scene,geo,willowMat,group,0xffffff);
-  if(w){w.name='Wet meadow willow '+i;wetTriangles+=geo.attributes.position.count/3*group.length;}
+  if(w){w.name='Wet meadow willow '+i;wetMeshes.push(w);wetTriangles+=geo.attributes.position.count/3*group.length;}
  }
  const close=wet.sedges.filter(([x,,z])=>roadX(z)-x<22&&Math.abs(z+85)<31),far=wet.sedges.filter(([x,,z])=>roadX(z)-x>=22||Math.abs(z+85)>=31);
  for(const [g,group,label] of [[tuftGeometry(2),close,'near'],[tuftGeometry(2,true),[...far,...wet.sprouts],'far']]){
-  const sedge=addInst(scene,g,blades,group,0xffffff);
-  if(sedge){sedge.name='Wet meadow sedges '+label;wetTriangles+=g.attributes.position.count/3*group.length;}
+  const sedge=addInst(scene,g,wetBlades,group,0xffffff);
+  if(sedge){sedge.name='Wet meadow sedges '+label;wetMeshes.push(sedge);wetTriangles+=g.attributes.position.count/3*group.length;}
  }
+ const wetPositions=[...wet.shrubs,...wet.sedges,...wet.sprouts],wetBounds=wetPositions.length?{
+  minX:Math.min(...wetPositions.map(t=>t[0])),maxX:Math.max(...wetPositions.map(t=>t[0])),
+  minZ:Math.min(...wetPositions.map(t=>t[2])),maxZ:Math.max(...wetPositions.map(t=>t[2]))
+ }:null;
+ let wetVisible=true;
  const updateForest=(x,z)=>{
   forest.update(x,z);
+  if(wetBounds){const shown=wetMarginVisible(x,z,wetBounds,wetVisible);if(shown!==wetVisible){
+   wetVisible=shown;for(const mesh of wetMeshes)mesh.visible=shown;
+  }}
   for(const t of closeSpruces){
    const near=foregroundSpruceDetail(Math.hypot(x-t.x,z-t.z),t.near);
    if(near!==t.near)t.a.geometry=near?t.detail:t.coarse;

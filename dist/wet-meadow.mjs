@@ -113,3 +113,26 @@ export function willowGeometry(variant=0){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals();return g;
 }
+
+// Small foreground plants have negligible screen area at >200 m. Shrink
+// them continuously about each rooted instance, then skip all four draws
+// once the camera is outside the margin. The ground palette remains.
+export const wetFade=(distance)=>1-smooth(140,205,distance);
+export function wetMarginVisible(x,z,bounds,wasVisible=true){
+ const d=Math.hypot(Math.max(bounds.minX-x,0,x-bounds.maxX),Math.max(bounds.minZ-z,0,z-bounds.maxZ));
+ return d<(wasVisible?222:210);
+}
+export function installWetMarginLOD(material){
+ const before=material.onBeforeCompile,key=material.customProgramCacheKey.call(material);
+ material.onBeforeCompile=function(shader,renderer){
+  before.call(this,shader,renderer);
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   #ifdef USE_INSTANCING
+    vec3 wetRoot=(modelMatrix*instanceMatrix[3]).xyz;
+    float wetDistance=length(cameraPosition.xz-wetRoot.xz);
+    transformed*=1.-smoothstep(140.,205.,wetDistance);
+   #endif`);
+ };
+ material.customProgramCacheKey=()=>key+':wet-margin-lod-v1';
+ return material;
+}

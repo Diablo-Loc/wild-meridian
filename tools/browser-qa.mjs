@@ -96,13 +96,17 @@ try {
    },png.toString('base64'));
    return sampled;
   };
-  const capture=async (view,route='/')=>{
+  const capture=async (view,route='/',expectPhoto='ready')=>{
    await page.goto(url+route+'?qa=1&view='+view);
    await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
    if(view==='roots'||view.startsWith('bay-'))await page.locator('#game[data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:12000});
    if(view==='roots'||view.startsWith('bay-'))
     await page.waitForFunction(()=>document.querySelector('#game').dataset.qaNeedles!=='loading');
    if(route!=='/'||view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
+   if(route==='/'){
+    await page.waitForFunction(async expected=>(await import('/road-surface.mjs')).roadPhotoState()===expected,expectPhoto,{timeout:12000});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   }
    const sampled=await sampleFrame();
    assert.ok(sampled.colors>(view==='stars'?2:9),view+' rendered a near-uniform canvas');
    console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
@@ -233,7 +237,7 @@ try {
    await capture(view);
    const after=await roadPixels(),mesh=await roadFootprint(),skyAfter=(await sampleFrame()).pixels.slice(0,32*3*4);
    await page.route('**/road.mjs',legacyRoad);
-   await capture(view);
+   await capture(view,'/','idle');
    const before=await roadPixels(),skyBefore=(await sampleFrame()).pixels.slice(0,32*3*4);
    assert.deepEqual(await roadFootprint(),mesh,'road finish changed the geometry budget');
    assert.deepEqual(skyAfter,skyBefore,'road finish affected the sky');
@@ -246,6 +250,25 @@ try {
    }
    console.log('Same-pose original road finish',view+':',changed,'foreground cells, mean RGB',(sum/(before.length/4)).toFixed(2));
    assert.ok(changed>=110&&sum/(before.length/4)<23,'road grain is absent or too aggressive at '+view);
+  }
+
+  // Real local photo versus procedural fallback, on the same road geometry.
+  for(const view of ['drive','bay-north']){
+   await capture(view);
+   const photographed=await roadPixels(),budget=await roadFootprint();
+   const blockPhoto=route=>route.abort();
+   await page.route('**/asphalt-macro.webp',blockPhoto);
+   await capture(view,'/','fallback');
+   const fallback=await roadPixels();
+   assert.deepEqual(await roadFootprint(),budget,'photographic material changed the mesh');
+   await page.unroute('**/asphalt-macro.webp',blockPhoto);
+   let cells=0,sum=0;
+   for(let i=0;i<fallback.length;i+=4){
+    const d=[0,1,2].reduce((n,c)=>n+Math.abs(fallback[i+c]-photographed[i+c]),0)/3;
+    sum+=d;if(d>3)cells++;
+   }
+   assert.ok(cells>=140&&sum/(fallback.length/4)<28,'photo road is missing or overblown at '+view);
+   console.log('Same-pose CC0 asphalt vs offline fallback',view,cells,'cells; mean', (sum/(fallback.length/4)).toFixed(2), 'geometry unchanged');
   }
 
   const withoutNorthVerge=async route=>{
@@ -764,7 +787,7 @@ try {
     }
     return {mean:Number((sum/count).toFixed(2)),above,count};
    };
-   let readableMeadow=0;
+   let readableMeadow=0,readableRoad=0;
    for(const view of [...bays,'drive','shore']){
     const params=new URLSearchParams({view});
     assert.deepEqual(current.visualCheck(params),previous.visualCheck(params),'release camera changed at '+view);
@@ -774,25 +797,25 @@ try {
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
     assert.ok(draws>=0&&draws<=4&&faces>=0&&faces<=59000,'wet margin exceeded cumulative budget at '+view);
+    if(view==='drive')assert.equal(draws+faces,0,'distant small meadow plants did not cull');
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
      foreground:region(before.pixels,after.pixels,0,96,36,54)};
     assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v11 at '+view);
     if(['bay-north','bay-west'].includes(view)&&bands.middle.above+bands.foreground.above>=30)readableMeadow++;
-    if(view==='shore'||view==='bay-east')assert.deepEqual(after.pixels,before.pixels,'unrelated lake-facing view changed at '+view);
-    if(view==='drive'){
-     assert.equal(bands.foreground.mean,0,'unrelated descent foreground changed');
-     assert.ok(bands.middle.above<=18,'distant meadow spilled into unrelated descent');
-    }
-    if(view==='bay-north'){
+    if(view==='shore')assert.deepEqual(after.pixels,before.pixels,'unrelated lake-facing view changed');
+    if(view==='drive'||view==='bay-north'){
      const road=region(before.pixels,after.pixels,40,64,43,54);
-     assert.ok(road.mean<1,'unchanged near road surface differs');
+     assert.ok(road.above>=60&&road.mean<28,'new road material missing or overblown at '+view);
+     readableRoad++;
     }
+    assert.ok(bands.upper.mean<1,'road or meadow changed unrelated upper scenery');
     // Diagnostics only: a larger difference is not a prettier or faster frame.
     console.log('Exact v11 regional comparison',view,JSON.stringify({bands,draws,faces}));
    }
    assert.equal(readableMeadow,2,'low wet meadow must read from both road and west vistas');
+   assert.equal(readableRoad,2,'photo road must read at both road poses');
   }
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');

@@ -39,11 +39,39 @@ cache.generateMipmaps=true;
 cache.anisotropy=4;
 cache.needsUpdate=true;
 
+// Two independent photographic luminance scales are packed into two small grayscale textures.
+// A neutral fallback retains the old procedural asphalt if image loading fails.
+const neutral=new T.DataTexture(new Uint8Array([128,128,128,255]),1,1,T.RGBAFormat);
+neutral.needsUpdate=true;
+const photoFine={value:neutral},photoMacro={value:neutral},photoReady={value:0};
+let photoState=typeof document==='undefined'?'fallback':'idle';
+export const roadPhotoState=()=>photoState;
+export const roadPhotoScale=Object.freeze({fine:2.1,macro:30});
+const photoStrength=1;
+function ensureRoadPhoto(){
+ if(photoState!=='idle')return;
+ photoState='loading';
+ let loaded=0;
+ const load=(file,target)=>{
+  new T.TextureLoader().load(new URL('./media/road/'+file,import.meta.url).href,
+   tex=>{
+    tex.name='CC0 photographic asphalt / '+file;
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
+    tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;
+    tex.colorSpace=T.NoColorSpace;tex.needsUpdate=true;
+    target.value=tex;
+    if(++loaded===2&&photoState==='loading'){photoReady.value=photoStrength;photoState='ready';}
+   },undefined,()=>{photoState='fallback';});
+ };
+ load('asphalt-fine.webp',photoFine);load('asphalt-macro.webp',photoMacro);
+}
 export function roadFinish(){
+ ensureRoadPhoto();
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:cache,bumpScale:.014});
- m.customProgramCacheKey=()=>'wm-road-finish-3';
+ m.customProgramCacheKey=()=>'wm-road-finish-4';
  m.onBeforeCompile=shader=>{
   shader.uniforms.wmRoadGrain={value:cache};
+  shader.uniforms.wmRoadFine=photoFine;shader.uniforms.wmRoadBroad=photoMacro;shader.uniforms.wmRoadPhotoReady=photoReady;
   shader.vertexShader=shader.vertexShader.replace('#include <color_pars_vertex>',`#include <color_pars_vertex>
     attribute vec2 roadSurface;
     varying vec2 vRoadSurface;
@@ -54,6 +82,9 @@ export function roadFinish(){
     vRoadStation=position.z;`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_pars_fragment>',`#include <color_pars_fragment>
     uniform sampler2D wmRoadGrain;
+    uniform sampler2D wmRoadFine;
+    uniform sampler2D wmRoadBroad;
+    uniform float wmRoadPhotoReady;
     varying vec2 vRoadSurface;
     varying vec2 vRoadGrain;
     varying float vRoadStation;`).replace('#include <color_fragment>',`#include <color_fragment>
@@ -63,7 +94,17 @@ export function roadFinish(){
     float offset=abs(vRoadSurface.x);
     float tracks=exp(-pow(abs(offset-1.16)/0.32,2.0))+0.72*exp(-pow(abs(offset-2.61)/0.37,2.0));
     float age=0.76+0.12*sin(vRoadStation*0.11+offset*1.7)+0.08*sin(vRoadStation*0.041);
-    float asphalt=(0.78+0.56*grains.r)*(0.96+0.11*age)-tracks*age*0.104;
+    float oldGrain=0.78+0.56*grains.r;
+    float pavement=(1.-stone)*(1.-marking)*wmRoadPhotoReady;
+    vec2 metres=vRoadGrain*3.1;
+    float detail=clamp(texture2D(wmRoadFine,metres/2.1).r*2.,.69,1.43);
+    vec2 broadUV=mat2(.932,-.362,.362,.932)*metres/30.;
+    float broad=clamp(texture2D(wmRoadBroad,broadUV).r*2.,.58,1.52);
+    // Blend, don't multiply two full albedos: the packed fields are ratios.
+    // Coarse photo contrast reads from driving height; fine aggregate reads
+    // close up. Off-white paint and unpaved shoulders keep their own finish.
+    float asphalt=mix(oldGrain,detail,pavement*.88)*(0.96+0.11*age)-tracks*age*.104;
+    asphalt*=mix(1.,1.35*mix(1.,broad,.72),pavement);
     // Local, uneven resurfacing joins with staggered tapered ends. No
     // overlay mesh, and no repeated asphalt damage across the whole map.
     float z=vRoadStation, signedLane=vRoadSurface.x;

@@ -33,3 +33,29 @@ test('new surface UVs and paint bands do not add terrain triangles',()=>{
  }
  assert.deepEqual([...got].sort(),[0,1,2]);
 });
+
+test('photographic asphalt maps are local, small and calibrated to independent metric scales',async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto');
+ const {roadPhotoState,roadPhotoScale}=await import('../dist/road-surface.mjs');
+ const provenance=JSON.parse(await readFile('dist/media/road/provenance.json','utf8'));
+ assert.equal(provenance.license,'CC0-1.0');
+ assert.deepEqual(provenance.size,[512,512]);
+ assert.deepEqual(provenance.sources.map(s=>s.metres),[roadPhotoScale.fine,roadPhotoScale.macro]);
+ assert.equal(roadPhotoState(),'fallback','Node must not open a remote texture');
+ let bytes=0;
+ for(const file of provenance.files){
+  const b=await readFile(file.file);
+  assert.equal(b.length,file.bytes);
+  assert.equal(createHash('sha256').update(b).digest('hex'),file.sha256);
+  assert.equal(b.toString('ascii',8,12),'WEBP');
+  assert.ok(file.mean_absolute_quantization_error<2.1);
+  bytes+=b.length;
+ }
+ assert.equal(provenance.files.length,2);assert.ok(bytes<260000);
+ const material=roadFinish(),shader={uniforms:{},vertexShader:'#include <color_pars_vertex>\n#include <color_vertex>',fragmentShader:'#include <color_pars_fragment>\n#include <color_fragment>\n#include <roughnessmap_fragment>'};
+ material.onBeforeCompile(shader);
+ assert.equal(shader.uniforms.wmRoadPhotoReady.value,0);
+ assert.match(shader.fragmentShader,/metres\/2\.1/);
+ assert.match(shader.fragmentShader,/metres\/30\./);
+ assert.match(shader.fragmentShader,/pavement=\(1\.-stone\)\*\(1\.-marking\)/);
+});

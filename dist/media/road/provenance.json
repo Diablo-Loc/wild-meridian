@@ -1,0 +1,43 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "size": [
+    512,
+    512
+  ],
+  "encoding": "each grayscale sample is relative linear luminance / 2; WebP quality 89",
+  "sources": [
+    {
+      "asset": "Asphalt 01",
+      "author": "Charlotte Baglioni (photography), Dario Barresi (processing)",
+      "catalog": "https://polyhaven.com/a/asphalt_01",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_01/asphalt_01_diff_1k.jpg",
+      "upstream_md5": "43c88946c38109d77a24456686a376f9",
+      "metres": 2.1,
+      "median_linear_luminance": 0.08245781998820526
+    },
+    {
+      "asset": "Aerial Asphalt 01",
+      "author": "Rob Tuytel",
+      "catalog": "https://polyhaven.com/a/aerial_asphalt_01",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_asphalt_01/aerial_asphalt_01_diff_1k.jpg",
+      "upstream_md5": "b41fc0114556f15fe59b260cf0978b89",
+      "metres": 30.0,
+      "median_linear_luminance": 0.12501542744832572
+    }
+  ],
+  "files": [
+    {
+      "file": "dist/media/road/asphalt-fine.webp",
+      "sha256": "05fe3b5eb23e398181f552189b847339fa19a4f95608781e6f968db38519e921",
+      "bytes": 103782,
+      "mean_absolute_quantization_error": 1.6703872680664062
+    },
+    {
+      "file": "dist/media/road/asphalt-macro.webp",
+      "sha256": "e2a5fb7708aa321338982d9bc3650ff3c9b99ee0d4eb8aef5f2839e12aacd308",
+      "bytes": 125644,
+      "mean_absolute_quantization_error": 1.7337188720703125
+    }
+  ]
+}
