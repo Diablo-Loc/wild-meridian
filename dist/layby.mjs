@@ -109,17 +109,17 @@ function marker(scene,placement,texture){
 export function createLayby(scene,surface,groundMaterial,plantMaterials,{loadTexture}={}){
  let ready=false;
  const placement=laybySignPlacement(surface);
- if(!placement||(!loadTexture&&typeof document==='undefined'))return {get active(){return false}};
+ if(!placement||(!loadTexture&&typeof document==='undefined'))return {get active(){return false},ready:Promise.resolve(false)};
  const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
  // Both local art files must be ready before either the apron or its
  // marker changes. Failed art retains the previous runtime exactly.
- Promise.all(['gravel-photo.png','parking-p.png'].map(f=>loader(new URL('./media/layby/'+f,import.meta.url)))).then(([photo,sign])=>{
+ const attempt=Promise.all(['gravel-photo.png','parking-p.png'].map(f=>loader(new URL('./media/layby/'+f,import.meta.url)))).then(([photo,sign])=>{
   photo.colorSpace=T.NoColorSpace;photo.wrapS=photo.wrapT=T.RepeatWrapping;photo.anisotropy=4;
   photo.minFilter=T.LinearMipmapLinearFilter;photo.magFilter=T.LinearFilter;photo.needsUpdate=true;
   sign.colorSpace=T.SRGBColorSpace;sign.anisotropy=4;sign.needsUpdate=true;
   groundApron(groundMaterial,photo);
   for(const m of new Set(plantMaterials))clearApronPlants(m);
-  marker(scene,placement,sign);ready=true;
- }).catch(()=>{});
- return {get active(){return ready}};
+  marker(scene,placement,sign);ready=true;return true;
+ }).catch(()=>false);
+ return {get active(){return ready},ready:attempt};
 }
