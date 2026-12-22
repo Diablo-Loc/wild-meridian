@@ -8,7 +8,9 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    # Reserve separate time for slow hosted apt/npm setup; the actual
+    # browser checks remain bounded and are not skipped.
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,10 +19,12 @@ jobs:
         with:
           node-version: '22'
       - name: Get stock Firefox from Playwright
+        timeout-minutes: 10
         run: |
           npm install --prefix "$RUNNER_TEMP/wm-qa" --no-audit --no-fund playwright@1.58.2
           "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install --with-deps firefox
       - name: Start ephemeral local audio output
+        timeout-minutes: 4
         run: |
           command -v pulseaudio >/dev/null && command -v pactl >/dev/null || sudo apt-get install -y pulseaudio pulseaudio-utils
           pulseaudio --start --exit-idle-time=-1
@@ -29,4 +33,5 @@ jobs:
           pactl get-default-sink | grep -Fx wm_test
           echo 'PULSE_SINK=wm_test' >> "$GITHUB_ENV"
       - name: Probe WebGL2 and draw public code from loopback
+        timeout-minutes: 12
         run: WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/wm-qa/node_modules/playwright" xvfb-run -a node tools/browser-qa.mjs
