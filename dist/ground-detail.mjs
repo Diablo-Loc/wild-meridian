@@ -16,7 +16,8 @@ export function applyGroundDetail(material){
   // Three uploads the WebP albedo as sRGB, sampled here in linear space.
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
     float wmGroundLuma = dot(texture2D(map,vMapUv).rgb,vec3(${luminance.join(',')}));
-    diffuseColor.rgb *= clamp(1.0 + ${influence} * (wmGroundLuma / ${groundTextureMedian} - 1.0), ${lower}, ${upper});
+    float wmGroundFactor = clamp(1.0 + ${influence} * (wmGroundLuma / ${groundTextureMedian} - 1.0), ${lower}, ${upper});
+    diffuseColor.rgb *= wmGroundFactor;
    #endif`);
  };
  material.customProgramCacheKey=()=>cacheKey+':ground-detail-v1';

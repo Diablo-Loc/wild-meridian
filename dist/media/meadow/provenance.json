@@ -1,0 +1,35 @@
+{
+  "asset": "Leafy Grass",
+  "author": "Charlotte Baglioni",
+  "catalog": "https://polyhaven.com/a/leafy_grass",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "metres": 2.0,
+  "size": [
+    512,
+    512
+  ],
+  "files": [
+    {
+      "channel": "Diffuse",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_diff_1k.jpg",
+      "upstream_md5": "0dbc071e91d6905edfcfbe8eb785a1ab",
+      "file": "dist/media/meadow/leafy-grass-color.webp",
+      "bytes": 120118,
+      "sha256": "20fd15e85c8f943422b9638a7b650a277b280ef59710bc4b568cf96803810264",
+      "median_linear_rgb": [
+        0.3049873140698863,
+        0.22696587351009836,
+        0.09758734714186246
+      ]
+    },
+    {
+      "channel": "GL normal",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leafy_grass/leafy_grass_nor_gl_1k.jpg",
+      "upstream_md5": "8279e096e204ea326d57a318869f99df",
+      "file": "dist/media/meadow/leafy-grass-normal.webp",
+      "bytes": 145092,
+      "sha256": "bd064389bcb64f611cba1e64eb3af323511a70e0c534db890b38910c103474e4"
+    }
+  ]
+}

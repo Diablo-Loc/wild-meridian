@@ -1,3 +1,4 @@
+import {meadowFloorWeight,applyMeadowFloor} from './meadow-floor.mjs';
 import {wetMeadow,wetMeadowCover,willowGeometry,wetMarginVisible,installWetMarginLOD} from './wet-meadow.mjs';
 import {valleyForest,valleyForestCover,exposedHeadwall} from './valley-forest.mjs';
 import {needleSprays,spruceNeedleMaterial,spruceNeedlesNear} from './spruce-needles.mjs';
@@ -41,13 +42,15 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true,wetMargin=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true,wetMargin=true,meadowFloor=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const duff=new T.Color(0x536047),wetGreen=new T.Color(0x82975a);
  const descentColors=[0x8d9258,0x596c48,0xc4ae79,0xa59580].map(v=>new T.Color(v)),descentTone=new T.Color();
+ const meadowWeights=[];
  const ground=planeMesh(256,HALF+120,terrain,(x,y,z,c)=>{
   const k=fb(x/105,z/105),s=Math.hypot(terrain(x+4,z)-y,terrain(x,z+4)-y)/4;
+  if(meadowFloor)meadowWeights.push(meadowFloorWeight(x,y,z,s));
   c.copy(moss).lerp(meadow,smooth(.43,.80,k)).lerp(pine,smooth(.54,.81,fb(x/330+11,z/330))*.83)
    .lerp(rock,smooth(.28,.88,s)).lerp(shore,1-smooth(21,31,y))
    .lerp(wetShore,(1-smooth(WATER+.1,WATER+1.65,y))*.68).lerp(snow,smooth(290,380,y)*.6);
@@ -62,7 +65,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   if(wetMargin)c.lerp(wetGreen,.70*wetMeadowCover(x,y,z));
   c.multiplyScalar(.76+.39*k);
  });
- let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
+ let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));if(meadowFloor)ground.setAttribute('meadowCover',new T.Float32BufferAttribute(meadowWeights,1));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});scene.add(new T.Mesh(ground,groundMaterial));
  addRidges(scene);
  const roadMesh=addRoad(scene),contactShadow=wagonContact();
  let trees=[],rocks=[],posts=[],grass=[];const place=(x,z)=>{let y=terrain(x,z);if((x>roadX(z)+4&&x<roadX(z)+36&&Math.abs(z-stops[1].z)<29)||(x>roadX(z)+5&&Math.abs(z-635)<105&&x<roadX(z)+190)||y<WATER+2.1||Math.abs(x-roadX(z))<12||Math.abs(x-roadX(z))<24&&Math.abs(z-635)<22)return;let k=fb(x/280+17,z/280),h=(6+rand()*10)*(k+.55),r=rand()*6.28;if(k<.34||rand()<.12)return;trees.push([x,y-.45,z,h,r,h,.75+.35*rand()])};
@@ -142,6 +145,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact),...groveRoots]);
  applyGroundContact(groundMaterial,contact);
  applyGroundDetail(groundMaterial);
+ if(meadowFloor)applyMeadowFloor(groundMaterial);
  const vergeLight={value:0};
  if(roadVerge)applyRoadVerge(groundMaterial,vergeLight);
  if(lakesideGravel)applyLakesideTrail(groundMaterial);
