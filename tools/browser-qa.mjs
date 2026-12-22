@@ -14,7 +14,7 @@ const root=resolve('dist');
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
-let v13Root,v13Temp;
+let v13Root,v13Temp,v14Root,v14Temp;
 if(process.env.GITHUB_ACTIONS==='true'){
  v13Temp=await mkdtemp(resolve(tmpdir(),'wm-v13-'));
  try{
@@ -24,15 +24,24 @@ if(process.env.GITHUB_ACTIONS==='true'){
   const bytes=execFileSync('git',['archive',publishedV13,'dist'],{maxBuffer:16*1024*1024});
   execFileSync('tar',['-xf','-','-C',v13Temp],{input:bytes,timeout:15000});
   v13Root=resolve(v13Temp,'dist');
+  // Latest exact private runtime, corresponding to this public tree.
+  const publishedV14='5a0b918a6a0e9ba950b8daac07f6716b100fdcb6';
+  v14Temp=await mkdtemp(resolve(tmpdir(),'wm-v14-'));
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV14],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  assert.equal(execFileSync('git',['rev-parse',publishedV14+'^{tree}'],{encoding:'utf8'}).trim(),
+   '95a1ec2eb098b1acba1351c3f1a03e6eaae6e322','unexpected v14 baseline tree');
+  const v14=execFileSync('git',['archive',publishedV14,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v14Temp],{input:v14,timeout:15000});
+  v14Root=resolve(v14Temp,'dist');
  }catch(e){
-  await rm(v13Temp,{recursive:true,force:true});throw e;
+  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v13/'),base=released?v13Root:root;
+  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:0,base=released===13?v13Root:released===14?v14Root:root;
   if(!base)throw Error('not found');
   const pathname=released?path.slice('/released-v13'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
@@ -105,7 +114,7 @@ try {
    if(route!=='/'||view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
    {
     await page.waitForFunction(async ({expected,modulePath})=>(await import(modulePath)).roadPhotoState()===expected,{expected:expectPhoto,modulePath:route+'road-surface.mjs'},{timeout:12000});
-    if(route==='/')await page.waitForFunction(async expected=>(await import('/meadow-floor.mjs')).meadowFloorState()===expected,expectMeadow,{timeout:12000});
+    if(route!=='/released-v13/')await page.waitForFunction(async ({expected,path})=>(await import(path)).meadowFloorState()===expected,{expected:expectMeadow,path:route+'meadow-floor.mjs'},{timeout:12000});
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    }
    const sampled=await sampleFrame();
@@ -113,6 +122,10 @@ try {
    console.log('PASS scene drawn:',view,'with',sampled.colors,'color buckets');
    return sampled.signature;
   };
+  // Every prior independent ablation remains exactly on the previous
+  // forest fallback; the new near atlas is exercised independently below.
+  const blockBoughs=route=>route.abort();
+  await page.route('**/media/fir/boughs.webp',blockBoughs);
   await capture('drive');await capture('roots');
   assert.ok(await page.evaluate(async()=>{
    const {loadLakeHorizon,makeLakeHorizon}=await import('/lake-horizon.mjs');
@@ -883,6 +896,54 @@ try {
    }
    assert.ok(readableMeadow>=2,'new meadow floor must read in more than one vista');
   }
+  // Enable the actual new runtime after preserving all v13 and v14
+  // independent gates above. Compare the same fixed camera and clock.
+  await page.unroute('**/media/fir/boughs.webp',blockBoughs);
+  const state=()=>page.locator('#game').evaluate(({dataset:d})=>
+   [d.qaX,d.qaZ,d.qaGround,d.qaPerspective,d.qaMode,d.qaMist]);
+  const newBoughSample=async(view,route='/',ready=true)=>{
+   await capture(view,route);
+   if(route==='/')await page.locator('#game[data-qa-boughs="'+(ready?'ready':'fallback')+'"]').waitFor({timeout:12000});
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   return {pixels:await waterPixels(),state:await state(),budget:(await roadFootprint()).map(Number),
+    count:Number(await page.locator('#game').getAttribute('data-qa-bough-count')??0)};
+  };
+  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
+  const oldCamera=v14Root?await import(pathToFileURL(resolve(v14Root,'visual-check.mjs')).href):null;
+  let readableBoughs=0;
+  for(const view of ['bay-north','bay-east','drive']){
+   if(oldCamera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
+   const after=await newBoughSample(view);
+   assert.ok(after.count>0&&after.count<=130,'near bough instance budget at '+view);
+   await page.route('**/media/fir/boughs.webp',blockBoughs);
+   const fallback=await newBoughSample(view,'/',false);
+   await page.unroute('**/media/fir/boughs.webp',blockBoughs);
+   assert.equal(fallback.count,0);
+   assert.deepEqual(after.state,fallback.state);
+   if(v14Root&&view==='bay-north'){
+    const release=await newBoughSample(view,'/released-v14/');
+    assert.deepEqual(fallback.state,release.state);
+    assert.deepEqual(fallback.budget,release.budget);
+    assert.deepEqual(fallback.pixels,release.pixels,'failed atlas must retain exact v14 frame');
+   }
+   const [draws,faces]=after.budget.map((n,i)=>n-fallback.budget[i]);
+   let cells=0,mean=0;
+   for(let i=0;i<after.pixels.length;i+=4){
+    const rgb=[0,1,2].reduce((n,c)=>n+Math.abs(after.pixels[i+c]-fallback.pixels[i+c]),0);
+    if(rgb>12)cells++;
+    mean+=rgb/3;
+   }
+   if(cells>=35)readableBoughs++;
+   assert.ok(draws>=-2&&draws<=4&&faces>=-18000&&faces<=22000,'near boughs exceeded draw/triangle bounds at '+view);
+   if(view==='bay-north'||view==='drive'){
+    for(let y=45;y<54;y++)for(let x=40;x<64;x++){
+     const i=(y*96+x)*4;
+     assert.deepEqual(after.pixels.slice(i,i+4),fallback.pixels.slice(i,i+4),'new tree boughs changed the paved road');
+    }
+   }
+   console.log('Photographic crown A/B',view,cells,'cells; mean',+(mean/(96*54)).toFixed(2),';',after.count,'near trees;',draws,'draws;',faces,'triangles');
+  }
+  assert.ok(readableBoughs>=2,'new branch silhouettes must be visible from at least two fixed views');
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
@@ -1050,4 +1111,5 @@ try {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
  if(v13Temp)await rm(v13Temp,{recursive:true,force:true});
+ if(v14Temp)await rm(v14Temp,{recursive:true,force:true});
 }

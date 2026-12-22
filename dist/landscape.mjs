@@ -3,6 +3,7 @@ import {meadowFloorWeight,applyMeadowFloor} from './meadow-floor.mjs';
 import {wetMeadow,wetMeadowCover,willowGeometry,wetMarginVisible,installWetMarginLOD} from './wet-meadow.mjs';
 import {valleyForest,valleyForestCover,exposedHeadwall} from './valley-forest.mjs';
 import {needleSprays,spruceNeedleMaterial,spruceNeedlesNear} from './spruce-needles.mjs';
+import {photographicSpruce,photographicBoughMaterial} from './photographic-spruce.mjs';
 import {applyRoadVerge,vergeSunStrength} from './road-verge.mjs';
 import {descentWoodland,woodlandCover} from './descent-woodland.mjs';
 import {wagonContact,installWagonContact} from './vehicle-contact.mjs';
@@ -43,7 +44,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true,wetMargin=true,meadowFloor=true,meadowCarpet=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true,wetMargin=true,meadowFloor=true,meadowCarpet=true,photographicBoughs=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const duff=new T.Color(0x536047),wetGreen=new T.Color(0x82975a);
@@ -93,7 +94,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   }else if(y>WATER+1)trees.push([x,y-.015,z,h,r,h,.88+.12*Math.sin(r)]);
  }
  let matureTriangles=0;
- const closeSpruces=[],needleLod=spruceNeedleMaterial();
+ const closeSpruces=[],needleLod=spruceNeedleMaterial(),boughPhotos=photographicBoughs?photographicBoughMaterial():null;
  if(grove.length){
   const foliage=new T.MeshStandardMaterial({name:'Original mature spruce foliage',vertexColors:true,roughness:1,side:T.DoubleSide});
   const bark=surface('pine_bark',{color:0xb4a48b,relief:.6});
@@ -103,15 +104,17 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
     const a=obj(mesh,material,t.x,t.y-.008,t.z,scene);
     a.rotation.y=t.r;a.scale.set(t.width,t.height/1.012,t.width*.93);a.name=name;
     matureTriangles+=mesh.attributes.position.count/3;
-    if(hangingBoughs&&mesh===g.foliage&&t.layered) {
-     const anchors=needleSprigs?[]:null,detail=hangingSpruce(t.seed,anchors);
+    if(mesh===g.foliage&&(boughPhotos||hangingBoughs&&t.layered)) {
+     const layers=hangingBoughs&&t.layered;
+     const anchors=layers&&needleSprigs?[]:null,detail=layers?hangingSpruce(t.seed,anchors):null;
      let sprigs=null;
      if(anchors){
       sprigs=new T.Mesh(needleSprays(anchors,t.seed),needleLod.material);
       sprigs.name='Near mature foliage / photographic needles';
       sprigs.visible=false;a.add(sprigs);
      }
-     closeSpruces.push({a,x:t.x,z:t.z,coarse:mesh,detail,near:false,sprigs,sprigsNear:false});
+     closeSpruces.push({a,x:t.x,z:t.z,coarse:mesh,material,detail,near:false,sprigs,sprigsNear:false,
+      photo:boughPhotos?photographicSpruce(t.seed,true):null,photoNear:false,photoActive:false});
     }
    }
   }
@@ -141,7 +144,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  trees.push(...plantedWoodland);
  const valleyTrees=forestedValley?valleyForest(groundSurface,trees,rocks):[];
  trees.push(...valleyTrees);
- const forest=buildForest(scene,trees);
+ const forest=buildForest(scene,trees,{boughPhotos});
  forest.update(roadX(stops[0].z),stops[0].z);
  const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact),...groveRoots]);
  applyGroundContact(groundMaterial,contact);
@@ -226,16 +229,22 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   }}
   for(const t of closeSpruces){
    const near=foregroundSpruceDetail(Math.hypot(x-t.x,z-t.z),t.near);
-   if(near!==t.near)t.a.geometry=near?t.detail:t.coarse;
    t.near=near;
+   if(t.photo){
+    t.photoNear=spruceNeedlesNear(Math.hypot(x-t.x,z-t.z),t.photoNear);
+    if(t.photoNear&&boughPhotos.state==='idle')boughPhotos.load();
+    t.photoActive=t.photoNear&&boughPhotos.state==='ready';
+   }
+   t.a.geometry=t.photoActive?t.photo:near&&t.detail?t.detail:t.coarse;
+   t.a.material=t.photoActive?boughPhotos.material:t.material;
    if(t.sprigs){
     t.sprigsNear=spruceNeedlesNear(Math.hypot(x-t.x,z-t.z),t.sprigsNear);
     if(t.sprigsNear&&needleLod.state==='idle')needleLod.load();
-    t.sprigs.visible=t.sprigsNear&&needleLod.state==='ready';
+    t.sprigs.visible=!t.photoActive&&t.sprigsNear&&needleLod.state==='ready';
    }
   }
  };
- return {get meadowCarpetCount(){return carpet?.count??0;},get meadowCarpetUpdates(){return carpet?.updates??0;},get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,wetShrubs:wet.shrubs.length,wetSedges:wet.sedges.length,wetSprouts:wet.sprouts.length,wetTriangles,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ return {get boughState(){return boughPhotos?.state??'disabled';},get visibleBoughs(){return forest.photoCount+closeSpruces.filter(t=>t.photoActive).length;},get meadowCarpetCount(){return carpet?.count??0;},get meadowCarpetUpdates(){return carpet?.updates??0;},get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,wetShrubs:wet.shrubs.length,wetSedges:wet.sedges.length,wetSprouts:wet.sprouts.length,wetTriangles,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene,legacyStrip){
  const points=lakeWalk();

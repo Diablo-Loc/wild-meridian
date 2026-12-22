@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import { seedRand } from './world.mjs';
 import { surface } from './materials.mjs';
+import {photographicSpruce} from './photographic-spruce.mjs';
 
 const TAU = Math.PI * 2, CELL = 192;
 const near = new T.Color(0x2a493b), underside = new T.Color(0x162b23);
@@ -159,7 +160,7 @@ export function spruceLevel(distance,last=-1) {
 // that cell. Compact the two existing instanced meshes when a near cell
 // straddles the individual tree cutoff. No added geometry or asset.
 export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
-export function buildForest(scene,trees) {
+export function buildForest(scene,trees,{boughPhotos=null}={}) {
  const cells = new Map(), districts = new Map();
  for(const tree of trees){
   const ix=Math.floor(tree[0]/CELL), iz=Math.floor(tree[2]/CELL);
@@ -173,6 +174,7 @@ export function buildForest(scene,trees) {
  // is enough. Reuse three silhouettes so adjacent trees aren't clones.
  const variants=Array.from({length:3},(_,j)=>[
   spruceGeometry(0,72+j*7129),spruceGeometry(1,72+j*7129),spruceGeometry(2,72+j*7129)]);
+ const photoVariants=boughPhotos?Array.from({length:3},(_,j)=>photographicSpruce(72+j*7129)):null;
  const midBark=new T.CylinderGeometry(.006,.019,.75,5).translate(0,.36,0);
  const p=new T.Vector3(),scale=new T.Vector3(), mat=new T.Matrix4(), q=new T.Quaternion(), col=new T.Color();
  function write(mesh,i,tree,tint){
@@ -206,7 +208,8 @@ export function buildForest(scene,trees) {
   }));
  }
  for(const cell of cells.values()){
-  const variant=variants[Math.abs(cell.ix*7+cell.iz*13)%3];
+  cell.variant=Math.abs(cell.ix*7+cell.iz*13)%3;
+  const variant=variants[cell.variant];
   cell.minX=Math.min(...cell.trees.map(t=>t[0]));cell.maxX=Math.max(...cell.trees.map(t=>t[0]));
   cell.minZ=Math.min(...cell.trees.map(t=>t[2]));cell.maxZ=Math.max(...cell.trees.map(t=>t[2]));
   cell.lod=variant.slice(0,2).map((g,level)=>[
@@ -227,8 +230,20 @@ export function buildForest(scene,trees) {
   district.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   district.mesh.count=0;
  }
- let lastX=Infinity,lastZ=Infinity;
+ let lastX=Infinity,lastZ=Infinity,photoReady=false;
+ function applyPhoto(){
+  if(!boughPhotos||photoReady||boughPhotos.state!=='ready')return;
+  photoReady=true;
+  for(const cell of instances){
+   const mesh=cell.lod[0][0];
+   mesh.geometry=photoVariants[cell.variant];mesh.material=boughPhotos.material;
+   // The old sphere covered the complete immutable planting; enlarge it
+   // for the wider boughs rather than recomputing from a compacted subset.
+   if(mesh.boundingSphere)mesh.boundingSphere.radius+=Math.max(...cell.trees.map(t=>t[3]))*.14;
+  }
+ }
  function update(x,z) {
+  applyPhoto();
   if(Math.hypot(x-lastX,z-lastZ)<7)return;
   lastX=x;lastZ=z;
   const dirty=new Set();
@@ -244,6 +259,7 @@ export function buildForest(scene,trees) {
    if(lod!==cell.last&&(lod===2||cell.last===2))dirty.add(cell.district);
    cell.last=lod;
   }
+  if(boughPhotos?.state==='idle'&&instances.some(c=>c.lod[0][0].visible))boughPhotos.load();
   for(const district of dirty){
    const mesh=district.mesh;
    let i=0;
@@ -257,5 +273,5 @@ export function buildForest(scene,trees) {
    mesh.instanceColor.needsUpdate=true;
   }
  }
- return {update,cellCount:cells.size};
+ return {update,cellCount:cells.size,get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;}};
 }
