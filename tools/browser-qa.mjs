@@ -439,7 +439,7 @@ try {
    // Restore only the old terrain albedo to isolate it from the new sky.
    const original=await res.text();
    assert.ok(original.includes('applyGroundDetail(groundMaterial);'));
-   const body=original.replace('meadowFloor=true','meadowFloor=false').replace('applyGroundDetail(groundMaterial);','groundMaterial.color.setHex(0xd4cdbe);');
+   const body=original.replace('meadowFloor=true','meadowFloor=false').replace('meadowCarpet=true','meadowCarpet=false').replace('applyGroundDetail(groundMaterial);','groundMaterial.color.setHex(0xd4cdbe);');
    await route.fulfill({response:res,body});
   };
   const band=(frame,y0,y1)=>{
@@ -475,7 +475,7 @@ try {
   const noMeadow=async route=>{
    const res=await route.fetch(),src=await res.text();
    assert.ok(src.includes('meadowFloor=true'));
-   await route.fulfill({response:res,body:src.replace('meadowFloor=true','meadowFloor=false')});
+   await route.fulfill({response:res,body:src.replace('meadowFloor=true','meadowFloor=false').replace('meadowCarpet=true','meadowCarpet=false')});
   };
   const baseTerrain=new Map();
   await page.route('**/landscape.mjs',noMeadow);
@@ -813,6 +813,28 @@ try {
   assert.ok(turfCells>=80&&turfDiff/(turf.length/4)<12,'leafy ground material missing or too aggressive');
   console.log('Same-pose CC0 meadow vs offline fallback',turfCells,'cells; mean',(turfDiff/(turf.length/4)).toFixed(2));
 
+  const noCarpet=async route=>{
+   const res=await route.fetch(),src=await res.text();assert.ok(src.includes('meadowCarpet=true'));
+   await route.fulfill({response:res,body:src.replace('meadowCarpet=true','meadowCarpet=false')});
+  };
+  for(const view of ['bay-west','drive']){
+   await capture(view);
+   const planted=await waterPixels(),budget=(await roadFootprint()).map(Number),count=Number(await page.locator('#game').getAttribute('data-qa-carpet-count'));
+   assert.ok(count>=400&&count<=2700,'local grass instance count outside range at '+view);
+   await page.route('**/landscape.mjs',noCarpet);
+   await capture(view);
+   assert.equal(await page.locator('#game').getAttribute('data-qa-carpet-count'),'0');
+   const before=await waterPixels(),bare=(await roadFootprint()).map(Number);
+   await page.unroute('**/landscape.mjs',noCarpet);
+   const [draws,faces]=budget.map((n,i)=>n-bare[i]);
+   assert.equal(draws,1);assert.equal(faces,count*24);
+   assert.deepEqual(planted.slice(0,96*10*4),before.slice(0,96*10*4),'grass changed the sky');
+   let cells=0;
+   for(let i=0;i<planted.length;i+=4)if([0,1,2].reduce((n,c)=>n+Math.abs(planted[i+c]-before[i+c]),0)>9)cells++;
+   assert.ok(cells>=35,'new near grass not visible at '+view);
+   console.log('Same-pose local meadow carpet',view,cells,'cells;',count,'clumps;',draws,faces);
+  }
+
   if(v13Root){
    const previous=await import(pathToFileURL(resolve(v13Root,'visual-check.mjs')).href);
    const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
@@ -842,7 +864,7 @@ try {
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.ok(draws===0&&faces===0,'meadow floor changed cumulative draw/face budget at '+view);
+    assert.ok(draws>=0&&draws<=1&&faces>=0&&faces<=64800,'meadow carpet exceeded cumulative draw/face budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
