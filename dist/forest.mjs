@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import { seedRand } from './world.mjs';
 import { surface } from './materials.mjs';
 import {photographicSpruce} from './photographic-spruce.mjs';
+import {photographicMidSpruce,photographicMidMaterial,midBoughTexture} from './photographic-mid-spruce.mjs';
 
 const TAU = Math.PI * 2, CELL = 192;
 const near = new T.Color(0x2a493b), underside = new T.Color(0x162b23);
@@ -160,7 +161,7 @@ export function spruceLevel(distance,last=-1) {
 // that cell. Compact the two existing instanced meshes when a near cell
 // straddles the individual tree cutoff. No added geometry or asset.
 export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
-export function buildForest(scene,trees,{boughPhotos=null}={}) {
+export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null}={}) {
  const cells = new Map(), districts = new Map();
  for(const tree of trees){
   const ix=Math.floor(tree[0]/CELL), iz=Math.floor(tree[2]/CELL);
@@ -175,6 +176,8 @@ export function buildForest(scene,trees,{boughPhotos=null}={}) {
  const variants=Array.from({length:3},(_,j)=>[
   spruceGeometry(0,72+j*7129),spruceGeometry(1,72+j*7129),spruceGeometry(2,72+j*7129)]);
  const photoVariants=boughPhotos?Array.from({length:3},(_,j)=>photographicSpruce(72+j*7129)):null;
+ const midPhotoVariants=boughPhotos&&midBoughs?Array.from({length:3},(_,j)=>photographicMidSpruce(72+j*7129)):null;
+ const midLod=midPhotoVariants?(midTexture??midBoughTexture()):null;
  const midBark=new T.CylinderGeometry(.006,.019,.75,5).translate(0,.36,0);
  const p=new T.Vector3(),scale=new T.Vector3(), mat=new T.Matrix4(), q=new T.Quaternion(), col=new T.Color();
  function write(mesh,i,tree,tint){
@@ -230,16 +233,26 @@ export function buildForest(scene,trees,{boughPhotos=null}={}) {
   district.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   district.mesh.count=0;
  }
- let lastX=Infinity,lastZ=Infinity,photoReady=false;
+ let lastX=Infinity,lastZ=Infinity,photoReady=false,midReady=false;
  function applyPhoto(){
-  if(!boughPhotos||photoReady||boughPhotos.state!=='ready')return;
-  photoReady=true;
+  if(!boughPhotos||boughPhotos.state!=='ready')return;
+  if(!photoReady){
+   photoReady=true;
+   for(const cell of instances){
+    const mesh=cell.lod[0][0];
+    mesh.geometry=photoVariants[cell.variant];mesh.material=boughPhotos.material;
+    // Preserve the complete immutable planting's culling bounds.
+    if(mesh.boundingSphere)mesh.boundingSphere.radius+=Math.max(...cell.trees.map(t=>t[3]))*.14;
+   }
+  }
+  if(midLod?.state==='idle'&&instances.some(c=>c.lod[1][0].visible))midLod.load();
+  if(midLod?.state!=='ready'||midReady)return;
+  midReady=true;
+  const material=photographicMidMaterial(boughPhotos.material,leaf,midLod.map);
   for(const cell of instances){
-   const mesh=cell.lod[0][0];
-   mesh.geometry=photoVariants[cell.variant];mesh.material=boughPhotos.material;
-   // The old sphere covered the complete immutable planting; enlarge it
-   // for the wider boughs rather than recomputing from a compacted subset.
-   if(mesh.boundingSphere)mesh.boundingSphere.radius+=Math.max(...cell.trees.map(t=>t[3]))*.14;
+   const mid=cell.lod[1][0];
+   mid.geometry=midPhotoVariants[cell.variant];mid.material=material;
+   if(mid.boundingSphere)mid.boundingSphere.radius+=Math.max(...cell.trees.map(t=>t[3]))*.14;
   }
  }
  function update(x,z) {
@@ -259,7 +272,7 @@ export function buildForest(scene,trees,{boughPhotos=null}={}) {
    if(lod!==cell.last&&(lod===2||cell.last===2))dirty.add(cell.district);
    cell.last=lod;
   }
-  if(boughPhotos?.state==='idle'&&instances.some(c=>c.lod[0][0].visible))boughPhotos.load();
+  if(boughPhotos?.state==='idle'&&instances.some(c=>c.lod[0][0].visible||(midPhotoVariants&&c.lod[1][0].visible)))boughPhotos.load();
   for(const district of dirty){
    const mesh=district.mesh;
    let i=0;
@@ -273,5 +286,5 @@ export function buildForest(scene,trees,{boughPhotos=null}={}) {
    mesh.instanceColor.needsUpdate=true;
   }
  }
- return {update,cellCount:cells.size,get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;}};
+ return {update,cellCount:cells.size,get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;},get midPhotoState(){return midLod?.state??'disabled';},get midPhotoCount(){return midReady?instances.reduce((n,c)=>n+(c.lod[1][0].visible?c.lod[1][0].count:0),0):0;}};
 }

@@ -2,7 +2,7 @@ name: One-off browser QA
 on:
   push:
     branches: [environment/braies-pass]
-    paths: [.github/workflows/webgl-probe.yml, tools/browser-qa.mjs, dist/world.mjs, dist/headwall-material.mjs, dist/landscape.mjs, dist/lakeside-trail.mjs, dist/shore-deposits.mjs, dist/descent-woodland.mjs, dist/forest.mjs, dist/road-surface.mjs, dist/road.mjs, dist/road-verge.mjs, dist/spruce-needles.mjs, dist/spruce-boughs.mjs, dist/game.mjs, dist/fir.mjs, dist/fir-branch-fill.mjs, dist/valley-forest.mjs, dist/wet-meadow.mjs, dist/vehicle.mjs, dist/vehicle-detail.mjs, dist/vehicle-paint.mjs, dist/ground-detail.mjs, dist/meadow-floor.mjs, dist/meadow-carpet.mjs, dist/photographic-spruce.mjs, dist/media/fir/boughs.webp]
+    paths: [.github/workflows/webgl-probe.yml, tools/browser-qa.mjs, dist/world.mjs, dist/headwall-material.mjs, dist/landscape.mjs, dist/lakeside-trail.mjs, dist/shore-deposits.mjs, dist/descent-woodland.mjs, dist/forest.mjs, dist/road-surface.mjs, dist/road.mjs, dist/road-verge.mjs, dist/spruce-needles.mjs, dist/spruce-boughs.mjs, dist/game.mjs, dist/fir.mjs, dist/fir-branch-fill.mjs, dist/valley-forest.mjs, dist/wet-meadow.mjs, dist/vehicle.mjs, dist/vehicle-detail.mjs, dist/vehicle-paint.mjs, dist/ground-detail.mjs, dist/meadow-floor.mjs, dist/meadow-carpet.mjs, dist/photographic-spruce.mjs, dist/photographic-mid-spruce.mjs, dist/media/fir/boughs.webp, dist/media/fir/boughs-mid.png]
 permissions:
   contents: read
 jobs:

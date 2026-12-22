@@ -1,0 +1,19 @@
+{
+  "derived_from": "dist/media/fir/boughs.webp",
+  "source_sha256": "4b6ae5e2a364c7abe990df9b7add1e1edeb0c3e3b69da31f6c296dd46c5f7d2b",
+  "license": "CC0-1.0",
+  "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+  ],
+  "page": "https://polyhaven.com/a/fir_sapling_medium",
+  "license_url": "https://polyhaven.com/license",
+  "description": "Four 256x128 bough tiles downsampled in premultiplied RGBA; transparent RGB extended with nearest foliage color for mip stability.",
+  "files": [
+    {
+      "name": "boughs-mid.png",
+      "size": 182903,
+      "sha256": "12d27061f1907fd562b672e99dbebff076332d524351230aaac991353841e3ea"
+    }
+  ]
+}

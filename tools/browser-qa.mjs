@@ -17,7 +17,7 @@ const runVisual=phase!=='gameplay',runGameplay=phase!=='visual';
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
-let v13Root,v13Temp,v14Root,v14Temp;
+let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp;
 if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
  v13Temp=await mkdtemp(resolve(tmpdir(),'wm-v13-'));
  try{
@@ -36,15 +36,23 @@ if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
   const v14=execFileSync('git',['archive',publishedV14,'dist'],{maxBuffer:16*1024*1024});
   execFileSync('tar',['-xf','-','-C',v14Temp],{input:v14,timeout:15000});
   v14Root=resolve(v14Temp,'dist');
+  const publishedV15='bd63dc682c46fd8055a328d4385d1200eadaa3eb';
+  v15Temp=await mkdtemp(resolve(tmpdir(),'wm-v15-'));
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV15],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  assert.equal(execFileSync('git',['rev-parse',publishedV15+'^{tree}'],{encoding:'utf8'}).trim(),
+   '1322cb50424a8799752b286c630c738f8a79f520','unexpected v15 baseline tree');
+  const v15=execFileSync('git',['archive',publishedV15,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v15Temp],{input:v15,timeout:15000});
+  v15Root=resolve(v15Temp,'dist');
  }catch(e){
-  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});throw e;
+  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});throw e;
  }
 }
-const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:0,base=released===13?v13Root:released===14?v14Root:root;
+  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:root;
   if(!base)throw Error('not found');
   const pathname=released?path.slice('/released-v13'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
@@ -903,6 +911,13 @@ try {
   }
   // Enable the actual new runtime after preserving all v13 and v14
   // independent gates above. Compare the same fixed camera and clock.
+  const noMidBoughs=async route=>{
+   const r=await route.fetch(),src=await r.text(),mark='midBoughs=true';
+   assert.ok(src.includes(mark),'middle canopy ablation marker missing');
+   await route.fulfill({response:r,body:src.replace(mark,'midBoughs=false')});
+  };
+  // v15 near-tree A/B is independent of the new middle-range tier.
+  await page.route(url+'/landscape.mjs',noMidBoughs);
   await page.unroute('**/media/fir/boughs.webp',blockBoughs);
   const state=()=>page.locator('#game').evaluate(({dataset:d})=>
    [d.qaX,d.qaZ,d.qaGround,d.qaPerspective,d.qaMode,d.qaMist]);
@@ -949,6 +964,61 @@ try {
    console.log('Photographic crown A/B',view,cells,'cells; mean',+(mean/(96*54)).toFixed(2),';',after.count,'near trees;',draws,'draws;',faces,'triangles');
   }
   assert.ok(readableBoughs>=2,'new branch silhouettes must be visible from at least two fixed views');
+  await page.unroute(url+'/landscape.mjs',noMidBoughs);
+  // The middle tier changes geometry/material only, never the tree
+  // positions, player, road, near tier or distant forest placement.
+  async function middleFrame(view,route='/',expectMid=false){
+   const result=await newBoughSample(view,route);
+   if(route!=='/')await page.locator('#game[data-qa-boughs="ready"]').waitFor({timeout:12000});
+   if(expectMid)await page.locator('#game[data-qa-mid-boughs="ready"]').waitFor({timeout:12000});
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   return {...result,pixels:await waterPixels(),budget:(await roadFootprint()).map(Number),
+    count:Number(await page.locator('#game').getAttribute('data-qa-bough-count')),
+    mid:Number(await page.locator('#game').getAttribute('data-qa-mid-bough-count')??0)};
+  }
+  const v15Camera=v15Root?await import(pathToFileURL(resolve(v15Root,'visual-check.mjs')).href):null;
+  let visibleMiddle=0;
+  for(const view of ['bay-north','drive']){
+   if(v15Camera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),v15Camera.visualCheck(new URLSearchParams({view})));
+   const after=await middleFrame(view,'/',true);
+   assert.ok(after.mid>20&&after.mid<2200,'middle tier count outside scene bounds');
+   await page.route(url+'/landscape.mjs',noMidBoughs);
+   const before=await middleFrame(view);
+   await page.unroute(url+'/landscape.mjs',noMidBoughs);
+   assert.equal(before.mid,0);assert.equal(after.count,before.count);
+   assert.deepEqual(after.state,before.state);
+   if(v15Root&&view==='drive'){
+    const release=await middleFrame(view,'/released-v15/');
+    assert.deepEqual(before.state,release.state);
+    assert.deepEqual(before.budget,release.budget);
+    assert.deepEqual(before.pixels,release.pixels,'middle-disabled frame must match released v15');
+   }
+   if(view==='drive'){
+    const blockMiddle=route=>route.abort();
+    await page.route('**/media/fir/boughs-mid.png',blockMiddle);
+    await capture(view);
+    await page.locator('#game[data-qa-mid-boughs="fallback"]').waitFor({timeout:12000});
+    assert.equal(Number(await page.locator('#game').getAttribute('data-qa-mid-bough-count')),0);
+    assert.equal(Number(await page.locator('#game').getAttribute('data-qa-bough-count')),after.count);
+    assert.deepEqual((await roadFootprint()).map(Number),before.budget);
+    await page.unroute('**/media/fir/boughs-mid.png',blockMiddle);
+    console.log('PASS middle atlas offline fallback preserves near photographic crowns');
+   }
+   const [draws,faces]=after.budget.map((x,i)=>x-before.budget[i]);
+   assert.ok(draws>=-1&&draws<=2&&Math.abs(faces)<=9000,'middle canopy exceeded draw/triangle bounds');
+   let cells=0,mean=0;
+   for(let i=0;i<after.pixels.length;i+=4){
+    const rgb=[0,1,2].reduce((n,c)=>n+Math.abs(after.pixels[i+c]-before.pixels[i+c]),0);
+    if(rgb>12)cells++;mean+=rgb/3;
+   }
+   if(cells>=20)visibleMiddle++;
+   for(let y=45;y<54;y++)for(let x=40;x<64;x++){
+    const i=(y*96+x)*4;
+    assert.deepEqual(after.pixels.slice(i,i+4),before.pixels.slice(i,i+4),'middle canopy changed central paved road');
+   }
+   console.log('Photographic middle crown A/B',view,cells,'cells; mean',+(mean/(96*54)).toFixed(2),';',after.mid,'middle trees;',draws,'draws;',faces,'triangles');
+  }
+  assert.ok(visibleMiddle===2,'middle crown detail not visible in both views');
   console.log('PASS all independent visual, release-baseline and photographic bough checks');
   }
   if(runGameplay){
@@ -1128,4 +1198,5 @@ try {
  await new Promise(r=>server.close(r));
  if(v13Temp)await rm(v13Temp,{recursive:true,force:true});
  if(v14Temp)await rm(v14Temp,{recursive:true,force:true});
+ if(v15Temp)await rm(v15Temp,{recursive:true,force:true});
 }
