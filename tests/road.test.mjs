@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.min.js';
 import {createLand} from '../dist/landscape.mjs';
 import {HALF,roadHeight,roadX} from '../dist/world.mjs';
-import {roadGeometry,roadPainted} from '../dist/road.mjs';
+import {roadGeometry,roadPainted,roadSkinHeight} from '../dist/road.mjs';
 
 test('road bands meet without overlapping and paint has a repeatable dash pattern',()=>{
  const g=roadGeometry(),p=g.attributes.position;
@@ -35,13 +35,29 @@ test('coarse terrain stays below the driving surface across the whole route',()=
   const j=segment(zs,za),v=(za-zs[j])/(zs[j+1]-zs[j]);
   const z0=Math.floor((za+HALF)/5)*5-HALF,t=(za-z0)/5;
   const center=roadX(z0)*(1-t)+roadX(z0+5)*t;
-  const road=roadHeight(z0)*(1-t)+roadHeight(z0+5)*t+.112;
-  for(const offset of [-4,-2,0,2,4]){
+  for(const offset of [-5.05,-4,-2,0,2,4,5.05]){
+   const road=roadSkinHeight(z0,offset)*(1-t)+roadSkinHeight(z0+5,offset)*t;
    const x=center+offset,i=segment(xs,x),k=j*n+i;
    const u=(x-xs[i])/(xs[i+1]-xs[i]);
    const a=p.getY(k),b=p.getY(k+1),c=p.getY(k+n),d=p.getY(k+n+1);
    const terrain=u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
-   assert.ok(road-terrain>.08,`terrain interrupts road at ${x}, ${za}`);
+   assert.ok(road-terrain>.026,`terrain interrupts road at ${x}, ${za}`);
   }
+ }
+});
+
+
+test('crossfall is bounded and all sampled bands realize it without changing the crown',()=>{
+ const g=roadGeometry(),p=g.attributes.position,role=g.attributes.roadSurface;
+ for(let k=0;k<p.count;k++){
+  const d=role.getX(k),z=p.getZ(k),y=p.getY(k);
+  assert.ok(Math.abs(y-roadSkinHeight(z,d))<.00008);
+ }
+ for(const z of [-170,0,390]){
+  const crown=roadSkinHeight(z,0);
+  assert.ok(Math.abs(crown-roadHeight(z)-.112)<1e-12);
+  assert.ok(crown-roadSkinHeight(z,1.3)<.019);
+  assert.ok(crown-roadSkinHeight(z,-3.55)>.04);
+  assert.ok(crown-roadSkinHeight(z,5.48)<.083);
  }
 });

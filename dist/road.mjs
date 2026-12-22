@@ -13,11 +13,18 @@ const palette=Object.fromEntries(Object.entries({
  gravel:0x716c5e,fringe:0x57564f,edge:0xbbb7a4,lane:0x50504b,dash:0xbcbaa7
 }).map(([k,c])=>[k,new T.Color(c)]));
 export const roadPainted=(segment)=>segment%7<=2;
+// Crown falls away from the painted center by ~1.3%, then drops a little
+// more through the unpaved shoulder. Road grade and route stay unchanged.
+export function roadSkinHeight(z,offset){
+ const d=Math.abs(offset);
+ return roadHeight(z)+.112-.047*Math.max(0,Math.min(d,3.55)-.055)/3.495
+  -.033*Math.max(0,(d-3.55)/1.93);
+}
 function crossSection(z,offset){
  const x=roadX(z),side=Math.sign(offset),d=Math.abs(offset);
  const ripple=(fb(x/67,z/21)-.5)*.43;
  const skirt=d>5? offset+side*ripple : offset;
- const y=roadHeight(z)+.112-.055*Math.max(0,(d-4.04)/1.44);
+ const y=roadSkinHeight(z,offset);
  return [x+skirt,y,z];
 }
 // Under a road crossing a coarse grid cell, interpolated terrain can be

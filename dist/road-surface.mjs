@@ -41,7 +41,7 @@ cache.needsUpdate=true;
 
 export function roadFinish(){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:cache,bumpScale:.014});
- m.customProgramCacheKey=()=>'wm-road-finish-2';
+ m.customProgramCacheKey=()=>'wm-road-finish-3';
  m.onBeforeCompile=shader=>{
   shader.uniforms.wmRoadGrain={value:cache};
   shader.vertexShader=shader.vertexShader.replace('#include <color_pars_vertex>',`#include <color_pars_vertex>
@@ -64,6 +64,18 @@ export function roadFinish(){
     float tracks=exp(-pow(abs(offset-1.16)/0.32,2.0))+0.72*exp(-pow(abs(offset-2.61)/0.37,2.0));
     float age=0.76+0.12*sin(vRoadStation*0.11+offset*1.7)+0.08*sin(vRoadStation*0.041);
     float asphalt=(0.78+0.56*grains.r)*(0.96+0.11*age)-tracks*age*0.104;
+    // Local, uneven resurfacing joins with staggered tapered ends. No
+    // overlay mesh, and no repeated asphalt damage across the whole map.
+    float z=vRoadStation, signedLane=vRoadSurface.x;
+    float patchA=(smoothstep(302.,307.,z)*(1.-smoothstep(327.,332.,z)))
+      *smoothstep(.28,.49,signedLane+grains.b*.12)*(1.-smoothstep(2.99,3.18,signedLane));
+    float patchB=(smoothstep(362.,365.,z)*(1.-smoothstep(376.,381.,z)))
+      *smoothstep(.40,.63,-signedLane)*(1.-smoothstep(3.1,3.42,-signedLane+grains.r*.26));
+    float patchC=(smoothstep(-114.,-111.,z)*(1.-smoothstep(-100.,-96.,z)))
+      *smoothstep(.67,.87,signedLane)*(1.-smoothstep(2.85,3.14,signedLane+grains.b*.26));
+    float repairMask=max(patchA,max(patchB,patchC));
+    float dust=smoothstep(2.86,3.60,offset+grains.g*.24)*(.46+.40*grains.g);
+    asphalt=mix(asphalt,asphalt*.73+.082*grains.r,repairMask*(1.-marking));
     float side=sign(vRoadSurface.x);
     float spill=0.18*sin(vRoadStation*.091+side*2.1)+0.10*sin(vRoadStation*.219-side);
     float edgeBreak=offset+spill+(grains.g-.50)*.41;
@@ -73,6 +85,7 @@ export function roadFinish(){
     float wash=smoothstep(3.9,4.42,offset+spill);
     vec3 gravel=vec3(0.104,0.090,0.066)*(0.88+0.29*grains.g);
     diffuseColor.rgb*=mix(asphalt,shoulder,stone);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.10,.080),dust*.40*(1.-stone)*(1.-marking));
     diffuseColor.rgb=mix(diffuseColor.rgb,gravel,wash*stone*.40);
     float flake=smoothstep(0.61,0.79,grains.b+(age-0.76)*0.33)*0.76*marking;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.082,0.078,0.070),flake);`)

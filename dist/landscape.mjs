@@ -1,3 +1,4 @@
+import {applyRoadVerge} from './road-verge.mjs';
 import {descentWoodland,woodlandCover} from './descent-woodland.mjs';
 import {wagonContact,installWagonContact} from './vehicle-contact.mjs';
 import {applyShoreDeposits} from './shore-deposits.mjs';
@@ -37,7 +38,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true}={}){
+export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const duff=new T.Color(0x536047);
@@ -123,6 +124,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact),...groveRoots]);
  applyGroundContact(groundMaterial,contact);
  applyGroundDetail(groundMaterial);
+ if(roadVerge)applyRoadVerge(groundMaterial);
  if(lakesideGravel)applyLakesideTrail(groundMaterial);
  if(shoreDeposits)applyShoreDeposits(groundMaterial);
  if(wagonShadow){installWagonContact(groundMaterial,contactShadow);installWagonContact(roadMesh.material,contactShadow);}
