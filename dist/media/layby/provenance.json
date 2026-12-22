@@ -1,0 +1,36 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "asset": {
+    "name": "Gravel Ground 01",
+    "author": "Rob Tuytel",
+    "page": "https://polyhaven.com/a/gravel_ground_01",
+    "width_m": 3
+  },
+  "description": "R logarithmic relative linear luminance; G/B GL normal X/Y, independent raw channels. Original P pictogram drawn locally; fictional location, not road regulation signage.",
+  "linear_luminance_median": 0.23815704863741993,
+  "sources": [
+    {
+      "name": "gravel.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_diff_1k.jpg",
+      "sha256": "c3a12b0e3a9399913158dd5cfa1d67ede066970acd1f99e5b89969ac13f89089"
+    },
+    {
+      "name": "gravel-normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_nor_gl_1k.jpg",
+      "sha256": "3a832b27276d1457031b164147434558bd245469dc27fd1ff6ae075bde0b12b2"
+    }
+  ],
+  "files": [
+    {
+      "name": "gravel-photo.png",
+      "size": 131487,
+      "sha256": "53cd011cc745e3ce5418979525549e53dff07a98b984997badce4ce0fa627097"
+    },
+    {
+      "name": "parking-p.png",
+      "size": 2670,
+      "sha256": "a1e70f2c4052b6b45e7e8e80d2ccc7cdda2843ac53175f0cf6d5645556784ee8"
+    }
+  ]
+}

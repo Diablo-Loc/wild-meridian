@@ -1,6 +1,6 @@
 import {lakeWalk,roadX,spawn,times,stops} from './world.mjs';
 
-const names=['drive','roots','shore','dusk','stars','bay-north','bay-east','bay-west','bay-car','west-foot','canopy-dawn','canopy-noon','bay-sign','woodland-road'];
+const names=['drive','roots','shore','dusk','stars','bay-north','bay-east','bay-west','bay-car','west-foot','canopy-dawn','canopy-noon','bay-sign','woodland-road','bay-layby'];
 const bayBearings={'bay-north':17,'bay-east':113,'bay-west':264};
 export const visualChecks=Object.freeze(names);
 const heading=(x,z,tx,tz)=>Math.atan2(tx-x,z-tz);
@@ -11,6 +11,8 @@ export function visualCheck(query) {
  let stop,time,x,z,yaw,pitch,hour;
  if(name==='drive'){
   stop=0;time=1;z=385;x=roadX(z)-1.45;yaw=heading(x,z,roadX(z-180),z-180);pitch=-.012;
+ }else if(name==='bay-layby'){
+  stop=1;time=1;hour=11.5;z=-47.5;x=roadX(z)+2.0;yaw=heading(x,z,roadX(-66)+7.8,-66);pitch=-.14;
  }else if(name==='woodland-road'){
   stop=1;time=1;hour=15.6;z=-266;x=roadX(z)-1.45;yaw=heading(x,z,roadX(z-75),z-75);pitch=-.095;
  }else if(name==='roots'){

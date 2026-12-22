@@ -61,7 +61,7 @@ export function createWoodlandShade(trees,positions,materials){
   material.needsUpdate=true;
  }
  }
- return {get updates(){return updates},get count(){return lastCount},dispose:close,
+ return {get updates(){return updates},get count(){return lastCount},get origin(){return applied?.origin??[]},dispose:close,
   update(x,z,dir,mist){
    const s=woodlandStrength(dir.y,mist);
    if(failed||s<.0001){strength.value=0;desired=null;return;}

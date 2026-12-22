@@ -17,7 +17,7 @@ const runVisual=phase!=='gameplay',runGameplay=phase!=='visual';
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
-let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp,v16Root,v16Temp,v17Root,v17Temp,v18Root,v18Temp;
+let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp,v16Root,v16Temp,v17Root,v17Temp,v18Root,v18Temp,v19Root,v19Temp;
 if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
  v13Temp=await mkdtemp(resolve(tmpdir(),'wm-v13-'));
  try{
@@ -68,15 +68,23 @@ if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
   const v18=execFileSync('git',['archive',publishedV18,'dist'],{maxBuffer:16*1024*1024});
   execFileSync('tar',['-xf','-','-C',v18Temp],{input:v18,timeout:15000});
   v18Root=resolve(v18Temp,'dist');
+  const publishedV19='da910c356da6eb6d83fd78a6d3e9c84ec7f1b4a1';
+  v19Temp=await mkdtemp(resolve(tmpdir(),'wm-v19-'));
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV19],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  assert.equal(execFileSync('git',['rev-parse',publishedV19+'^{tree}'],{encoding:'utf8'}).trim(),
+   'a40c915830950123cb26dc6b0051761554ead08b','unexpected v19 baseline tree');
+  const v19=execFileSync('git',['archive',publishedV19,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v19Temp],{input:v19,timeout:15000});
+  v19Root=resolve(v19Temp,'dist');
  }catch(e){
-  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});if(v16Temp)await rm(v16Temp,{recursive:true,force:true});if(v17Temp)await rm(v17Temp,{recursive:true,force:true});if(v18Temp)await rm(v18Temp,{recursive:true,force:true});throw e;
+  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});if(v16Temp)await rm(v16Temp,{recursive:true,force:true});if(v17Temp)await rm(v17Temp,{recursive:true,force:true});if(v18Temp)await rm(v18Temp,{recursive:true,force:true});if(v19Temp)await rm(v19Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:path.startsWith('/released-v16/')?16:path.startsWith('/released-v17/')?17:path.startsWith('/released-v18/')?18:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:released===16?v16Root:released===17?v17Root:released===18?v18Root:root;
+  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:path.startsWith('/released-v16/')?16:path.startsWith('/released-v17/')?17:path.startsWith('/released-v18/')?18:path.startsWith('/released-v19/')?19:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:released===16?v16Root:released===17?v17Root:released===18?v18Root:released===19?v19Root:root;
   if(!base)throw Error('not found');
   const pathname=released?path.slice('/released-v13'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
@@ -161,7 +169,8 @@ try {
   if(runVisual){
   // Every prior independent ablation remains exactly on the previous
   // forest fallback; the new near atlas is exercised independently below.
-  const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort(),blockWoodland=route=>route.abort();
+  const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort(),blockWoodland=route=>route.abort(),blockLayby=route=>route.abort();
+  await page.route('**/layby.mjs',blockLayby);
   await page.route('**/woodland-shade.mjs',blockWoodland);
   await page.route('**/media/road/scenic-signs.webp',blockScenicSigns);
   // Preserve all previous independent ablations and exact release gates.
@@ -1191,9 +1200,97 @@ try {
    await page.unroute('**/woodland-shade.mjs',blockWoodland);
    assert.deepEqual(after,before,'woodland shade alters low sun or night '+view);
   }
-  console.log('PASS all independent visual, exact release, headwall, roadside furniture and woodland shadow checks');
+  await page.unroute('**/layby.mjs',blockLayby);
+  const v19Camera=v19Root?await import(pathToFileURL(resolve(v19Root,'visual-check.mjs')).href):null;
+  async function laybyFrame(view,route='/',active=false){
+   const result=await woodlandFrame(view,route,view==='bay-layby');
+   if(route==='/')await page.locator('#game[data-qa-layby="'+active+'"]').waitFor({timeout:15000});
+   else if(route==='/released-v19/'){
+    await page.waitForFunction(async()=> (await import('/released-v19/headwall-photo.mjs')).headwallPhotoState()==='ready',undefined,{timeout:12000});
+    await page.locator('#game[data-qa-road-furniture="true"]').waitFor({timeout:12000});
+   }
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   return {...result,pixels:await waterPixels(),budget:(await roadFootprint()).map(Number)};
+  }
+  for(const view of ['bay-layby','bay-east']){
+   if(v19Camera&&view==='bay-east')assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),v19Camera.visualCheck(new URLSearchParams({view})));
+   const after=await laybyFrame(view,'/',true);
+   await page.route('**/layby.mjs',blockLayby);
+   const before=await laybyFrame(view);
+   await page.unroute('**/layby.mjs',blockLayby);
+   assert.deepEqual(after.state,before.state);
+   assert.equal(after.count,before.count);assert.equal(after.mid,before.mid);
+   if(v19Root&&view==='bay-east'){
+    const release=await laybyFrame(view,'/released-v19/');
+    assert.deepEqual(before.budget,release.budget);assert.deepEqual(before.pixels,release.pixels,'offline layby must be exact released v19');
+   }
+   const [draws,faces]=after.budget.map((x,i)=>x-before.budget[i]);
+   assert.ok(draws>=0&&draws<=3&&faces>=0&&faces<=100,'parking marker exceeds bounded geometry');
+   assert.deepEqual(after.pixels.slice(0,96*5*4),before.pixels.slice(0,96*5*4),'parking apron altered high sky');
+   let cells=0;
+   for(let i=0;i<after.pixels.length;i+=4){
+    const d=[0,1,2].reduce((n,c)=>n+Math.abs(before.pixels[i+c]-after.pixels[i+c]),0);
+    if(d>12)cells++;
+   }
+   console.log('Gravel pull-off A/B',view,cells,'affected cells;',draws,'draws;',faces,'triangles');
+   assert.ok(cells>=(view==='bay-layby'?30:4),'gravel apron not visible from '+view);
+   if(view==='bay-layby'){
+    const failed=route=>route.abort();
+    await page.route('**/media/layby/gravel-photo.png',failed);
+    const offline=await laybyFrame(view);
+    await page.unroute('**/media/layby/gravel-photo.png',failed);
+    assert.deepEqual(offline.budget,before.budget);
+    assert.deepEqual(offline.pixels,before.pixels,'failed photo must retain entire previous landscape');
+   }
+  }
+  console.log('PASS all independent visual, exact release, headwall, roadside furniture, woodland shadow and gravel pull-off checks');
   }
   if(runGameplay){
+  // New fixed low-grade pull-off, then a real daytime drive across at least
+  // two 20m shadow grid origins. No performance claim from software rendering.
+  await capture('bay-layby');
+  await page.locator('#game[data-qa-layby="true"]').waitFor({timeout:15000});
+  const apronStart=await page.locator('#game').evaluate(({dataset:d})=>[+d.qaX,+d.qaZ]);
+  await page.keyboard.down('KeyW');
+  try{
+   await page.waitForFunction(start=>{const d=document.querySelector('#game').dataset;return Math.hypot(+d.qaX-start[0],+d.qaZ-start[1])>16;},apronStart,{timeout:45000});
+  }finally{await page.keyboard.up('KeyW');}
+  const apronEnd=await page.locator('#game').evaluate(({dataset:d})=>({x:+d.qaX,z:+d.qaZ,ground:+d.qaGround,foot:+d.qaFootY}));
+  const {laybyWeights}=await import(pathToFileURL(resolve(root,'layby.mjs')).href);
+  assert.ok(laybyWeights(apronEnd.x,apronEnd.z).parking>.45,'walker must reach gravel apron');
+  assert.ok(Math.abs(apronEnd.foot-apronEnd.ground-.08)<.02,'walking on apron changed footing');
+  console.log('PASS reached compacted pull-off on foot without changing terrain height');
+  await page.goto(url+'/?qa=1');
+  await page.locator('#start').click();
+  await page.locator('#menuBtn').click();
+  await page.locator('#skySelect').selectOption('1');
+  await page.locator('#stops').getByRole('button',{name:'Bến Sương',exact:true}).click();
+  await page.locator('#journal').waitFor({state:'hidden'});
+  await page.waitForFunction(()=>{
+   const d=document.querySelector('#game').dataset,origin=d.qaWoodlandShadeOrigin.split(',').map(Number);
+   return document.querySelector('#place').textContent==='Bến Sương'&&origin.length===2&&
+    Math.abs(origin[0]+80-Number(d.qaX))<15&&Math.abs(origin[1]+80-Number(d.qaZ))<15;
+  },undefined,{timeout:20000});
+  await page.locator('#vehicle').click();
+  await page.locator('#game[data-qa-mode="drive"][data-drawn="webgl"]').waitFor({timeout:15000});
+  const driveStart=await page.locator('#game').evaluate(({dataset:d})=>({x:+d.qaX,z:+d.qaZ,updates:+d.qaWoodlandShade,origin:d.qaWoodlandShadeOrigin}));
+  const samples=await page.evaluate(()=>{window.wmShadowTravel=[];const el=document.querySelector('#game');let last=-1;
+   const watcher=new MutationObserver(()=>{const d=el.dataset,u=+d.qaWoodlandShade;if(u!==last){last=u;window.wmShadowTravel.push([+d.qaX,+d.qaZ,u,d.qaWoodlandShadeOrigin]);}});
+   watcher.observe(el,{attributes:true,attributeFilter:['data-qa-woodland-shade']});return true;});
+  assert.equal(samples,true);
+  await page.keyboard.down('KeyW');
+  try{
+   await page.waitForFunction(start=>{const d=document.querySelector('#game').dataset;return Math.hypot(+d.qaX-start.x,+d.qaZ-start.z)>43&&+d.qaWoodlandShade>=start.updates+2&&new Set(window.wmShadowTravel.map(x=>x[3]).filter(x=>x!==start.origin)).size>=2;},driveStart,{timeout:45000});
+  }finally{await page.keyboard.up('KeyW');}
+  await page.keyboard.down('Space');
+  try{await page.waitForFunction(()=>Math.abs(Number(document.querySelector('#game').dataset.qaSpeed))<1,undefined,{timeout:15000});}
+  finally{await page.keyboard.up('Space');}
+  const driveEnd=await page.locator('#game').evaluate(({dataset:d})=>({x:+d.qaX,z:+d.qaZ,updates:+d.qaWoodlandShade}));
+  assert.ok(driveEnd.updates>=driveStart.updates+2);
+  assert.ok(new Set((await page.evaluate(()=>window.wmShadowTravel)).map(x=>x[3]).filter(x=>x!==driveStart.origin)).size>=2);
+  console.log('PASS daylight drive through streamed shadow field:',Math.hypot(driveEnd.x-driveStart.x,driveEnd.z-driveStart.z).toFixed(1),'m;',driveEnd.updates-driveStart.updates,'updates;',await page.evaluate(()=>window.wmShadowTravel));
+  await page.locator('#vehicle').click();
+  await page.locator('#game[data-qa-mode="walk"][data-drawn="webgl"]').waitFor({timeout:15000});
   await capture('bay-north');
   const readyGrove=page.locator('#game[data-qa-boughs="ready"]');
   await readyGrove.waitFor({timeout:12000});
@@ -1376,4 +1473,5 @@ try {
  if(v16Temp)await rm(v16Temp,{recursive:true,force:true});
  if(v17Temp)await rm(v17Temp,{recursive:true,force:true});
  if(v18Temp)await rm(v18Temp,{recursive:true,force:true});
+ if(v19Temp)await rm(v19Temp,{recursive:true,force:true});
 }
