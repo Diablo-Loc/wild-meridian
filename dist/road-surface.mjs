@@ -41,7 +41,7 @@ cache.needsUpdate=true;
 
 export function roadFinish(){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,bumpMap:cache,bumpScale:.014});
- m.customProgramCacheKey=()=>'wm-road-finish-1';
+ m.customProgramCacheKey=()=>'wm-road-finish-2';
  m.onBeforeCompile=shader=>{
   shader.uniforms.wmRoadGrain={value:cache};
   shader.vertexShader=shader.vertexShader.replace('#include <color_pars_vertex>',`#include <color_pars_vertex>
@@ -64,8 +64,16 @@ export function roadFinish(){
     float tracks=exp(-pow(abs(offset-1.16)/0.32,2.0))+0.72*exp(-pow(abs(offset-2.61)/0.37,2.0));
     float age=0.76+0.12*sin(vRoadStation*0.11+offset*1.7)+0.08*sin(vRoadStation*0.041);
     float asphalt=(0.78+0.56*grains.r)*(0.96+0.11*age)-tracks*age*0.104;
-    float shoulder=(0.76+0.63*grains.g)*(0.81+0.19*age);
+    float side=sign(vRoadSurface.x);
+    float spill=0.18*sin(vRoadStation*.091+side*2.1)+0.10*sin(vRoadStation*.219-side);
+    float edgeBreak=offset+spill+(grains.g-.50)*.41;
+    // The last gravel breaks up into the ground instead of ending in a stripe.
+    if(stone>.5 && edgeBreak>5.20+(grains.r-.5)*.38)discard;
+    float shoulder=(0.77+0.57*grains.g)*(0.80+0.20*age);
+    float wash=smoothstep(3.9,4.42,offset+spill);
+    vec3 gravel=vec3(0.104,0.090,0.066)*(0.88+0.29*grains.g);
     diffuseColor.rgb*=mix(asphalt,shoulder,stone);
+    diffuseColor.rgb=mix(diffuseColor.rgb,gravel,wash*stone*.40);
     float flake=smoothstep(0.61,0.79,grains.b+(age-0.76)*0.33)*0.76*marking;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.082,0.078,0.070),flake);`)
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>

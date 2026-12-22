@@ -47,9 +47,11 @@ export function spruceGeometry(level, seed = 72, mature = false) {
    const lengthEnd=y+.008-((mature?.061:.021)*(1-y))+.016*rng();
    const w=len*(.19+rng()*.13);
    if(level!==0){
-    const base=point(a,.006,y),end=point(a,len,lengthEnd);
-    const le=point(a,len*.61,y-.007,w),ri=point(a,len*.57,y-.015,-w);
-    fan(base,le,end,underside,near,tip);fan(base,end,ri,underside,tip,near);
+    const sag=(.028+.019*Math.sin(a*2+seed))*(1-y);
+    const base=point(a,.012,y+.008),end=point(a,len*1.12,lengthEnd-sag);
+    const le=point(a,len*.62,y-.022,w*1.63),ri=point(a,len*.54,y-.031,-w*1.39);
+    fan(base,le,end,underside,near,tip);
+    fan(base,end,ri,underside,tip,near);
    }else{
     // Stitch narrow needles along the visible shoot instead of a broad
     // umbrella across the branch. Secondary shoots tip forward as they hang.
@@ -67,7 +69,7 @@ export function spruceGeometry(level, seed = 72, mature = false) {
     for(const side of [-1,1])for(let s=0;s<4;s++){
      const d=.22+s*.146+(rng()-.5)*.064;
      const breadth=w*(1.40-.81*d)*(.82+.44*rng())*cover;
-     const reach=.12+rng()*.12,drop=(.009+.040*rng())*(1-y)+.004;
+     const reach=.12+rng()*.12,drop=(.016+.048*rng())*(1-y)+.005;
      const start=point(a,len*d,axisY(d),side*w*.04);
      const end2=point(a,len*(d+reach),axisY(d+reach)-drop,side*breadth);
      const r=d+reach*.47;

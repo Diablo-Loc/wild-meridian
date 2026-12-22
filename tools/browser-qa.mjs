@@ -11,30 +11,30 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
-// Exact public runtime matching released v7. Camera and clock are unchanged.
+// Exact public runtime matching released v8. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
-const publishedV7='e6df2b6e8e9f881d86e5d3aebf084c447a8d3957';
-let v7Root,v7Temp;
+const publishedV8='ae78a1ee7411b7be3426ddc1279457ede22f861c';
+let v8Root,v8Temp;
 if(process.env.GITHUB_ACTIONS==='true'){
- v7Temp=await mkdtemp(resolve(tmpdir(),'wm-v7-'));
+ v8Temp=await mkdtemp(resolve(tmpdir(),'wm-v8-'));
  try{
-  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV7],{timeout:45000,stdio:['ignore','ignore','pipe']});
-  const tree=execFileSync('git',['rev-parse',publishedV7+'^{tree}'],{encoding:'utf8'}).trim();
-  assert.equal(tree,'c2d6c81142d2ce724f2008ddcd5abd0bfa787302','unexpected release baseline tree');
-  const bytes=execFileSync('git',['archive',publishedV7,'dist'],{maxBuffer:16*1024*1024});
-  execFileSync('tar',['-xf','-','-C',v7Temp],{input:bytes,timeout:15000});
-  v7Root=resolve(v7Temp,'dist');
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV8],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  const tree=execFileSync('git',['rev-parse',publishedV8+'^{tree}'],{encoding:'utf8'}).trim();
+  assert.equal(tree,'d679ef04fb08f4a65327103adf28cdf817d10353','unexpected release baseline tree');
+  const bytes=execFileSync('git',['archive',publishedV8,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v8Temp],{input:bytes,timeout:15000});
+  v8Root=resolve(v8Temp,'dist');
  }catch(e){
-  await rm(v7Temp,{recursive:true,force:true});throw e;
+  await rm(v8Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v7/'),base=released?v7Root:root;
+  const released=path.startsWith('/released-v8/'),base=released?v8Root:root;
   if(!base)throw Error('not found');
-  const pathname=released?path.slice('/released-v7'.length):path;
+  const pathname=released?path.slice('/released-v8'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
   if(!filename.startsWith(base+sep)||!(await stat(filename)).isFile())throw Error('not found');
   res.setHeader('Content-Type',types[extname(filename)]??'application/octet-stream');
@@ -671,8 +671,8 @@ try {
   assert.ok(driftCells>=12,'shore drifts are missing at the lay-by camera');
   console.log('Shore drifts versus original scatter:',driftCells,'terrain cells, no geometry budget increase');
 
-  if(v7Root){
-   const previous=await import(pathToFileURL(resolve(v7Root,'visual-check.mjs')).href);
+  if(v8Root){
+   const previous=await import(pathToFileURL(resolve(v8Root,'visual-check.mjs')).href);
    const current=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href);
    const frameState=()=>page.locator('#game').evaluate(({dataset:d})=>
     [d.qaX,d.qaZ,d.qaGround,d.qaPerspective,d.qaMode,d.qaMist]);
@@ -691,27 +691,26 @@ try {
     }
     return {mean:Number((sum/count).toFixed(2)),above,count};
    };
-   let affectedShoreViews=0;
+   let affectedRouteViews=0;
    for(const view of [...bays,'drive','shore']){
     const params=new URLSearchParams({view});
     assert.deepEqual(current.visualCheck(params),previous.visualCheck(params),'release camera changed at '+view);
-    const before=await sample(view,'/released-v7/');
+    const before=await sample(view,'/released-v8/');
     const after=await sample(view,'/');
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.deepEqual([draws,faces],[0,0],'localized materials changed geometry or draw budget at '+view);
+    assert.ok(draws<=8&&faces<=340000&&after.budget[1]<=1040000,'woodland exceeded the frame geometry budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
      foreground:region(before.pixels,after.pixels,0,96,36,54)};
-    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v7 at '+view);
-    if(['bay-east','shore'].includes(view)&&bands.middle.above+bands.foreground.above>=9)affectedShoreViews++;
-    if(view==='bay-west')assert.deepEqual(after.pixels,before.pixels,'unrelated west frame changed');
+    assert.ok(bands.highSky.mean<2,'unchanged high sky differs from v8 at '+view);
+    if(['bay-north','drive'].includes(view)&&bands.middle.above+bands.foreground.above>=20)affectedRouteViews++;
     // Diagnostics only: a larger difference is not a prettier or faster frame.
-    console.log('Exact v7 regional comparison',view,JSON.stringify({bands,draws,faces}));
+    console.log('Exact v8 regional comparison',view,JSON.stringify({bands,draws,faces}));
    }
-   assert.ok(affectedShoreViews>=1,'shore changes are missing from the lakeside views');
+   assert.equal(affectedRouteViews,2,'woodland changes should read at both the bend and lay-by');
   }
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
@@ -879,5 +878,5 @@ try {
 } finally {
  if(browser)await browser.close();
  await new Promise(r=>server.close(r));
- if(v7Temp)await rm(v7Temp,{recursive:true,force:true});
+ if(v8Temp)await rm(v8Temp,{recursive:true,force:true});
 }
