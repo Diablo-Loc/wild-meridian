@@ -17,7 +17,7 @@ const runVisual=phase!=='gameplay',runGameplay=phase!=='visual';
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
-let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp;
+let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp,v16Root,v16Temp;
 if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
  v13Temp=await mkdtemp(resolve(tmpdir(),'wm-v13-'));
  try{
@@ -44,15 +44,23 @@ if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
   const v15=execFileSync('git',['archive',publishedV15,'dist'],{maxBuffer:16*1024*1024});
   execFileSync('tar',['-xf','-','-C',v15Temp],{input:v15,timeout:15000});
   v15Root=resolve(v15Temp,'dist');
+  const publishedV16='8327aed3cd60cf7ee0f370c057e639eee3386c74';
+  v16Temp=await mkdtemp(resolve(tmpdir(),'wm-v16-'));
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV16],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  assert.equal(execFileSync('git',['rev-parse',publishedV16+'^{tree}'],{encoding:'utf8'}).trim(),
+   'a26bc84c94c1b431406c3628b3a6cbfb803b0ba4','unexpected v16 baseline tree');
+  const v16=execFileSync('git',['archive',publishedV16,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v16Temp],{input:v16,timeout:15000});
+  v16Root=resolve(v16Temp,'dist');
  }catch(e){
-  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});throw e;
+  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});if(v16Temp)await rm(v16Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:root;
+  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:path.startsWith('/released-v16/')?16:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:released===16?v16Root:root;
   if(!base)throw Error('not found');
   const pathname=released?path.slice('/released-v13'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
@@ -137,7 +145,9 @@ try {
   if(runVisual){
   // Every prior independent ablation remains exactly on the previous
   // forest fallback; the new near atlas is exercised independently below.
-  const blockBoughs=route=>route.abort();
+  const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort();
+  // Preserve all previous independent ablations and exact release gates.
+  await page.route('**/media/headwall/cliff-photo.png',blockHeadwallPhoto);
   await page.route('**/media/fir/boughs.webp',blockBoughs);
   await capture('drive');await capture('roots');
   assert.ok(await page.evaluate(async()=>{
@@ -1019,7 +1029,44 @@ try {
    console.log('Photographic middle crown A/B',view,cells,'cells; mean',+(mean/(96*54)).toFixed(2),';',after.mid,'middle trees;',draws,'draws;',faces,'triangles');
   }
   assert.ok(visibleMiddle===2,'middle crown detail not visible in both views');
-  console.log('PASS all independent visual, release-baseline and photographic bough checks');
+  await page.unroute('**/media/headwall/cliff-photo.png',blockHeadwallPhoto);
+  // Independent photographic headwall gate, with full near and middle
+  // forest ready on both sides of the comparison. The offline shader must
+  // match the exact previously released runtime, not just a blank screen.
+  async function rockFrame(view,route='/',expected='ready'){
+   const result=await middleFrame(view,route,true);
+   if(route==='/')await page.waitForFunction(async want=>(await import('/headwall-photo.mjs')).headwallPhotoState()===want,expected,{timeout:12000});
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   return {...result,pixels:await waterPixels(),budget:(await roadFootprint()).map(Number)};
+  }
+  const v16Camera=v16Root?await import(pathToFileURL(resolve(v16Root,'visual-check.mjs')).href):null;
+  for(const view of ['bay-east','drive']){
+   if(v16Camera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),v16Camera.visualCheck(new URLSearchParams({view})));
+   const after=await rockFrame(view);
+   await page.route('**/media/headwall/cliff-photo.png',blockHeadwallPhoto);
+   const before=await rockFrame(view,'/','fallback');
+   await page.unroute('**/media/headwall/cliff-photo.png',blockHeadwallPhoto);
+   assert.deepEqual(after.state,before.state);
+   assert.deepEqual(after.budget,before.budget,'photo headwall changed draw/triangle count');
+   assert.equal(after.count,before.count);assert.equal(after.mid,before.mid);
+   if(v16Root&&view==='bay-east'){
+    const release=await rockFrame(view,'/released-v16/');
+    assert.deepEqual(before.state,release.state);assert.deepEqual(before.budget,release.budget);
+    assert.deepEqual(before.pixels,release.pixels,'offline headwall must be exact released v16');
+   }
+   assert.deepEqual(after.pixels.slice(0,96*5*4),before.pixels.slice(0,96*5*4),'headwall material changed upper sky');
+   assert.deepEqual(after.pixels.slice(96*42*4),before.pixels.slice(96*42*4),'headwall material changed foreground');
+   let cells=0,sum=0,count=0;
+   const x0=view==='drive'?49:0,x1=view==='drive'?96:62;
+   for(let y=5;y<34;y++)for(let x=x0;x<x1;x++){
+    const i=(y*96+x)*4;
+    const rgb=[0,1,2].reduce((n,c)=>n+Math.abs(after.pixels[i+c]-before.pixels[i+c]),0)/3;
+    if(rgb>2)cells++;sum+=rgb;count++;
+   }
+   console.log('Photographic headwall A/B',view,cells,'cliff cells; mean',+(sum/count).toFixed(2),'draw/triangle counts exact');
+   assert.ok(cells>=20,'photo headwall does not read from '+view);
+  }
+  console.log('PASS all independent visual, release-baseline and photographic headwall checks');
   }
   if(runGameplay){
   await capture('bay-north');
@@ -1199,4 +1246,5 @@ try {
  if(v13Temp)await rm(v13Temp,{recursive:true,force:true});
  if(v14Temp)await rm(v14Temp,{recursive:true,force:true});
  if(v15Temp)await rm(v15Temp,{recursive:true,force:true});
+ if(v16Temp)await rm(v16Temp,{recursive:true,force:true});
 }

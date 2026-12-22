@@ -1,0 +1,54 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "name": "Cliff Side",
+      "page": "https://polyhaven.com/a/cliff_side",
+      "authors": [
+        "Dario Barresi",
+        "James Ray Cock",
+        "Jenelle van Heerden"
+      ],
+      "physical_width_m": 1.8
+    },
+    {
+      "name": "Rock Face 03",
+      "page": "https://polyhaven.com/a/rock_face_03",
+      "authors": [
+        "Dario Barresi",
+        "Rico Cilliers"
+      ],
+      "physical_width_m": 2.7
+    }
+  ],
+  "description": "R/G logarithmic relative linear luminance, B/A first GL normal X/Y; artist-scaled macro structure and fine physical detail, no geometry or source photo included.",
+  "luminance_medians": [
+    0.1022546,
+    0.1535622
+  ],
+  "sources": [
+    {
+      "name": "cliff_side.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg",
+      "sha256": "5c6858541108fc34e5726ecf4d8d942d6301155c489e7341619260f2909570c5"
+    },
+    {
+      "name": "rock_face_03.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg",
+      "sha256": "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d"
+    },
+    {
+      "name": "cliff_side-normal.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_nor_gl_1k.jpg",
+      "sha256": "28583860810a7d6d8ffddeaaff463408fc580338fd5a92c67b058207e75375a3"
+    }
+  ],
+  "files": [
+    {
+      "name": "cliff-photo.png",
+      "size": 193724,
+      "sha256": "1cda17c78aebb4c981dd5c2c563e17735a8611c6c8d32d9f786ff405bf1389d0"
+    }
+  ]
+}
