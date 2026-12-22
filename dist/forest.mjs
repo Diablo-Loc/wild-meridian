@@ -1,7 +1,8 @@
 import * as T from './vendor/three.module.min.js';
 import { seedRand } from './world.mjs';
 import { surface } from './materials.mjs';
-import {photographicSpruce} from './photographic-spruce.mjs';
+import * as legacyBoughs from './photographic-spruce.mjs';
+const {photographicSpruce}=await import('./near-photographic-spruce.mjs').catch(()=>legacyBoughs);
 import {photographicMidSpruce,photographicMidMaterial,midBoughTexture} from './photographic-mid-spruce.mjs';
 
 const TAU = Math.PI * 2, CELL = 192;
