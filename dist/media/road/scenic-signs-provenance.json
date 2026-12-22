@@ -1,0 +1,18 @@
+{
+  "description": "Original fictional destination panels, Vietnamese game place names and/or original pictograms; rendered DejaVu Sans text, font not distributed.",
+  "source_design_reference": "https://www.gov.uk/government/publications/know-your-traffic-signs/direction-signs-on-all-purpose-roads",
+  "not_a_regulatory_sign": "Fictional game signage, no country-specific compliance claimed.",
+  "names": [
+    "ĐÈO GIÓ",
+    "BẾN SƯƠNG",
+    "RỪNG VÂN SAM",
+    "CỬA BẮC"
+  ],
+  "files": [
+    {
+      "name": "scenic-signs.webp",
+      "size": 31982,
+      "sha256": "6dd1039f65baedd4553f45c9292920764b9fc0dd6f35944b5280ade6b0b805fb"
+    }
+  ]
+}

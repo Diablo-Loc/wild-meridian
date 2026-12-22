@@ -17,7 +17,7 @@ const runVisual=phase!=='gameplay',runGameplay=phase!=='visual';
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
-let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp,v16Root,v16Temp;
+let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp,v16Root,v16Temp,v17Root,v17Temp;
 if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
  v13Temp=await mkdtemp(resolve(tmpdir(),'wm-v13-'));
  try{
@@ -52,15 +52,23 @@ if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
   const v16=execFileSync('git',['archive',publishedV16,'dist'],{maxBuffer:16*1024*1024});
   execFileSync('tar',['-xf','-','-C',v16Temp],{input:v16,timeout:15000});
   v16Root=resolve(v16Temp,'dist');
+  const publishedV17='ea8d54daf206f45af3fb44f4c04d1bca602b81b1';
+  v17Temp=await mkdtemp(resolve(tmpdir(),'wm-v17-'));
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV17],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  assert.equal(execFileSync('git',['rev-parse',publishedV17+'^{tree}'],{encoding:'utf8'}).trim(),
+   'f48b49ae6e0c7f5b06278b2b33a796a35f055434','unexpected v17 baseline tree');
+  const v17=execFileSync('git',['archive',publishedV17,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v17Temp],{input:v17,timeout:15000});
+  v17Root=resolve(v17Temp,'dist');
  }catch(e){
-  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});if(v16Temp)await rm(v16Temp,{recursive:true,force:true});throw e;
+  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});if(v16Temp)await rm(v16Temp,{recursive:true,force:true});if(v17Temp)await rm(v17Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:path.startsWith('/released-v16/')?16:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:released===16?v16Root:root;
+  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:path.startsWith('/released-v16/')?16:path.startsWith('/released-v17/')?17:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:released===16?v16Root:released===17?v17Root:root;
   if(!base)throw Error('not found');
   const pathname=released?path.slice('/released-v13'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
@@ -145,7 +153,8 @@ try {
   if(runVisual){
   // Every prior independent ablation remains exactly on the previous
   // forest fallback; the new near atlas is exercised independently below.
-  const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort();
+  const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort();
+  await page.route('**/media/road/scenic-signs.webp',blockScenicSigns);
   // Preserve all previous independent ablations and exact release gates.
   await page.route('**/media/headwall/cliff-photo.png',blockHeadwallPhoto);
   await page.route('**/media/fir/boughs.webp',blockBoughs);
@@ -1066,13 +1075,65 @@ try {
    console.log('Photographic headwall A/B',view,cells,'cliff cells; mean',+(sum/count).toFixed(2),'draw/triangle counts exact');
    assert.ok(cells>=20,'photo headwall does not read from '+view);
   }
-  console.log('PASS all independent visual, release-baseline and photographic headwall checks');
+  await page.unroute('**/media/road/scenic-signs.webp',blockScenicSigns);
+  // Full v17 forest/headwall/road before vs after the replacement of
+  // legacy blank signs and marker cubes. Failed art retains the exact
+  // legacy furniture; the new close camera is used only by visual QA.
+  async function furnitureFrame(view,route='/',expected='ready'){
+   const result=await rockFrame(view,route);
+   if(route==='/'){
+    await page.waitForFunction(async want=>(await import('/road-furniture.mjs')).scenicSignState()===want,expected,{timeout:12000});
+    await page.locator('#game[data-qa-road-furniture="'+(expected==='ready'?'true':'false')+'"]').waitFor({timeout:12000});
+   }else if(route==='/released-v17/'){
+    await page.waitForFunction(async()=> (await import('/released-v17/headwall-photo.mjs')).headwallPhotoState()==='ready',undefined,{timeout:12000});
+   }
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   return {...result,pixels:await waterPixels(),budget:(await roadFootprint()).map(Number)};
+  }
+  const v17Camera=v17Root?await import(pathToFileURL(resolve(v17Root,'visual-check.mjs')).href):null;
+  for(const view of ['bay-sign','bay-north','drive']){
+   if(view!=='bay-sign'&&v17Camera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),v17Camera.visualCheck(new URLSearchParams({view})));
+   const after=await furnitureFrame(view);
+   const game=page.locator('#game');
+   assert.equal(Number(await game.getAttribute('data-qa-road-signs')),4);
+   const posts=Number(await game.getAttribute('data-qa-road-delineators'));
+   assert.ok(posts>=210&&posts<=260,'unexpected road delineator count');
+   await page.route('**/media/road/scenic-signs.webp',blockScenicSigns);
+   const before=await furnitureFrame(view,'/','fallback');
+   await page.unroute('**/media/road/scenic-signs.webp',blockScenicSigns);
+   assert.deepEqual(after.state,before.state);
+   assert.equal(after.count,before.count);assert.equal(after.mid,before.mid);
+   if(v17Root&&view==='bay-north'){
+    const release=await furnitureFrame(view,'/released-v17/');
+    assert.deepEqual(before.state,release.state);
+    assert.deepEqual(before.budget,release.budget);
+    assert.deepEqual(before.pixels,release.pixels,'offline artwork must reproduce released v17');
+   }
+   const [draws,faces]=after.budget.map((v,i)=>v-before.budget[i]);
+   assert.ok(draws>=-8&&draws<=5&&faces>=-200&&faces<=6500,'road furniture exceeded draw/triangle budget');
+   let cells=0;
+   for(let i=0;i<after.pixels.length;i+=4){
+    const rgb=[0,1,2].reduce((n,c)=>n+Math.abs(after.pixels[i+c]-before.pixels[i+c]),0);
+    if(rgb>12)cells++;
+   }
+   if(view!=='bay-sign'){
+    assert.deepEqual(after.pixels.slice(0,96*5*4),before.pixels.slice(0,96*5*4),'road furniture changed the high sky');
+    for(let y=45;y<54;y++)for(let x=40;x<64;x++){
+     const i=(y*96+x)*4;
+     assert.deepEqual(after.pixels.slice(i,i+4),before.pixels.slice(i,i+4),'road furniture changed centre pavement');
+    }
+   }
+   assert.ok(cells>=(view==='bay-sign'?30:view==='bay-north'?8:1),'road furniture not visible from '+view);
+   console.log('Scenic signs and delineators A/B',view,cells,'cells;',posts,'posts;',draws,'draws;',faces,'triangles');
+  }
+  console.log('PASS all independent visual, exact release, headwall and roadside furniture checks');
   }
   if(runGameplay){
   await capture('bay-north');
   const readyGrove=page.locator('#game[data-qa-boughs="ready"]');
   await readyGrove.waitFor({timeout:12000});
   assert.ok(Number(await readyGrove.getAttribute('data-qa-bough-count'))>0,'gameplay phase did not load photographic boughs');
+  await page.locator('#game[data-qa-road-furniture="true"]').waitFor({timeout:12000});
   await capture('shore');
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
@@ -1247,4 +1308,5 @@ try {
  if(v14Temp)await rm(v14Temp,{recursive:true,force:true});
  if(v15Temp)await rm(v15Temp,{recursive:true,force:true});
  if(v16Temp)await rm(v16Temp,{recursive:true,force:true});
+ if(v17Temp)await rm(v17Temp,{recursive:true,force:true});
 }
