@@ -100,6 +100,8 @@ try {
    await page.goto(url+route+'?qa=1&view='+view);
    await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
    if(view==='roots'||view.startsWith('bay-'))await page.locator('#game[data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:12000});
+   if(view==='roots'||view.startsWith('bay-'))
+    await page.waitForFunction(()=>document.querySelector('#game').dataset.qaNeedles!=='loading');
    if(route!=='/'||view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));
    const sampled=await sampleFrame();
    assert.ok(sampled.colors>(view==='stars'?2:9),view+' rendered a near-uniform canvas');
@@ -509,6 +511,11 @@ try {
   await page.unroute('**/game.mjs',restoreSpindles);
   // Isolate the branch silhouettes against the previous mature crown,
   // keeping trunks, terrain, lighting and render scale identical.
+  const withoutSprigs=async route=>{
+   const res=await route.fetch(),src=await res.text(),flag='needleSprigs=true';
+   assert.ok(src.includes(flag));
+   await route.fulfill({response:res,body:src.replace(flag,'needleSprigs=false')});
+  };
   const restoreFans=async route=>{
    const res=await route.fetch(),src=await res.text();
    const mark='hangingBoughs=true';
@@ -516,7 +523,9 @@ try {
    await route.fulfill({response:res,body:src.replace(mark,'hangingBoughs=false')});
   };
   for(const view of ['bay-north','bay-east']){
+   await page.route('**/landscape.mjs',withoutSprigs);
    await capture(view);const newBoughs=await waterPixels(),budget=await roadFootprint();
+   await page.unroute('**/landscape.mjs',withoutSprigs);
    await page.route('**/landscape.mjs',restoreFans);
    await capture(view);const fans=await waterPixels(),oldBudget=await roadFootprint();
    await page.unroute('**/landscape.mjs',restoreFans);
@@ -530,6 +539,27 @@ try {
    assert.ok(changed>=36,'new hanging branches are not visible at '+view);
    assert.ok(draws===0&&faces>0&&faces<13000,'hanging boughs exceed the foreground geometry budget');
   }
+  let changedSprigViews=0;
+  for(const view of ['bay-north','bay-east']){
+   await capture(view);
+   assert.equal(await page.locator('#game').getAttribute('data-qa-needles'),'ready');
+   assert.equal(await page.locator('#game').getAttribute('data-qa-sprigs'),'2');
+   const needles=await waterPixels(),budget=await roadFootprint();
+   await page.route('**/landscape.mjs',withoutSprigs);
+   await capture(view);
+   const solid=await waterPixels(),bareBudget=await roadFootprint();
+   await page.unroute('**/landscape.mjs',withoutSprigs);
+   assert.equal(await page.locator('#game').getAttribute('data-qa-sprigs'),'0');
+   const [draws,faces]=budget.map((q,i)=>Number(q)-Number(bareBudget[i]));
+   let cells=0;
+   for(let i=0;i<needles.length;i+=4){
+    if([0,1,2].reduce((t,c)=>t+Math.abs(needles[i+c]-solid[i+c]),0)>9)cells++;
+   }
+   assert.ok(draws<=2&&draws>=0&&faces>=0&&faces<=1800,'close needle sprays exceeded the bounded draw budget');
+   if(cells>=7)changedSprigViews++;
+   console.log('Same-pose mature needle detail',view,cells,'changed cells;',draws,'draws',faces,'faces');
+  }
+  assert.equal(changedSprigViews,2,'sprig detail did not read at both fixed headings');
   const flatCliff=async route=>{
    const res=await route.fetch(),src=await res.text();
    assert.ok(src.includes('createLand(scene);'));
@@ -722,7 +752,7 @@ try {
     assert.deepEqual(after.state,before.state,'release player or camera state differs at '+view);
     assert.ok([...before.budget,...after.budget].every(n=>Number.isFinite(n)&&n>0),'missing native draw counters');
     const [draws,faces]=after.budget.map((n,i)=>n-before.budget[i]);
-    assert.deepEqual([draws,faces],[0,0],'road work added geometry or draws at '+view);
+    assert.ok(draws>=0&&draws<=2&&faces>=0&&faces<=1800,'close needle sprays exceeded the cumulative budget at '+view);
     const bands={highSky:region(before.pixels,after.pixels,26,66,0,6),
      upper:region(before.pixels,after.pixels,0,96,0,18),
      middle:region(before.pixels,after.pixels,0,96,18,36),
