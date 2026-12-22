@@ -163,7 +163,8 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   ...[firPlant,...shoreGrove].map(t=>crownVolume(t.x,terrain(t.x,t.z),t.z,t.height,t.width??1)),
  ];
  const updateCanopy=canopy?applyCanopyShade(groundMaterial,crowns):()=>{};
- const setCanopySun=(dir,mist)=>{updateCanopy(dir,mist);if(roadVerge)vergeLight.value=vergeSunStrength(dir.y);furniture?.setDaylight(dir.y,mist);};
+ let woodlandShade=null,shadeSun=null,shadeMist=0,shadeDisposed=false;
+ const setCanopySun=(dir,mist)=>{shadeSun=dir;shadeMist=mist;updateCanopy(dir,mist);if(roadVerge)vergeLight.value=vergeSunStrength(dir.y);furniture?.setDaylight(dir.y,mist);};
  const strata=surface('mossy_rock',{color:0xd8d4be,relief:.54,vertexColors:true});
  for(let j=0;j<3;j++){
   const obj=addInst(scene,stoneGeometries[j],strata,rocks.filter((_,i)=>i%3===j),0xffffff);
@@ -226,9 +227,15 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   minZ:Math.min(...wetPositions.map(t=>t[2])),maxZ:Math.max(...wetPositions.map(t=>t[2]))
  }:null;
  const carpet=meadowCarpet?createMeadowCarpet(scene,groundSurface,{rocks,trees:vergeTrees,shrubs:wet.shrubs}):null;
+ // The optional receiver code leaves the previous world exactly intact if
+ // unavailable. Existing seven authored crowns retain their local shading.
+ import('./woodland-shade.mjs').then(({createWoodlandShade})=>{
+  if(shadeDisposed)return;woodlandShade=createWoodlandShade(trees,ground.attributes.position.array,[groundMaterial,roadMesh.material,blades,meadowMat,wetBlades,...(carpet?[carpet.mesh.material]:[])]);
+ }).catch(()=>{});
  let wetVisible=true;
  const updateForest=(x,z)=>{
   forest.update(x,z);
+  if(shadeSun)woodlandShade?.update(x,z,shadeSun,shadeMist);
   furniture?.update();
   carpet?.update(x,z);
   if(wetBounds){const shown=wetMarginVisible(x,z,wetBounds,wetVisible);if(shown!==wetVisible){
@@ -251,7 +258,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
    }
   }
  };
- return {get roadFurnitureActive(){return furniture?.active??false;},roadDelineatorCount:furniture?.posts??0,roadSignCount:furniture?.signs??0,get boughState(){return boughPhotos?.state??'disabled';},get midBoughState(){return forest.midPhotoState;},get visibleMidBoughs(){return forest.midPhotoCount;},get visibleBoughs(){return forest.photoCount+closeSpruces.filter(t=>t.photoActive).length;},get meadowCarpetCount(){return carpet?.count??0;},get meadowCarpetUpdates(){return carpet?.updates??0;},get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,wetShrubs:wet.shrubs.length,wetSedges:wet.sedges.length,wetSprouts:wet.sprouts.length,wetTriangles,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ return {disposeWoodlandShade(){shadeDisposed=true;woodlandShade?.dispose();},get woodlandShadeUpdates(){return woodlandShade?.updates??0;},get woodlandShadeCount(){return woodlandShade?.count??0;},get roadFurnitureActive(){return furniture?.active??false;},roadDelineatorCount:furniture?.posts??0,roadSignCount:furniture?.signs??0,get boughState(){return boughPhotos?.state??'disabled';},get midBoughState(){return forest.midPhotoState;},get visibleMidBoughs(){return forest.midPhotoCount;},get visibleBoughs(){return forest.photoCount+closeSpruces.filter(t=>t.photoActive).length;},get meadowCarpetCount(){return carpet?.count??0;},get meadowCarpetUpdates(){return carpet?.updates??0;},get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,wetShrubs:wet.shrubs.length,wetSedges:wet.sedges.length,wetSprouts:wet.sprouts.length,wetTriangles,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene,legacyStrip){
  const points=lakeWalk();

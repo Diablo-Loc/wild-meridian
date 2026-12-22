@@ -17,7 +17,7 @@ const runVisual=phase!=='gameplay',runGameplay=phase!=='visual';
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
-let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp,v16Root,v16Temp,v17Root,v17Temp;
+let v13Root,v13Temp,v14Root,v14Temp,v15Root,v15Temp,v16Root,v16Temp,v17Root,v17Temp,v18Root,v18Temp;
 if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
  v13Temp=await mkdtemp(resolve(tmpdir(),'wm-v13-'));
  try{
@@ -60,15 +60,23 @@ if(process.env.GITHUB_ACTIONS==='true'&&runVisual){
   const v17=execFileSync('git',['archive',publishedV17,'dist'],{maxBuffer:16*1024*1024});
   execFileSync('tar',['-xf','-','-C',v17Temp],{input:v17,timeout:15000});
   v17Root=resolve(v17Temp,'dist');
+  const publishedV18='0ead5361a584f67427e8b9b560fbe5a101fde328';
+  v18Temp=await mkdtemp(resolve(tmpdir(),'wm-v18-'));
+  execFileSync('git',['fetch','--no-tags','--depth=1','origin',publishedV18],{timeout:45000,stdio:['ignore','ignore','pipe']});
+  assert.equal(execFileSync('git',['rev-parse',publishedV18+'^{tree}'],{encoding:'utf8'}).trim(),
+   '1897d790ec76335b17bca2096e24224eea6c04b0','unexpected v18 baseline tree');
+  const v18=execFileSync('git',['archive',publishedV18,'dist'],{maxBuffer:16*1024*1024});
+  execFileSync('tar',['-xf','-','-C',v18Temp],{input:v18,timeout:15000});
+  v18Root=resolve(v18Temp,'dist');
  }catch(e){
-  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});if(v16Temp)await rm(v16Temp,{recursive:true,force:true});if(v17Temp)await rm(v17Temp,{recursive:true,force:true});throw e;
+  await rm(v13Temp,{recursive:true,force:true});if(v14Temp)await rm(v14Temp,{recursive:true,force:true});if(v15Temp)await rm(v15Temp,{recursive:true,force:true});if(v16Temp)await rm(v16Temp,{recursive:true,force:true});if(v17Temp)await rm(v17Temp,{recursive:true,force:true});if(v18Temp)await rm(v18Temp,{recursive:true,force:true});throw e;
  }
 }
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream'};
 const server=createServer(async(req,res)=>{
  try{
   const path=new URL(req.url,'http://localhost').pathname;
-  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:path.startsWith('/released-v16/')?16:path.startsWith('/released-v17/')?17:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:released===16?v16Root:released===17?v17Root:root;
+  const released=path.startsWith('/released-v13/')?13:path.startsWith('/released-v14/')?14:path.startsWith('/released-v15/')?15:path.startsWith('/released-v16/')?16:path.startsWith('/released-v17/')?17:path.startsWith('/released-v18/')?18:0,base=released===13?v13Root:released===14?v14Root:released===15?v15Root:released===16?v16Root:released===17?v17Root:released===18?v18Root:root;
   if(!base)throw Error('not found');
   const pathname=released?path.slice('/released-v13'.length):path;
   const filename=resolve(base,'.'+(pathname==='/'?'/index.html':pathname));
@@ -153,7 +161,8 @@ try {
   if(runVisual){
   // Every prior independent ablation remains exactly on the previous
   // forest fallback; the new near atlas is exercised independently below.
-  const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort();
+  const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort(),blockWoodland=route=>route.abort();
+  await page.route('**/woodland-shade.mjs',blockWoodland);
   await page.route('**/media/road/scenic-signs.webp',blockScenicSigns);
   // Preserve all previous independent ablations and exact release gates.
   await page.route('**/media/headwall/cliff-photo.png',blockHeadwallPhoto);
@@ -1126,7 +1135,63 @@ try {
    assert.ok(cells>=(view==='bay-sign'?30:view==='bay-north'?8:1),'road furniture not visible from '+view);
    console.log('Scenic signs and delineators A/B',view,cells,'cells;',posts,'posts;',draws,'draws;',faces,'triangles');
   }
-  console.log('PASS all independent visual, exact release, headwall and roadside furniture checks');
+  // The new shade receiver was blocked for every previous visual gate.
+  // Compare independent fixed daylight poses and preserve dawn/night sky.
+  await page.unroute('**/woodland-shade.mjs',blockWoodland);
+  const v18Camera=v18Root?await import(pathToFileURL(resolve(v18Root,'visual-check.mjs')).href):null;
+  async function woodlandFrame(view,route='/',active=false){
+   const frame=await furnitureFrame(view,route);
+   if(active){
+    await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.qaWoodlandShade)>0,undefined,{timeout:15000});
+    const count=Number(await page.locator('#game').getAttribute('data-qa-woodland-shade-count'));
+    assert.ok(count>0&&count<1200,'invalid local shadow-tree count');
+   }
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   return {...frame,pixels:await waterPixels(),budget:(await roadFootprint()).map(Number)};
+  }
+  for(const view of ['drive','woodland-road']){
+   if(v18Camera&&view==='drive')assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),v18Camera.visualCheck(new URLSearchParams({view})));
+   const after=await woodlandFrame(view,'/',true);
+   await page.route('**/woodland-shade.mjs',blockWoodland);
+   const before=await woodlandFrame(view);
+   await page.unroute('**/woodland-shade.mjs',blockWoodland);
+   assert.deepEqual(after.state,before.state);
+   assert.deepEqual(after.budget,before.budget,'woodland shade added geometry or draws');
+   assert.equal(after.count,before.count);assert.equal(after.mid,before.mid);
+   if(v18Root&&view==='drive'){
+    const release=await woodlandFrame(view,'/released-v18/');
+    assert.deepEqual(before.state,release.state);assert.deepEqual(before.pixels,release.pixels,'offline woodland shade must be exact v18');
+    assert.deepEqual(before.budget,release.budget);
+   }
+   assert.deepEqual(after.pixels.slice(0,96*5*4),before.pixels.slice(0,96*5*4),'woodland shadow changed high sky');
+   let cells=0,brightened=0,changed=0;
+   for(let i=0;i<after.pixels.length;i+=4){
+    const d=[0,1,2].reduce((n,c)=>n+before.pixels[i+c]-after.pixels[i+c],0);
+    if(d>12)cells++;if(d< -12)brightened++;
+    if(Math.abs(d)>4)changed++;
+   }
+   console.log('Woodland shadow A/B',view,cells,'shaded cells;',brightened,'brightened;',changed,'changed cells; geometry exact');
+   assert.ok(cells>=8,'sun shadow does not read from '+view);
+   assert.ok(brightened<=2,'sun shadow unexpectedly brightens surfaces');
+   assert.ok(changed<96*54*.40,'shadow darkened too much of the view');
+  }
+  async function lowSunFrame(view){
+   await capture(view);
+   await page.waitForFunction(async()=> (await import('/headwall-photo.mjs')).headwallPhotoState()==='ready',undefined,{timeout:12000});
+   await page.locator('#game[data-qa-road-furniture="true"]').waitFor({timeout:12000});
+   await page.waitForFunction(()=>{const d=document.querySelector('#game').dataset;return d.qaBoughs!=='loading'&&d.qaMidBoughs!=='loading';},undefined,{timeout:12000});
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   return waterPixels();
+  }
+  for(const view of ['bay-north','stars']){
+   const after=await lowSunFrame(view);
+   assert.equal(Number(await page.locator('#game').getAttribute('data-qa-woodland-shade')),0);
+   await page.route('**/woodland-shade.mjs',blockWoodland);
+   const before=await lowSunFrame(view);
+   await page.unroute('**/woodland-shade.mjs',blockWoodland);
+   assert.deepEqual(after,before,'woodland shade alters low sun or night '+view);
+  }
+  console.log('PASS all independent visual, exact release, headwall, roadside furniture and woodland shadow checks');
   }
   if(runGameplay){
   await capture('bay-north');
@@ -1135,6 +1200,7 @@ try {
   assert.ok(Number(await readyGrove.getAttribute('data-qa-bough-count'))>0,'gameplay phase did not load photographic boughs');
   await page.locator('#game[data-qa-road-furniture="true"]').waitFor({timeout:12000});
   await capture('shore');
+  await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.qaWoodlandShade)>0,undefined,{timeout:15000});
   const scene=page.locator('#game'),location=await scene.getAttribute('data-qa-x');
   const clear=await sampleFrame();
   async function chooseWeather(value,amount){
@@ -1309,4 +1375,5 @@ try {
  if(v15Temp)await rm(v15Temp,{recursive:true,force:true});
  if(v16Temp)await rm(v16Temp,{recursive:true,force:true});
  if(v17Temp)await rm(v17Temp,{recursive:true,force:true});
+ if(v18Temp)await rm(v18Temp,{recursive:true,force:true});
 }
