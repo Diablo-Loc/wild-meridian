@@ -59,12 +59,10 @@ export function spruceGeometry(level, seed = 72, mature = false) {
      const wingL=point(a,B*.50,y+stagger-.026,U*1.89);
      const wingR=point(a,B*.68,y+stagger-.045,-U*1.66);
      const spray=point(a,B,lengthEnd+stagger-sag*1.32,U*.14);
-     const hanging=point(a,B*.71,y+stagger-.056,U*.28);
      fan(join,wingL,spine,underside,near,tip);
      fan(join,spine,wingR,underside,tip,near);
      fan(spine,wingL,spray,near,shootShade,shootTip);
      fan(spine,spray,wingR,near,shootTip,near);
-     fan(spine,spray,hanging,near,shootTip,underside);
     }else{
      const base=point(a,.012,y+.008),end=point(a,len*1.12,lengthEnd-sag);
      const le=point(a,len*.62,y-.022,w*1.63),ri=point(a,len*.54,y-.031,-w*1.39);
