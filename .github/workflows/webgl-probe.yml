@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering]
-    # All thirteen jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth]
+    # All fourteen jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -67,6 +67,8 @@ jobs:
             xvfb-run -a node tools/alder-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = road-weathering ]; then
             xvfb-run -a node tools/road-weathering-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = regrowth ]; then
+            xvfb-run -a node tools/regrowth-qa.mjs
           else
             xvfb-run -a node tools/browser-qa.mjs
           fi
