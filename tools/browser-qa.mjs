@@ -1314,7 +1314,9 @@ try {
    await page.keyboard.press("KeyM");
    await page.locator('#weatherSelect').selectOption(value);
    await page.locator('#close').click();
-   await page.locator('#game[data-drawn="webgl"][data-qa-mist="'+amount+'"]').waitFor({timeout:8000});
+   // The transition uses a capped simulation delta. Software WebGL can take
+   // longer in wall time to render the same number of transition frames.
+   await page.locator('#game[data-drawn="webgl"][data-qa-mist="'+amount+'"]').waitFor({timeout:20000});
    assert.equal(await scene.getAttribute('data-qa-x'),location);
    return await sampleFrame();
   }
@@ -1405,7 +1407,10 @@ try {
  if(runGameplay){
  // Audio can be verified even if the runner lacks WebGL.
  await page.goto(url+'/?renderer=relief');
+ // Do not click the parsed HTML before the module installs event handlers.
+ await page.locator('#game[data-renderer="canvas"]').waitFor({timeout:15000});
  await page.locator('#menuBtn').click();
+ await page.locator('#journal[open]').waitFor({timeout:10000});
  const audioButton=page.locator('#ambienceToggle');
  assert.equal(await audioButton.getAttribute('aria-pressed'),'false');
  assert.equal(await page.evaluate(()=>window.wmAudioContexts.length),0);
