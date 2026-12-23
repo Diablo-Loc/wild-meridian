@@ -93,6 +93,7 @@ try{
  await page.route('**/road-weathering.mjs',block);
  await page.route('**/regrowth.mjs',block);
  await page.route('**/limestone-ledges.mjs',block);
+ await page.route('**/woodland-fringe.mjs',block);
  for(const view of ['pass-forest']){
   if(oldCamera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view);
