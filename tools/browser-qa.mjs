@@ -1271,7 +1271,10 @@ try {
   assert.ok(Math.abs(apronEnd.foot-apronEnd.ground-.08)<.02,'walking on apron changed footing');
   console.log('PASS reached compacted pull-off on foot without changing terrain height');
   await page.goto(url+'/?qa=1');
+  // Wait for a real frame: a visible intro may precede module initialization.
+  await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:30000});
   await page.locator('#start').click();
+  await page.locator('#intro').waitFor({state:'hidden'});
   await page.locator('#menuBtn').click();
   await page.locator('#skySelect').selectOption('1');
   await page.locator('#stops').getByRole('button',{name:'Bến Sương',exact:true}).click();
@@ -1329,7 +1332,10 @@ try {
   assert.ok(restoredDelta<1.5,'clear weather did not restore the same camera frame');
   console.log('PASS optional mist changes the real frame and clears without moving the player');
   await page.goto(url+'/?qa=1');
+  // Wait for a real frame: a visible intro may precede module initialization.
+  await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:30000});
   await page.locator('#start').click();
+  await page.locator('#intro').waitFor({state:'hidden'});
   await page.locator('#vehicle').click();
   await page.locator('#game[data-qa-mode="drive"][data-drawn="webgl"]').waitFor({timeout:12000});
   const original=await page.locator('#game').getAttribute('data-qa-z');
