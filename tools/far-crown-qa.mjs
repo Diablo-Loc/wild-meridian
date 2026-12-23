@@ -76,6 +76,7 @@ try{
  }
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  const block=route=>route.abort();
+ await page.route('**/pass-understory.mjs',block);
  await page.route('**/near-crown-shape.mjs',block);
  await page.route('**/pass-grove.mjs',block);
  for(const view of ['far-valley','drive','bay-north']){
