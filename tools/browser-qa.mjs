@@ -171,6 +171,7 @@ try {
   // forest fallback; the new near atlas is exercised independently below.
   const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort(),blockWoodland=route=>route.abort(),blockLayby=route=>route.abort();
   await page.route('**/pass-understory.mjs',route=>route.abort());
+  await page.route('**/near-root-flare.mjs',route=>route.abort());
   await page.route('**/near-crown-shape.mjs',route=>route.abort());
   await page.route('**/pass-grove.mjs',route=>route.abort());
   await page.route('**/photographic-far-spruce.mjs',route=>route.abort());

@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import { seedRand } from './world.mjs';
 import { surface } from './materials.mjs';
 import * as legacyBoughs from './photographic-spruce.mjs';
+const rootFlare=await import('./near-root-flare.mjs').catch(()=>null);
 const {photographicSpruce}=await import('./near-photographic-spruce.mjs').catch(()=>legacyBoughs);
 import {photographicMidSpruce,photographicMidMaterial,midBoughTexture} from './photographic-mid-spruce.mjs';
 
@@ -13,6 +14,7 @@ const tip = new T.Color(0x3d5741), wood = new T.Vector3(0,1,0);
 // collars and hanging branchlets leave irregular negative space in the crown.
 export function spruceGeometry(level, seed = 72, mature = false) {
  const rng = seedRand(seed), position = [], colors = [], woodPos = [], uv=[];
+ let rootNormals=null;
  const fan = (a,b,c,ca,cb,cc) => {
   position.push(...a,...b,...c); colors.push(ca.r,ca.g,ca.b,cb.r,cb.g,cb.b,cc.r,cc.g,cc.b);
  };
@@ -29,12 +31,19 @@ export function spruceGeometry(level, seed = 72, mature = false) {
   }
  };
  if(level===0){
+  if(rootFlare){
+   const stem=rootFlare.nearRootFlare(seed,mature);
+   woodPos.push(...stem.position);uv.push(...stem.uv);rootNormals=stem.normal;
+   // Keep the historical foliage RNG sequence and silhouette exactly.
+   for(let k=0;k<10;k++)rng();
+  }else{
   tube([0,-.016,0],[.005,.34,.002],.022,.012,8);
   tube([.005,.34,.002],[-.006,.71,.005],.012,.006,8);
   tube([-.006,.71,.005],[0,1.01,0],.006,.0009,8);
   for(let k=0;k<5;k++){
    const a=k*TAU/5+.36*rng();
    tube(point(a,.011,.033),point(a,.052+rng()*.038,-.009),.013,.001,5);
+  }
   }
  }
  const shootTip=new T.Color(0x52654a), shootShade=new T.Color(0x304635);
@@ -147,6 +156,7 @@ export function spruceGeometry(level, seed = 72, mature = false) {
   bark.setAttribute('position',new T.Float32BufferAttribute(woodPos,3));
   bark.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   bark.computeVertexNormals();
+  if(rootNormals)bark.attributes.normal.array.set(rootNormals);
  }
  return { foliage, bark };
 }
