@@ -37,6 +37,7 @@ const roadEdgeModule=await import('./road-edge-detail.mjs').catch(()=>null);
 const alpineRockModule=await import('./alpine-rock-detail.mjs').catch(()=>null);
 const meadowDriftModule=await import('./meadow-drift.mjs').catch(()=>null);
 const alderModule=await import('./alder-groves.mjs').catch(()=>null);
+const roadWeathering=await import('./road-weathering.mjs').catch(()=>null);
 const rand=seedRand(280720),color=new T.Color(),v=new T.Vector3(),q=new T.Quaternion(),axis=new T.Vector3(0,1,0),m=new T.Matrix4(),sz=new T.Vector3();
 const mat=(col)=>new T.MeshStandardMaterial({color:col,roughness:.94});function obj(geo,ma,x,y,z,g){let a=new T.Mesh(geo,ma);a.position.set(x,y,z);g.add(a);return a}
 // Use the same world coordinates at every LOD. The base mesh spends
@@ -83,6 +84,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  alpineRockModule?.sculptAlpineRidges(distantRidges.geometry);
  alpineRockModule?.applyAlpineRock(distantRidges.geometry,distantRidges.material,true);
  const roadMesh=addRoad(scene),contactShadow=wagonContact();
+ roadWeathering?.installRoadWeathering(roadMesh.material);
  let trees=[],rocks=[],posts=[],grass=[];const place=(x,z)=>{let y=terrain(x,z);if((x>roadX(z)+4&&x<roadX(z)+36&&Math.abs(z-stops[1].z)<29)||(x>roadX(z)+5&&Math.abs(z-635)<105&&x<roadX(z)+190)||y<WATER+2.1||Math.abs(x-roadX(z))<12||Math.abs(x-roadX(z))<24&&Math.abs(z-635)<22)return;let k=fb(x/280+17,z/280),h=(6+rand()*10)*(k+.55),r=rand()*6.28;if(k<.34||rand()<.12)return;trees.push([x,y-.45,z,h,r,h,.75+.35*rand()])};
  for(let i=0;i<9600;i++)place((rand()*2-1)*HALF,(rand()*2-1)*HALF);for(let i=0;i<1400;i++){let z=(rand()*2-1)*2100;place(roadX(z)+(rand()<.5?-1:1)*(12+rand()*126),z)}
  if(forestedValley)trees=trees.filter(([x,base,z])=>{
