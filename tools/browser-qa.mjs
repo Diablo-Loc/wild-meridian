@@ -179,6 +179,7 @@ try {
   await page.route('**/alder-groves.mjs',route=>route.abort());
   await page.route('**/road-weathering.mjs',route=>route.abort());
  await page.route('**/regrowth.mjs',route=>route.abort());
+ await page.route('**/limestone-ledges.mjs',route=>route.abort());
   await page.route('**/near-crown-shape.mjs',route=>route.abort());
   await page.route('**/pass-grove.mjs',route=>route.abort());
   await page.route('**/photographic-far-spruce.mjs',route=>route.abort());
