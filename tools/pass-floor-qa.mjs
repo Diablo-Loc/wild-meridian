@@ -80,6 +80,7 @@ try{
  await page.route('**/near-root-flare.mjs',block);
  await page.route('**/near-leaf-light.mjs',block);
  await page.route('**/road-edge-detail.mjs',block);
+ await page.route('**/alpine-rock-detail.mjs',block);
  for(const view of ['pass-forest','far-valley']){
   if(oldCamera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view);
