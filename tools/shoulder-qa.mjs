@@ -41,6 +41,7 @@ try{
  page.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status/i.test(m.text()))errors.push(m.text().slice(0,500))});
  await page.route('**/pass-understory.mjs',route=>route.abort());
  await page.route('**/near-root-flare.mjs',route=>route.abort());
+ await page.route('**/near-leaf-light.mjs',route=>route.abort());
  await page.route('**/near-crown-shape.mjs',route=>route.abort());
  await page.route('**/pass-grove.mjs',route=>route.abort());
  await page.route('**/photographic-far-spruce.mjs',route=>route.abort());

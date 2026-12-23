@@ -4,6 +4,7 @@ import {seedRand} from './world.mjs';
 // v22 source is kept byte-for-byte for the reproducible distant crown bake.
 // This independent near-only geometry is selected as an atomic optional module.
 import * as shape from './near-crown-shape.mjs';
+const leafLight=await import('./near-leaf-light.mjs').catch(()=>null);
 const atlas=new URL('./media/fir/boughs.webp',import.meta.url);
 const TAU=2*Math.PI,UP=new T.Vector3(0,1,0);
 // Every photosourced card is a separate, curved branch in local 3-D space.
@@ -84,6 +85,7 @@ export function photographicSpruce(seed=72,mature=false){
 export function photographicBoughMaterial({loadTexture}={}){
  const material=new T.MeshStandardMaterial({name:'CC0 photographic conifer boughs',
   vertexColors:true,side:T.DoubleSide,roughness:.91,alphaTest:shape?.nearCrownAlpha??.37,alphaToCoverage:true,color:0xf0f1e5});
+ leafLight?.installNearLeafLight(material);
  let state='idle',attempt;
  function load(){
   if(attempt)return attempt;

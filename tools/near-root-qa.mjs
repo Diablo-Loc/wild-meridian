@@ -85,6 +85,7 @@ try{
   await route.fulfill({response,body:body.replace(mark,'z=615;x=roadX(z)-29;yaw=heading(x,z,roadX(610)-63,610);pitch=-.13;')});
  });
  const block=route=>route.abort();
+ await page.route('**/near-leaf-light.mjs',block);
  for(const view of ['pass-forest']){
   if(oldCamera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view);

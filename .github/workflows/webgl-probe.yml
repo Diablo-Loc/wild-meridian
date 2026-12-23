@@ -2,7 +2,7 @@ name: One-off browser QA
 on:
   push:
     branches: [environment/braies-pass]
-    paths: [.github/workflows/webgl-probe.yml, tools/browser-qa.mjs, dist/world.mjs, dist/headwall-material.mjs, dist/landscape.mjs, dist/lakeside-trail.mjs, dist/shore-deposits.mjs, dist/descent-woodland.mjs, dist/forest.mjs, dist/road-surface.mjs, dist/road.mjs, dist/road-verge.mjs, dist/spruce-needles.mjs, dist/spruce-boughs.mjs, dist/game.mjs, dist/fir.mjs, dist/fir-branch-fill.mjs, dist/valley-forest.mjs, dist/wet-meadow.mjs, dist/vehicle.mjs, dist/vehicle-detail.mjs, dist/vehicle-paint.mjs, dist/ground-detail.mjs, dist/meadow-floor.mjs, dist/meadow-carpet.mjs, dist/photographic-spruce.mjs, dist/photographic-mid-spruce.mjs, dist/media/fir/boughs.webp, dist/media/fir/boughs-mid.png, dist/headwall-photo.mjs, dist/media/headwall/cliff-photo.png, dist/road-furniture.mjs, dist/visual-check.mjs, dist/media/road/scenic-signs.webp, dist/woodland-shade.mjs, dist/woodland-shadow-raster.mjs, dist/woodland-shadow-worker.mjs, dist/layby.mjs, dist/media/layby/*.png, dist/shoulder-blend.mjs, tools/shoulder-qa.mjs, dist/photographic-far-spruce.mjs, dist/media/fir/far-crowns.png, tools/far-crown-qa.mjs, dist/pass-grove.mjs, dist/near-crown-shape.mjs, dist/near-photographic-spruce.mjs, tools/near-crown-qa.mjs, dist/pass-understory.mjs, tools/pass-floor-qa.mjs, dist/near-root-flare.mjs, tools/near-root-qa.mjs]
+    paths: ['dist/**', 'tools/**', 'tests/**', '.github/workflows/webgl-probe.yml']
 permissions:
   contents: read
 jobs:
@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root]
-    # All seven jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf]
+    # All eight jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -55,6 +55,8 @@ jobs:
             xvfb-run -a node tools/pass-floor-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = near-root ]; then
             xvfb-run -a node tools/near-root-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = near-leaf ]; then
+            xvfb-run -a node tools/near-leaf-qa.mjs
           else
             xvfb-run -a node tools/browser-qa.mjs
           fi
