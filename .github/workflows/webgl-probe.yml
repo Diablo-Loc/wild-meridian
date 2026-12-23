@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf]
-    # All eight jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge]
+    # All nine jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -57,6 +57,8 @@ jobs:
             xvfb-run -a node tools/near-root-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = near-leaf ]; then
             xvfb-run -a node tools/near-leaf-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = road-edge ]; then
+            xvfb-run -a node tools/road-edge-qa.mjs
           else
             xvfb-run -a node tools/browser-qa.mjs
           fi
