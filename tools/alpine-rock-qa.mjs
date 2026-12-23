@@ -80,6 +80,7 @@ try{
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  const block=route=>route.abort();
  await page.route('**/meadow-drift.mjs',block);
+ await page.route('**/alder-groves.mjs',block);
  for(const view of ['bay-west','road-edge']){
   if(oldCamera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view,'/',true);

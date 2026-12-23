@@ -45,6 +45,7 @@ try{
  await page.route('**/road-edge-detail.mjs',route=>route.abort());
  await page.route('**/alpine-rock-detail.mjs',route=>route.abort());
  await page.route('**/meadow-drift.mjs',route=>route.abort());
+ await page.route('**/alder-groves.mjs',route=>route.abort());
  await page.route('**/near-crown-shape.mjs',route=>route.abort());
  await page.route('**/pass-grove.mjs',route=>route.abort());
  await page.route('**/photographic-far-spruce.mjs',route=>route.abort());

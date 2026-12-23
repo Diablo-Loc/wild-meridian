@@ -82,6 +82,7 @@ try{
  await page.route('**/road-edge-detail.mjs',block);
  await page.route('**/alpine-rock-detail.mjs',block);
  await page.route('**/meadow-drift.mjs',block);
+ await page.route('**/alder-groves.mjs',block);
  await page.route('**/near-crown-shape.mjs',block);
  await page.route('**/pass-grove.mjs',block);
  for(const view of ['far-valley','drive','bay-north']){
