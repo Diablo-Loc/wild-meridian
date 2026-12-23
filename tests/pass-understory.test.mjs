@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.min.js';
 import {roadX} from '../dist/world.mjs';
 import {plantPassGrove} from '../dist/pass-grove.mjs';
-import {passUnderstory,passFloorMap,floorWidth,floorHeight,createPassUnderstory} from '../dist/pass-understory.mjs';
+import {passUnderstory,passFloorMap,floorWidth,floorHeight,createPassUnderstory,dwarfShrubGeometry} from '../dist/pass-understory.mjs';
 const surface=(x,z)=>85+Math.sin(x*.005)*2+Math.cos(z*.012);
 const trees=plantPassGrove(surface,[],[]);
 test('pass forest floor is anchored under real crowns, nonstacking, dry and excludes the road',()=>{
@@ -43,4 +43,12 @@ test('bounded three-batch floor detail is hidden outside the pass; ground shader
  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
  mat.onBeforeCompile(shader);assert.ok(shader.fragmentShader.includes('// previous')&&shader.fragmentShader.includes('wmDuffPhoto'));
  assert.equal(shader.uniforms.wmPassFloor.value.image.width,384);
+});
+
+test('low shrub has rooted six-way sprigs within the old 72-face rosette budget',()=>{
+ const g=dwarfShrubGeometry(),b=dwarfShrubGeometry();assert.equal(g.attributes.position.count/3,72);
+ assert.deepEqual(g.attributes.position.array,b.attributes.position.array);
+ g.computeBoundingBox();assert.ok(g.boundingBox.min.y>=0&&g.boundingBox.min.y<.012);
+ assert.ok(g.boundingBox.max.y<.45&&g.boundingBox.max.y>.21);
+ assert.ok(g.attributes.normal.array.every(Number.isFinite));
 });
