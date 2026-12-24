@@ -57,8 +57,8 @@ export function decodeMatureFir(buffer){
  if(g.boundingBox.min.y<-.1||g.boundingBox.max.y<.98||g.boundingBox.max.y>1.02){g.dispose();throw Error('Invalid mature fir height');}
  return g;
 }
-export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch,extension=null,now=()=>performance.now(),loadMiddle=typeof document!=='undefined'}={}){
- const candidates=trees.filter(eligible);let selection=new Set(),detailed=new Set(),state='idle',mesh=null,middle=null,middlePromise=null,middleAttempts=0,middleRetryAt=0,middleState='idle',wantsMiddle=false,loading=null,lastMiddle=null,lastX=Infinity,lastZ=Infinity,lastExtensionReady=null,attempts=0,retryAt=0;
+export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch,extension=null,stand=null,now=()=>performance.now(),loadMiddle=typeof document!=='undefined'}={}){
+ const candidates=trees.filter(eligible);let lastStandReady=false,selection=new Set(),detailed=new Set(),state='idle',mesh=null,middle=null,middlePromise=null,middleAttempts=0,middleRetryAt=0,middleState='idle',wantsMiddle=false,loading=null,lastMiddle=null,lastX=Infinity,lastZ=Infinity,lastExtensionReady=null,attempts=0,retryAt=0;
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),col=new T.Color();
  function loadMid(){
@@ -102,12 +102,15 @@ export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.
   wantsMiddle=inPass;const inExtension=!inPass&&extension?.active(x,z);
   if((state==='idle'||state==='fallback')&&((inPass&&candidates.length)||(inExtension&&extension.trees.length)))load();
   if(inPass&&state==='ready')loadMid();
+  if(inPass&&middle)stand?.load();
+  const standReady=stand?.state==='ready';
   const extensionReady=!!inExtension&&extension.ready;
-  if(!mesh||lastMiddle===middle&&lastExtensionReady===extensionReady&&Math.hypot(x-lastX,z-lastZ)<4)return false;
-  const middleChanged=lastMiddle!==middle;lastMiddle=middle;lastExtensionReady=extensionReady;
+  if(!mesh||lastMiddle===middle&&lastStandReady===standReady&&lastExtensionReady===extensionReady&&Math.hypot(x-lastX,z-lastZ)<4)return false;
+  const middleChanged=lastMiddle!==middle||lastStandReady!==standReady;lastStandReady=standReady;lastMiddle=middle;lastExtensionReady=extensionReady;
   lastX=x;lastZ=z;const next=inExtension?extension.select(x,z,selection):selectMatureFirs(candidates,x,z,selection);
   const nextDetail=middle&&inPass?selectDetailFirs(next,x,z,detailed):next;
-  if(!middleChanged&&next.size===selection.size&&[...next].every(t=>selection.has(t))&&nextDetail.size===detailed.size&&[...nextDetail].every(t=>detailed.has(t)))return false;
+  const standChanged=stand?.update(inPass?x:Infinity,inPass?z:Infinity,inPass?next:new Set(),inPass?nextDetail:new Set());
+  if(!standChanged&&!middleChanged&&next.size===selection.size&&[...next].every(t=>selection.has(t))&&nextDetail.size===detailed.size&&[...nextDetail].every(t=>detailed.has(t)))return false;
   selection=next;detailed=nextDetail;
   function fill(batch,set){
    let i=0;
@@ -116,10 +119,10 @@ export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.
    }
    batch.count=i;batch.visible=i>0;batch.instanceMatrix.needsUpdate=true;if(batch.instanceColor)batch.instanceColor.needsUpdate=true;if(i)batch.computeBoundingSphere();
   }
-  fill(mesh,nextDetail);if(middle)fill(middle,[...next].filter(t=>!nextDetail.has(t)));return true;
+  fill(mesh,[...nextDetail].filter(t=>!stand?.selected.has(t)));if(middle)fill(middle,[...next].filter(t=>!nextDetail.has(t)&&!stand?.selected.has(t)));return true;
 
  }
- return {update,get selected(){return selection},get state(){return state},get count(){return selection.size},get triangles(){return (mesh?mesh.count*mesh.geometry.index.count/3:0)+(middle?middle.count*middle.geometry.index.count/3:0)},get detailCount(){return detailed.size},get middleCount(){return middle?.count??0},get middleState(){return middleState}};
+ return {update,get selected(){return selection},get state(){return state},get count(){return selection.size},get triangles(){return (stand?.closeTriangles??0)+(mesh?mesh.count*mesh.geometry.index.count/3:0)+(middle?middle.count*middle.geometry.index.count/3:0)},get detailCount(){return detailed.size},get middleCount(){return middle?selection.size-detailed.size:0},get middleState(){return middleState}};
 }
 
 // An actual forest-soil layer: dark exposed mineral soil and dry pine needles,

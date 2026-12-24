@@ -31,6 +31,9 @@ try{
  const pass=v=>['pass-ground-feedback','pass-feedback','cloud-study','pass-forest','pass-293'].includes(v);
  async function capture(view,kind,t=14){
   console.log('Loading real scene',view,kind,t);const p=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1}),errors=[];
+  // Reproduce the v45 rendering/performance milestone. New mixed species are
+  // checked against exact v45 at all forest poses in montane-stand-qa.
+  await p.route('**/montane-stand.mjs',route=>route.abort());
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid|too many/i.test(m.text()))errors.push(m.text().slice(0,1400));});
   try{
    const base=kind==='v44'?'/v44/':'/';await p.goto(url+base+'?qa=1&view='+view+'&graphics='+(high(view)?'high':'balanced')+'&worldTime='+t,{timeout:90000,waitUntil:'domcontentloaded'});

@@ -1,0 +1,56 @@
+// Permanent species and age variation on the original planting coordinates.
+import * as T from './vendor/three.module.min.js';
+import {roadX,fb,smooth} from './world.mjs';
+import {decodeMatureFir} from './mature-fir.mjs';
+const base=new URL('./media/montane-stand/',import.meta.url),old=new URL('../mature-fir/',base);
+const MAX=196,kinds=['fir','pine'],levels=['near','mid'];
+export const standEligible=t=>{const d=roadX(t[2])-t[0];return d>10&&d<202&&t[2]>467&&t[2]<747&&(t[5]??t[3])>=7.8;};
+function hash(x,z){const n=Math.sin(x*43.29+z*23.37)*7234.893;return n-Math.floor(n);}
+export function standForm(t){const [x,,z,w,,h=w]=t,d=roadX(z)-x,p=hash(x,z),v=fb(x*.037+70,z*.035-48);// Keep stepped young and intermediate firs in the low crown layer.
+ const oldChance=.22+.50*(1-smooth(11,20,h));if(h<12||p<oldChance)return null;
+ const pine=p+.44*(v-.5)+.14*smooth(15,26,h)+.075*(1-smooth(16,92,d))>.77;
+ return {kind:pine?'pine':'fir',width:(pine?1.09:1.02)+.18*hash(z,x),height:(pine?1.025:.98)+.09*hash(x+4,z),tint:.94+.12*hash(x-4,z)};}
+export function standPicks(trees,x,z,prev=new Set()){if(z<465||z>749||Math.abs(x-roadX(z))>194)return [];
+ return trees.map(t=>[t,Math.hypot(x-t[0],z-t[2])-(prev.has(t)?7:0)]).filter(p=>p[1]<158).sort((a,b)=>a[1]-b[1]).slice(0,MAX).map(p=>p[0]);}
+export function decodeStandMesh(buf){const g=decodeMatureFir(buf),keys=new Uint8Array(g.attributes.position.count),seen=new Uint8Array(keys.length);
+ for(const {start,count,materialIndex}of g.groups)for(let j=start;j<start+count;j++){const i=g.index.array[j];if(seen[i]&&keys[i]!==materialIndex){g.dispose();throw Error('mixed bone / needle vertex');}keys[i]=materialIndex;seen[i]=1;}
+ g.setAttribute('wmPart',new T.Uint8BufferAttribute(keys,1,false));g.clearGroups();return g;}
+function material(bark,trunk,leaves,norm){const mat=new T.MeshStandardMaterial({map:bark,roughness:.98,metalness:0,alphaTest:.29,alphaToCoverage:true,side:T.DoubleSide,...(norm?{normalMap:norm,normalScale:new T.Vector2(.60,.60)}:{})});
+ mat.onBeforeCompile=sh=>{sh.uniforms.wmTrunk={value:trunk};sh.uniforms.wmNeedles={value:leaves};
+ sh.vertexShader='attribute float wmPart; varying float vWmPart;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWmPart=wmPart;');
+ sh.fragmentShader='varying float vWmPart; uniform sampler2D wmTrunk,wmNeedles;\n'+sh.fragmentShader.replace('#include <map_fragment>','diffuseColor *= vWmPart<.5 ? texture2D(map,vMapUv) : vWmPart<1.5 ? texture2D(wmTrunk,vMapUv) : texture2D(wmNeedles,vMapUv)*vec4(.72,1.20,1.04,1.);').replace('#include <normal_fragment_maps>','if(vWmPart>.5 && vWmPart<1.5){\n#include <normal_fragment_maps>\n}').replace('#include <opaque_fragment>','if(vWmPart>1.5){outgoingLight-=.93*(reflectedLight.directSpecular+reflectedLight.indirectSpecular); float l=max(.001,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))); float e=dot(outgoingLight,vec3(.2126,.7152,.0722))/l; outgoingLight=mix(diffuseColor.rgb*min(1.55,e),outgoingLight,.30);}\n#include <opaque_fragment>');};
+ mat.customProgramCacheKey=()=>'montane-scan-v1-'+!!norm;return mat;}
+// The regular shadow material sees a single bark map. Discard empty needle
+// texels using the source atlas exactly as the colour shader does, so fixed
+// bough projections never cast opaque cardboard rectangles on the ground.
+export function cutoutStandDepth(bark,needles){
+ const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:bark,alphaTest:.29,side:T.DoubleSide});
+ depth.onBeforeCompile=sh=>{
+  sh.uniforms.wmDepthNeedles={value:needles};
+  sh.vertexShader='attribute float wmPart; varying float vWmDepthPart;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWmDepthPart=wmPart;');
+  sh.fragmentShader='varying float vWmDepthPart; uniform sampler2D wmDepthNeedles;\n'+sh.fragmentShader.replace('#include <map_fragment>','if(vWmDepthPart>1.5)diffuseColor.a*=texture2D(wmDepthNeedles,vMapUv).a;');
+ };depth.customProgramCacheKey=()=>'montane-leaf-cutout-depth-v1';return depth;
+}
+export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now()}={}){
+ const forms=new Map(trees.filter(standEligible).map(t=>[t,standForm(t)]).filter(p=>p[1])),candidates=[...forms.keys()];
+ const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),col=new T.Color(),up=new T.Vector3(0,1,0),batches=new Map();
+ let selected=new Set(),state='idle',attempts=0,retryAt=0,closeTriangles=0,total=0,counts=[0,0,0,0];const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
+ function load(){if(state==='ready'||state==='loading'||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined')||!candidates.length)return;
+  state='loading';attempts++;const assets={};for(const k of kinds)for(const l of levels)assets[k+'-'+l+'Geom']=[k+'-'+l+'.bin',true];
+  Object.assign(assets,{firBark:['bark.webp',false,old],firTrunk:['fir-trunk.webp'],firNorm:['fir-normal.webp'],pineBark:['pine-bark.webp'],pineTrunk:['trunk.webp',false,old],pineNorm:['pine-normal.webp'],firNear:['twigs.webp',false,old],firMid:['fir-mid.webp'],pineNear:['pine-near.webp'],pineMid:['pine-mid.webp']});
+  const tasks=Object.entries(assets).map(async([key,[name,isGeo,dir=base]])=>{const u=new URL(name,dir);if(isGeo){const r=await fetchFn(u,{mode:'same-origin',signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error('missing stand mesh');return [key,decodeStandMesh(await r.arrayBuffer())];}
+   let timer,expired=false,t;try{t=await Promise.race([Promise.resolve().then(()=>loader(u)).then(tex=>{if(expired){tex.dispose();throw Error('stale texture');}return tex;}),new Promise((_,reject)=>timer=setTimeout(()=>{expired=true;reject(Error('texture timeout'));},60000))]);}finally{clearTimeout(timer);}
+   t.colorSpace=key.endsWith('Norm')?T.NoColorSpace:T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;return [key,t];});
+  Promise.allSettled(tasks).then(rows=>{if(rows.some(r=>r.status==='rejected')){for(const r of rows)if(r.status==='fulfilled')r.value[1].dispose();state='fallback';retryAt=now()+1800;return;}
+   const a=Object.fromEntries(rows.map(r=>r.value));for(const k of kinds)for(const l of levels){const tag=k+'-'+l,mat=material(a[k+'Bark'],a[k+'Trunk'],a[k+(l==='near'?'Near':'Mid')],l==='near'?a[k+'Norm']:null);const mesh=new T.InstancedMesh(a[tag+'Geom'],mat,MAX);mesh.name='Montane '+tag;if(l==='near'){mesh.userData.localShadowCaster=true;mesh.userData.localShadowReceiver=true;mesh.customDepthMaterial=cutoutStandDepth(a[k+'Bark'],a[k+'Near']);}mesh.visible=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);batches.set(tag,mesh);}state='ready';});
+ }
+ function update(x,z,near,detail){
+  if(state!=='ready')return false;const next=new Set(standPicks(candidates,x,z,selected)),lists=new Map([...batches.keys()].map(k=>[k,[]]));closeTriangles=0;total=0;
+  for(const t of near)if(forms.has(t)&&next.size<MAX)next.add(t);
+  for(const t of next){const k=forms.get(t).kind+'-'+(detail.has(t)?'near':'mid');lists.get(k).push(t);const n=batches.get(k).geometry.index.count/3;if(near.has(t))closeTriangles+=n;total+=n;}
+  let changed=next.size!==selected.size||[...next].some(t=>!selected.has(t));selected=next;counts=[];
+  for(const [key,arr]of lists){const mesh=batches.get(key);counts.push(arr.length);if(mesh.count!==arr.length)changed=true;mesh.count=arr.length;mesh.visible=!!arr.length;
+   for(let i=0;i<arr.length;i++){const t=arr[i],[x,y,z,w,a,h=w,tint=1]=t,form=forms.get(t),width=w*form.width;q.setFromAxisAngle(up,a);mesh.setMatrixAt(i,m.compose(p.set(x,y-.045,z),q,s.set(width,h*form.height,width)));const c=tint*form.tint;mesh.setColorAt(i,col.setRGB(c,c,c));}
+   if(arr.length){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();}}
+  return changed;}
+ return {load,update,get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}

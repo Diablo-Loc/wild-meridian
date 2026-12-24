@@ -66,3 +66,6 @@ Source and output SHA-256 are recorded in `dist/media/living-flora-lod/provenanc
 The six nearest mature fir specimens retain the detailed Fir Tree 01 B
 mesh; nine additional specimens use the already attributed
 `dist/media/descent-canopy` spatial bough-volume LOD.
+
+### Đèo Gió · mixed mature stand
+Poly Haven [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) and [Pine Tree 01](https://polyhaven.com/a/pine_tree_01), modeled by Rico Cilliers and photographed by Rob Tuytel. [CC0 1.0](https://polyhaven.com/license). The original C fir and B pine, their trunk normal/colour photographs, original branch skeletons and needle arrangements were reduced locally. Runtime assets contain no web requests to Poly Haven. Exact input and derivative hashes and offline source objects are in `dist/media/montane-stand/provenance.json`.
