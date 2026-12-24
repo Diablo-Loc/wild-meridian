@@ -1,0 +1,21 @@
+{
+  "source": "https://polyhaven.com/a/fir_tree_01",
+  "license": "CC0 1.0 Universal",
+  "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+  ],
+  "derivation": "Fixed volumetric bough clusters and solid trunk from project-packed fir_tree_01_b_LOD2; no new source.",
+  "inputs": {
+    "tree.bin": "317cfc84ec9496d18899387edecdbd5b6575ac15e72d0a3d6d3756cdfad29f27",
+    "bark.webp": "c44a0c700389b34baecd588bdf714f55f8bcf853f61ff7b95d57585d1ecaf33a",
+    "trunk.webp": "ef0604f9e34d48396f7710a92c8584035e127107fc83c245cfe030b6b96f8f25",
+    "twigs.webp": "1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2"
+  },
+  "outputs": {
+    "bough-volume.bin": "27955eed7990dd7a661fb011bb3cfca603f8595121663a5d32cbdab2942ca5c1",
+    "bough-volume.webp": "4bcc90f5b90dcc1cbebe3f11ae36f4967cdbe2ea540400b607ad0b09b77b0c72"
+  },
+  "fixed_bough_projections": 120,
+  "triangles": 384
+}

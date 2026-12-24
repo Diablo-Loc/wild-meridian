@@ -52,8 +52,8 @@ export function decodeMatureFir(buffer){
  if(g.boundingBox.min.y<-.1||g.boundingBox.max.y<.98||g.boundingBox.max.y>1.02){g.dispose();throw Error('Invalid mature fir height');}
  return g;
 }
-export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch}={}){
- const candidates=trees.filter(eligible);let selection=new Set(),state='idle',mesh=null,loading=null,lastX=Infinity,lastZ=Infinity;
+export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch,extension=null}={}){
+ const candidates=trees.filter(eligible);let selection=new Set(),state='idle',mesh=null,loading=null,lastX=Infinity,lastZ=Infinity,lastExtensionReady=null;
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),col=new T.Color();
  function load(){
@@ -75,9 +75,12 @@ export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.
  }
  function update(x,z){
   const inPass=z>=470&&z<=735&&Math.abs(x-roadX(z))<=160;
-  if(inPass&&state==='idle'&&candidates.length)load();
-  if(!mesh||Math.hypot(x-lastX,z-lastZ)<4)return false;
-  lastX=x;lastZ=z;const next=selectMatureFirs(candidates,x,z,selection);
+  const inExtension=!inPass&&extension?.active(x,z);
+  if(state==='idle'&&((inPass&&candidates.length)||(inExtension&&extension.trees.length)))load();
+  const extensionReady=!!inExtension&&extension.ready;
+  if(!mesh||lastExtensionReady===extensionReady&&Math.hypot(x-lastX,z-lastZ)<4)return false;
+  lastExtensionReady=extensionReady;
+  lastX=x;lastZ=z;const next=inExtension?extension.select(x,z,selection):selectMatureFirs(candidates,x,z,selection);
   if(next.size===selection.size&&[...next].every(t=>selection.has(t)))return false;
   selection=next;let i=0;
   for(const [x,y,z,h,r,sy=h,tint=1] of next){

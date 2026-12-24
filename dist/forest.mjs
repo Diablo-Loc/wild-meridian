@@ -173,8 +173,8 @@ export function spruceLevel(distance,last=-1) {
 // that cell. Compact the two existing instanced meshes when a near cell
 // straddles the individual tree cutoff. No added geometry or asset.
 export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
-export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,midUpgrade=null,farCrowns=true}={}) {
- const specimen=matureFir?.createMatureFirTier(scene,trees)??null;
+export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,midUpgrade=null,farCrowns=true,descentCanopy=null}={}) {
+ const specimen=matureFir?.createMatureFirTier(scene,trees,{extension:descentCanopy?.extension})??null;
  const cells = new Map(), districts = new Map(),passBudget=trees.some(t=>t[7]==='pass-extra');
  for(const tree of trees){
   const ix=Math.floor(tree[0]/CELL), iz=Math.floor(tree[2]/CELL);
@@ -209,7 +209,7 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
  }
  function split(cell,x,z,near){
   const next=cell.trees.map((tree,i)=>{
-   if(specimen?.selected.has(tree))return 2;
+   if(specimen?.selected.has(tree)||descentCanopy?.hidden.has(tree))return 2;
    const [X,,Z]=tree,distance=Math.hypot(X-x,Z-z),last=cell.detailed?.[i]===true;
    // New dense pass stands retain the original detailed forest budget:
    // only the very nearest new specimens use the expensive close tier.
@@ -300,7 +300,9 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
  }
  function update(x,z) {
   applyPhoto();applyFar();
-  const changed=specimen?.update(x,z);
+  const nearChanged=specimen?.update(x,z);
+  const descentChanged=descentCanopy?.update(x,z,specimen?.selected);
+  const changed=nearChanged||descentChanged;
   if(!changed&&Math.hypot(x-lastX,z-lastZ)<7)return;
   lastX=x;lastZ=z;
   const dirty=new Set();

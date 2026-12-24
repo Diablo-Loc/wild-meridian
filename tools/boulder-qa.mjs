@@ -112,6 +112,8 @@ try{
  const block=route=>route.abort();
  await page.route('**/pass-apron.mjs',block);
  await page.route('**/mature-fir.mjs',block);
+ await page.route('**/descent-canopy.mjs',block);
+ await page.route('**/descent-soil.mjs',block);
  for(const view of ['shore-detail','shore','pass-feedback','bay-east','west-foot']){
   if(oldCamera&&oldCamera.visualChecks.includes(view))assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view,'/',true);

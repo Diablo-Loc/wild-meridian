@@ -125,7 +125,7 @@ export function createShoreFloor(scene,ground,rocks,material,path=lakeWalk()){
  const b=shoreFloorBounds(path),plants=shorePebbles(ground,rocks,path),meshes=[];
  const p=new T.Vector3(),s=new T.Vector3(),q=new T.Quaternion(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),color=new T.Color();
  const colors=[0xb4ab96,0x94968a,0x6d7772,0x99846c,0xb5b2a4].map(n=>new T.Color(n));
- let ready=false,lx=Infinity,lz=Infinity;
+ let ready=false,lx=Infinity,lz=Infinity,priorLift=null;
  const cap=1250,radius=33;
  function activate(){
   if(ready)return;
@@ -144,8 +144,9 @@ export function createShoreFloor(scene,ground,rocks,material,path=lakeWalk()){
   }
   ready=true;
  }
- function update(x,z){
-  if(!ready||Math.hypot(x-lx,z-lz)<2.7)return;
+ function update(x,z,lift=null){
+  if(!ready||(lift===priorLift&&Math.hypot(x-lx,z-lz)<2.7))return;
+  priorLift=lift;
   lx=x;lz=z;
   if(Math.hypot(x-b.x,z-b.z)>90){for(const mesh of meshes){mesh.count=0;mesh.visible=false;}return;}
   const groups=[[],[]];
@@ -156,7 +157,7 @@ export function createShoreFloor(scene,ground,rocks,material,path=lakeWalk()){
    mesh.count=Math.min(local.length,cap);mesh.visible=mesh.count>0;
    for(let i=0;i<mesh.count;i++){
     const [X,Y,Z,r,angle,h,stretch,wet,t]=local[i][1];
-    mesh.setMatrixAt(i,m.compose(p.set(X,Y,Z),q.setFromAxisAngle(up,angle),s.set(r,h,r*stretch)));
+    mesh.setMatrixAt(i,m.compose(p.set(X,Y+(lift?lift(X,Z):0),Z),q.setFromAxisAngle(up,angle),s.set(r,h,r*stretch)));
     color.copy(colors[Math.min(colors.length-1,Math.floor(t*colors.length))]).multiplyScalar((.84+.14*Math.sin(angle*5))*(1-.37*wet));
     mesh.setColorAt(i,color);
    }

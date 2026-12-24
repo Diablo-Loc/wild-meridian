@@ -113,6 +113,8 @@ try{
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  const block=route=>route.abort();
  await page.route('**/mature-fir.mjs',block);
+ await page.route('**/descent-canopy.mjs',block);
+ await page.route('**/descent-soil.mjs',block);
  for(const view of ['pass-feedback','pass-floor-close','drive','bay-east','west-foot']){
   if(oldCamera&&oldCamera.visualChecks.includes(view))assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view,'/',true);

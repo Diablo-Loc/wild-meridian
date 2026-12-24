@@ -7,6 +7,7 @@ export function createWoodlandShade(trees,positions,materials,{westernTrees=[]}=
  const pixels=new Uint8Array(fieldTexels*fieldTexels),map=new T.DataTexture(pixels,fieldTexels,fieldTexels,T.RedFormat,T.UnsignedByteType);
  map.minFilter=map.magFilter=T.LinearFilter;map.generateMipmaps=false;map.needsUpdate=true;
  const bounds={value:new T.Vector4(0,0,fieldSize,fieldSize)},strength={value:0};
+ let casterRevision=0,additionalCasters=null;
  let updates=0,lastCount=0,westernCandidates=0,desired=null,applied=null,inFlight=null,failed=false,worker=null,installed=false;
  if(typeof Worker==='undefined')return null;
  const close=()=>{failed=true;strength.value=0;worker?.terminate();worker=null;};
@@ -14,11 +15,11 @@ export function createWoodlandShade(trees,positions,materials,{westernTrees=[]}=
   try{
    worker=new Worker(new URL('./woodland-shadow-worker.mjs',import.meta.url),{type:'module'});
    worker.onerror=close;worker.onmessageerror=close;worker.onmessage=receive;
-   const ground=positions.slice();worker.postMessage({trees,ground,...(westernTrees.length?{westernTrees}:{})},[ground.buffer]);
+   const ground=positions.slice();worker.postMessage({trees,ground,...(additionalCasters?{additionalCasters}:{}),...(westernTrees.length?{westernTrees}:{})},[ground.buffer]);
   }catch{close();}
  }
  function different(a,b){
-  return !a||a.origin[0]!==b.origin[0]||a.origin[1]!==b.origin[1]||
+  return !a||a.casterRevision!==b.casterRevision||a.origin[0]!==b.origin[0]||a.origin[1]!==b.origin[1]||
    Math.hypot(...a.sun.map((v,i)=>v-b.sun[i]))>=.025;
  }
  function request(){
@@ -61,11 +62,11 @@ export function createWoodlandShade(trees,positions,materials,{westernTrees=[]}=
   material.needsUpdate=true;
  }
  }
- return {get updates(){return updates},get count(){return lastCount},get westernCandidates(){return westernCandidates},get origin(){return applied?.origin??[]},dispose:close,
+ return {addCasters(extra){if(additionalCasters||!extra?.length)return;additionalCasters=extra;casterRevision++;if(worker)worker.postMessage({additionalCasters});},get updates(){return updates},get count(){return lastCount},get westernCandidates(){return westernCandidates},get origin(){return applied?.origin??[]},dispose:close,
   update(x,z,dir,mist){
    const s=woodlandStrength(dir.y,mist);
    if(failed||s<.0001){strength.value=0;desired=null;return;}
-   const next={origin:fieldOrigin(x,z),sun:[dir.x,dir.y,dir.z]};
+   const next={casterRevision,origin:fieldOrigin(x,z),sun:[dir.x,dir.y,dir.z]};
    desired=next;request();
    // Hide old distant/incorrectly directed fields during an abrupt teleport
    // or time jump. Nearby streamed fields use the same world texel grid.
