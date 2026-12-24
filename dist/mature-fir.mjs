@@ -52,17 +52,17 @@ export function decodeMatureFir(buffer){
  if(g.boundingBox.min.y<-.1||g.boundingBox.max.y<.98||g.boundingBox.max.y>1.02){g.dispose();throw Error('Invalid mature fir height');}
  return g;
 }
-export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch,extension=null}={}){
- const candidates=trees.filter(eligible);let selection=new Set(),state='idle',mesh=null,loading=null,lastX=Infinity,lastZ=Infinity,lastExtensionReady=null;
+export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch,extension=null,now=()=>performance.now()}={}){
+ const candidates=trees.filter(eligible);let selection=new Set(),state='idle',mesh=null,loading=null,lastX=Infinity,lastZ=Infinity,lastExtensionReady=null,attempts=0,retryAt=0;
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),col=new T.Color();
  function load(){
-  if(loading||(!loadTexture&&typeof document==='undefined'))return;
-  state='loading';loading=Promise.allSettled([
-   fetchFn(new URL('tree.bin',base),{mode:'same-origin',signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw Error('Fir mesh unavailable');return r.arrayBuffer();}).then(decodeMatureFir),
+  if(loading||state==='ready'||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined'))return;
+  attempts++;state='loading';loading=Promise.allSettled([
+   Promise.resolve().then(()=>fetchFn(new URL('tree.bin',base),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Fir mesh unavailable');return r.arrayBuffer();}).then(decodeMatureFir),
    ...['bark.webp','trunk.webp','twigs.webp'].map(n=>loader(new URL(n,base)))
   ]).then(results=>{
-   if(results.some(r=>r.status!=='fulfilled')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();state='fallback';return;}
+   if(results.some(r=>r.status!=='fulfilled')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();state='fallback';loading=null;retryAt=now()+1800;return;}
    const [geometry,...maps]=results.map(r=>r.value);
    for(const tex of maps){tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=2;}
    const materials=maps.map((map,i)=>new T.MeshStandardMaterial({map,name:'Real fir '+i,roughness:.94,...(i===2?{alphaTest:.32,alphaToCoverage:true,side:T.DoubleSide,color:0xe5eadc}:{})}));
@@ -76,7 +76,7 @@ export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.
  function update(x,z){
   const inPass=z>=470&&z<=735&&Math.abs(x-roadX(z))<=160;
   const inExtension=!inPass&&extension?.active(x,z);
-  if(state==='idle'&&((inPass&&candidates.length)||(inExtension&&extension.trees.length)))load();
+  if((state==='idle'||state==='fallback')&&((inPass&&candidates.length)||(inExtension&&extension.trees.length)))load();
   const extensionReady=!!inExtension&&extension.ready;
   if(!mesh||lastExtensionReady===extensionReady&&Math.hypot(x-lastX,z-lastZ)<4)return false;
   lastExtensionReady=extensionReady;

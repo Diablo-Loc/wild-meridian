@@ -2,3 +2,5 @@
 @media(max-width:760px){.heading{display:none}.controls{bottom:13px;max-width:58%;gap:4px}.controls button{min-height:38px;background:#142a29dd}.live{bottom:118px}.controls kbd{display:none}.telemetry{top:72px}.intro{bottom:34px}}@media(pointer:fine) and (min-width:761px){.touch{display:none!important}}@media(max-height:520px){.intro{bottom:14px}.intro h1{font-size:3rem}.intro p{margin:.2rem 0 .4rem}.live{bottom:85px}.telemetry{top:65px}}
 
 .sound-setting{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin:.8rem 0}.sound-setting span{color:#d4decf;font-size:.9rem}.sound-setting button[aria-pressed=true]{border-color:#e3e0a3;color:#f4f0b8}.sound-setting button:disabled{opacity:.65;cursor:default}
+
+.detail-status{position:absolute;right:5vw;top:clamp(130px,15vh,200px);z-index:4;background:rgba(15,24,23,.78);padding:7px 12px;border-radius:8px;color:#f2efd9;font:600 .72rem/1.4 system-ui,sans-serif;max-width:60vw;pointer-events:none}.quiet .detail-status{display:none}

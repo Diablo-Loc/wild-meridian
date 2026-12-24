@@ -114,14 +114,14 @@ export function decodeBoughVolume(buffer){
 // Shares the game's single full-geometry CC0 fir tier; no duplicate fetch or
 // full model/material upload. The middle tier is fixed to the world in 3D,
 // not a player-facing whole-tree sprite.
-export function createDescentCanopy(scene,plan,{fetchFn=globalThis.fetch,loadTexture}={}){
- let mesh,state='idle',lastX=Infinity,lastZ=Infinity,nearPrev=null,selected=new Set(),hidden=new Set();
+export function createDescentCanopy(scene,plan,{fetchFn=globalThis.fetch,loadTexture,now=()=>performance.now()}={}){
+ let mesh,state='idle',lastX=Infinity,lastZ=Infinity,nearPrev=null,selected=new Set(),hidden=new Set(),attempts=0,retryAt=0;
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href)),p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),c=new T.Color();
  function load(){
-  if(state!=='idle'||(!loadTexture&&typeof document==='undefined'))return;
-  state='loading';
-  Promise.allSettled([Promise.resolve().then(()=>fetchFn(new URL('bough-volume.bin',assets),{mode:'same-origin',signal:AbortSignal.timeout(20000)})).then(r=>{if(!r.ok)throw Error('missing canopy');return r.arrayBuffer();}).then(decodeBoughVolume),Promise.resolve().then(()=>loader(new URL('bough-volume.webp',assets)))]).then(results=>{
-   if(results.some(r=>r.status!=='fulfilled')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();state='fallback';return;}
+  if((state!=='idle'&&state!=='fallback')||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined'))return;
+  attempts++;state='loading';
+  Promise.allSettled([Promise.resolve().then(()=>fetchFn(new URL('bough-volume.bin',assets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('missing canopy');return r.arrayBuffer();}).then(decodeBoughVolume),Promise.resolve().then(()=>loader(new URL('bough-volume.webp',assets)))]).then(results=>{
+   if(results.some(r=>r.status!=='fulfilled')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();state='fallback';retryAt=now()+1800;return;}
    const [g,map]=results.map(r=>r.value);map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;
    const mat=new T.MeshLambertMaterial({name:'Matte mature fir bough volumes',map,side:T.DoubleSide,alphaTest:.31,alphaToCoverage:true});
    // Diffuse-only clusters: solid PBR back faces with authored canopy normals
@@ -143,7 +143,7 @@ export function createDescentCanopy(scene,plan,{fetchFn=globalThis.fetch,loadTex
  }
  const extension={trees:plan.all,get ready(){return state==='ready'},active:descentActive,select:(x,z,prev)=>state==='ready'?rankDescent(plan.all,x,z,prev):new Set()};
  function update(x,z,near=new Set()){
-  if(descentActive(x,z)&&plan.all.length&&state==='idle')load();
+  if(descentActive(x,z)&&plan.all.length&&(state==='idle'||state==='fallback'))load();
   if(!mesh||nearPrev===near&&Math.hypot(x-lastX,z-lastZ)<4)return false;
   lastX=x;lastZ=z;nearPrev=near;
   const next=rankDescent(plan.all,x,z,selected,244,MAX_DESCENT_MID,near),ex=new Set();

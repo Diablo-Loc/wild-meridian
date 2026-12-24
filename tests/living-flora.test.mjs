@@ -1,0 +1,42 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import * as T from '../dist/vendor/three.module.min.js';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
+import {roadX,terrain,WATER} from '../dist/world.mjs';import {localFloraTile,selectLivingPlants,decodeLivingPlant,windDisplacement,installFloraWind,createLivingFlora,floraBudget} from '../dist/living-flora.mjs';
+const base=new URL('../dist/media/living-flora/',import.meta.url),field={coverAt:()=>[.9,.6,.35]},x=roadX(635)-5.1,z=635;
+const bin=async name=>{const b=await readFile(new URL(name,base));return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};
+test('all eight authored LOD meshes retain finite real UVs, 3-dimensional foliage and bounded faces; provenance hashes match',async()=>{
+ const meta=JSON.parse(await readFile(new URL('provenance.json',base)));assert.equal(meta.license,'CC0 1.0 Universal');assert.equal(meta.assets.length,3);assert.equal(Object.keys(meta.sources).length,12);
+ let n=0;
+ for(const [name,info] of Object.entries(meta.outputs)){const bytes=await readFile(new URL(name,base));assert.equal(bytes.length,info.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),info.sha256);
+  if(name.endsWith('.bin')){let b=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),g=decodeLivingPlant(b);assert.ok(g.index.count/3>100&&g.index.count/3<=900);assert.ok(g.boundingBox.max.y>.04&&g.boundingBox.min.y<0);assert.ok(g.attributes.normal.array.every(Number.isFinite));assert.throws(()=>decodeLivingPlant(b.slice(0,-1)));n++;}
+ }
+ assert.equal(n,8);
+});
+test('rooted irregular patch communities keep road seams dry, respect obstacles and preserve plant identity',()=>{
+ const plants=[];for(let i=Math.floor((x-20)/6);i<=Math.floor((x+20)/6);i++)for(let j=Math.floor((z-20)/6);j<=Math.floor((z+20)/6);j++){
+ const tile=localFloraTile(i,j,terrain,field,()=>true);assert.deepEqual(tile,localFloraTile(i,j,terrain,field,()=>true));plants.push(...tile);}
+ const selected=selectLivingPlants(plants,x,z);assert.ok(selected.length>1000&&selected.length<=1755);assert.ok(selected.some(t=>t[7]>4));assert.ok(selected.some(t=>t[7]===3));assert.ok(selected.some(t=>t[7]===7));assert.ok(selected.filter(t=>t[7]===7).length<=floraBudget.dense);
+ for(const t of selected){assert.ok(Math.abs(t[1]+.013-terrain(t[0],t[2]))<1e-8);assert.ok(roadX(t[2])-t[0]>6.73&&t[1]>WATER);}
+ assert.equal(localFloraTile(Math.floor(x/6),Math.floor(z/6),terrain,field,()=>false).length,0);
+});
+test('wind is world-periodic, spatially phase-varied, stationary roots and bounded tips with reduced motion',()=>{
+ for(const t of [0,1,14,15.5,1000]){assert.deepEqual(windDisplacement(x,z,t,0,.2),[0,0]);const p=windDisplacement(x,z,t,.2,.2);assert.ok(Math.hypot(...p)<.09);}
+ assert.notDeepEqual(windDisplacement(x,z,14,.2,.2),windDisplacement(x,z,15,.2,.2));assert.notDeepEqual(windDisplacement(x,z,14,.2,.2),windDisplacement(x+2,z,14,.2,.2));
+ let u={time:{value:14},live:{value:0},wind:{value:0}};const mat=new T.MeshStandardMaterial();installFloraWind(mat,u,{mask:true});let sh={vertexShader:'#include <begin_vertex>',uniforms:{}};mat.onBeforeCompile(sh);
+ assert.match(sh.vertexShader,/wmRoot/);assert.match(sh.vertexShader,/smoothstep\(12.0,14.1/);assert.equal(sh.uniforms.wmFloraTime,u.time);assert.equal(sh.uniforms.wmFloraWind.value,0);
+});
+test('loading is atomic, bounded and exact fallback on missing mesh',async()=>{
+ for(const fail of [true,false]){
+  const scene=new T.Scene(),layer=createLivingFlora(scene,terrain,field,[],[],[],{fetchFn:async u=>fail?new Response('',{status:404}):new Response(await bin(u.pathname.split('/').pop())),loadTexture:async()=>new T.Texture()});
+  layer.update(x,z);assert.equal(layer.count,0);for(let i=0;i<200&&layer.state==='loading';i++)await new Promise(r=>setTimeout(r,2));assert.equal(layer.state,fail?'fallback':'ready');
+  layer.update(x,z,14);if(fail){assert.equal(layer.count,0);assert.equal(scene.children.length,0);}else{
+   assert.ok(layer.count>1000&&layer.triangles<=floraBudget.triangles&&layer.types.every(n=>n>0));const a=layer.count;layer.update(x,z,15);assert.equal(layer.count,a);assert.equal(layer.windTime,15);
+   layer.update(x,z,15,1,1);assert.equal(layer.count,a);
+   layer.update(roadX(-85),-85);assert.equal(layer.count,0);layer.update(x,z);assert.equal(layer.count,a);}
+ }
+});
+
+test('temporary slow/failed geometry does not strand the player in low-quality fallback',async()=>{
+ const scene=new T.Scene();let now=0,fail=true,calls=0;
+ const layer=createLivingFlora(scene,terrain,field,[],[],[],{now:()=>now,fetchFn:async u=>{calls++;return fail?new Response('',{status:503}):new Response(await bin(u.pathname.split('/').pop()));},loadTexture:async()=>new T.Texture()});
+ const settle=async()=>{for(let i=0;i<200&&layer.state==='loading';i++)await new Promise(r=>setTimeout(r,2));};
+ layer.update(x,z);await settle();assert.equal(layer.state,'fallback');assert.equal(scene.children.length,0);const first=calls;layer.update(x,z);assert.equal(calls,first);now=2000;fail=false;layer.update(x,z);await settle();assert.equal(layer.state,'ready');layer.update(x,z);assert.ok(layer.count>1000);assert.equal(calls,first*2);
+});

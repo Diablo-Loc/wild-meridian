@@ -1,0 +1,176 @@
+{
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "id": "grass_medium_01",
+      "source": "https://polyhaven.com/a/grass_medium_01",
+      "authors": [
+        "Rico Cilliers (modeling)",
+        "Rob Tuytel (photography)"
+      ],
+      "objects": [
+        "grass_medium_01_tall_a_LOD2",
+        "grass_medium_01_tall_b_LOD2",
+        "grass_medium_01_small_b_LOD2",
+        "grass_medium_01_geonodes_large_b_LOD2"
+      ]
+    },
+    {
+      "id": "weed_plant_02",
+      "source": "https://polyhaven.com/a/weed_plant_02",
+      "authors": [
+        "Rico Cilliers",
+        "Rob Tuytel"
+      ],
+      "objects": [
+        "weed_plant_02_a_LOD2",
+        "weed_plant_02_b_LOD2"
+      ]
+    },
+    {
+      "id": "fern_02",
+      "source": "https://polyhaven.com/a/fern_02",
+      "authors": [
+        "Rico Cilliers (modeling)",
+        "Rob Tuytel (scanning)"
+      ],
+      "objects": [
+        "fern_02_a",
+        "fern_02_d"
+      ]
+    }
+  ],
+  "sources": {
+    "grass-blend.blend": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/grass_medium_01/grass_medium_01_1k.blend",
+      "size": 1832028,
+      "md5": "e37f4fa4c90ddeb807ce6b4c09e3033d",
+      "sha256": "5bbeaf7161508c1de66f137e7fcaec6fdea9c4ac0faa134c384c89c97271bec2"
+    },
+    "grass-Diffuse.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_01/grass_medium_01_diff_1k.jpg",
+      "size": 395673,
+      "md5": "6b18ed50d776fd20c1304d9994bd764e",
+      "sha256": "71495bd6a11fddcab0aaff38246fea1a7b802a705483f1c7cbca53955daa8050"
+    },
+    "grass-Alpha.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+      "size": 648718,
+      "md5": "6b5b251ef1ca9a69ab9f49def66d758a",
+      "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff"
+    },
+    "grass-nor_gl.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_01/grass_medium_01_nor_gl_1k.jpg",
+      "size": 956166,
+      "md5": "fcf43dd1253f56e4c361079f34155c37",
+      "sha256": "cae298d3d1d7ff7c7e210ad8ac772b96706e356f9315a6b04fde373ce01ccf1e"
+    },
+    "weed-blend.blend": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/weed_plant_02/weed_plant_02_1k.blend",
+      "size": 464832,
+      "md5": "1b05f950d315f67d3f647f67e1872d46",
+      "sha256": "3e1b64356c4c25b9158fc1b730a3f5583d3c1d9f61285fe4e1742577565e29c1"
+    },
+    "weed-Diffuse.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/weed_plant_02/weed_plant_02_diff_1k.jpg",
+      "size": 457595,
+      "md5": "147c346358cf123ca50473cf05df7b86",
+      "sha256": "6bcbf7f0b8eaf5156b9021f998dd9233ba4b095aa590f3621b94f47550e21eb9"
+    },
+    "weed-Alpha.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/weed_plant_02/weed_plant_02_alpha_1k.png",
+      "size": 182453,
+      "md5": "2fbec8fdd3904e8709718562aa6d37d9",
+      "sha256": "ceb47162756cba3d8306ce8aa7097f81786c9cd98785b7da5b191806a88ae44e"
+    },
+    "weed-nor_gl.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/weed_plant_02/weed_plant_02_nor_gl_1k.jpg",
+      "size": 679362,
+      "md5": "1f58acb112882c7d0eb7b7d8e58d65c0",
+      "sha256": "53e277362656eaea87a59bc7c5b551e73d2cdb5b852b21d0ffb84becfc7b941d"
+    },
+    "fern-blend.blend": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/fern_02/fern_02_1k.blend",
+      "size": 261459,
+      "md5": "6ad31e08091b148241683d48486be258",
+      "sha256": "1bfb6e12d805cc97035c8cbd051187ca6db650e3157fd8884afcf66a6c4e78eb"
+    },
+    "fern-Diffuse.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
+      "size": 315705,
+      "md5": "82c18a6cfd5ae91c37c0e078f591181c",
+      "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029"
+    },
+    "fern-Alpha.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_alpha_1k.png",
+      "size": 114589,
+      "md5": "1421e5e36946c23a7ddcc907de89025c",
+      "sha256": "ea3c64284c7ebdeedf484d2d816eae92825ec526140c3bb83859ddc7a64001f9"
+    },
+    "fern-nor_gl.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_nor_gl_1k.jpg",
+      "size": 367222,
+      "md5": "43aed63dff79554f6064627515afd9d7",
+      "sha256": "45bce132c6e96a0864bc89ab5da51361ab3f4afa83a6669ae499ab5ca811f621"
+    }
+  },
+  "outputs": {
+    "fern-color.webp": {
+      "sha256": "0ac5a05f1d2b1c317017bb281183bc7c1d4399b5bec64114384f96a04bdf5f51",
+      "bytes": 90394
+    },
+    "fern-normal.webp": {
+      "sha256": "aac788a92bc41eddff0e8aeeb54367ee2ac1fa16dcbd33a8bc391c3049da812f",
+      "bytes": 77018
+    },
+    "fern0.bin": {
+      "sha256": "5d50ddd7718e1a3a5bacc41e954ced59f93a773fee7302b45a8ce65b6e827981",
+      "bytes": 12066
+    },
+    "fern1.bin": {
+      "sha256": "a01db7fe51de04a47316311c9fc3f1c3befc37611b2f0476604df42cf3e0bbb8",
+      "bytes": 12538
+    },
+    "grass-color.webp": {
+      "sha256": "bbb8b5488de235c402ba66c03c8d6b1311b844801f450ccf0035ea67ee14f622",
+      "bytes": 374018
+    },
+    "grass-normal.webp": {
+      "sha256": "b69513bd70b74be96422ea2f69db44b5be3d8bd10e185289bd2db68439ee1a95",
+      "bytes": 299436
+    },
+    "grass0.bin": {
+      "sha256": "29bb24d10cd9a99d9f3dd3b4b61cbb8907e97f87edce7c296fc5a12aa8b9973f",
+      "bytes": 2838
+    },
+    "grass1.bin": {
+      "sha256": "0fd4c1e9effa594237d61290cbe95275c88354558a8cd850cbe3eb9441771aa4",
+      "bytes": 3740
+    },
+    "grass2.bin": {
+      "sha256": "df1216400f514e5ac7103feac1af2850f36295cad543310af378d922cc21d853",
+      "bytes": 6246
+    },
+    "grass3.bin": {
+      "sha256": "91f171683de172bff02a80e32a220d4295bc5866fd496f7f2dfd6514c21adfae",
+      "bytes": 18876
+    },
+    "weed-color.webp": {
+      "sha256": "cbc7f1ce8a1d1d6a15c0e0f6c90c291ffa364da709e8f83c042c019c53eb09a7",
+      "bytes": 189838
+    },
+    "weed-normal.webp": {
+      "sha256": "53d81862967fb8a373959943db585468a664daefaf00eb58d098517cb4a3334c",
+      "bytes": 160254
+    },
+    "weed0.bin": {
+      "sha256": "fe749e54fa3928c35e7f6df2c2c0240ae2b2ebbd5e082d7a0f92c8f98d6cf8ac",
+      "bytes": 6350
+    },
+    "weed1.bin": {
+      "sha256": "bebfbf0231a9a0bd9b1d0fc42dd39ae95a0951e02be3936b43368e29c10f293e",
+      "bytes": 5302
+    }
+  }
+}

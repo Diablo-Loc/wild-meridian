@@ -26,6 +26,9 @@ try{
  for(const view of views.length?views:['bay-footpath','till-runnel','pass-feedback']){
   const page=await browser.newPage({viewport:{width:Number(process.env.WM_SOIL_WIDTH)||864,height:Number(process.env.WM_SOIL_HEIGHT)||486},deviceScaleFactor:1});
   await page.route('**/descent-canopy.mjs',r=>r.abort());
+  await page.route('**/living-flora.mjs',r=>r.abort());
+  await page.route('**/pass-ground-realism.mjs',r=>r.abort());
+  await page.route('**/pass-skylight.mjs',r=>r.abort());
   const errors=[];
   page.on('console',msg=>{if(msg.type()==='error'&&/shader error|context lost|gl_invalid|validate_status|too many/i.test(msg.text()))errors.push(msg.text().slice(0,900));});
   page.on('pageerror',e=>errors.push(e.message));

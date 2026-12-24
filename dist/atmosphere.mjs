@@ -56,11 +56,14 @@ export function addAtmo(scene,onSun=()=>{},drawnSurface){
  const lakeMat=new T.ShaderMaterial({uniforms:{...u,...lake},vertexShader:vert,depthWrite:true,fragmentShader:lakeFragment(skySource)});
  const water=new T.Mesh(new T.PlaneGeometry(5300,5300),lakeMat);water.rotation.x=-Math.PI/2;water.position.y=WATER;scene.add(water);
  const sun=new T.DirectionalLight(0xffe5bd,2),hemi=new T.HemisphereLight(0xcfe0ee,0x677048,2);scene.add(sun,hemi);
+ let photoUpdate=null;scene.userData.passSky='loading';
+ import('./pass-skylight.mjs').then(({installPassSky})=>installPassSky(scene,[sm,lakeMat],skySource))
+ .then(update=>{photoUpdate=update;}).catch(()=>{scene.userData.passSky='fallback';});
  let fogDay=new T.Color(),fogNight=new T.Color(0x29364d),fogCloud=new T.Color(),cloudDay=new T.Color(0xaebfc3),cloudNight=new T.Color(0x435065),warm=new T.Color(0xffbf82), reflectedDawn=new T.Color(0x77816c);
  return function(t,h,camera,mist=0){let a=(h-6)*Math.PI/12,sy=Math.sin(a),day=smooth(-.15,.14,sy),dusk=(1-smooth(.00,.66,sy))*day;
  u.clock.value=t;u.day.value=day;u.mist.value=mist;u.dusk.value=dusk;u.sunDir.value.fromArray(canopySun(h));onSun(u.sunDir.value,mist,h);dome.position.copy(camera.position);
  sun.position.copy(u.sunDir.value).multiplyScalar(280);sun.intensity=.12+day*(1.60+.45*(1-dusk))*(1-.57*mist);sun.color.set(day>.5?0xfff1d8:0xabbded).lerp(warm,dusk*.56*(1-mist*.55));
  const dawnFill=dawnSkyFill(sy,Math.cos(a),mist);
  hemi.intensity=.35+day*(1.53+.16*mist)+dawnFill;hemi.color.set(0x8aabc7);hemi.groundColor.set(0x566541).lerp(reflectedDawn,dawnFill*.5);
- fogDay.set(0xa0b3b8).lerp(new T.Color(0xc1abaa),dusk*.49);fogCloud.copy(cloudNight).lerp(cloudDay,day);scene.fog.color.copy(fogNight).lerp(fogDay,day).lerp(fogCloud,mist*.8);scene.fog.density=fogDensity(dusk,mist);lake.lakeHaze.value.copy(scene.fog.color).convertLinearToSRGB();lake.lakeHazeDensity.value=scene.fog.density;return day}
+ fogDay.set(0xa0b3b8).lerp(new T.Color(0xc1abaa),dusk*.49);fogCloud.copy(cloudNight).lerp(cloudDay,day);scene.fog.color.copy(fogNight).lerp(fogDay,day).lerp(fogCloud,mist*.8);scene.fog.density=fogDensity(dusk,mist);if(photoUpdate)photoUpdate({t,sy,dir:u.sunDir.value,mist,sun,hemi});lake.lakeHaze.value.copy(scene.fog.color).convertLinearToSRGB();lake.lakeHazeDensity.value=scene.fog.density;return day}
 }

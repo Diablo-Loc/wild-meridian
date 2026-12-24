@@ -54,3 +54,8 @@ test('mid canopy uses diffuse-only foliage and never writes a back-face PBR spec
  const mat=scene.children[0]?.material;assert.ok(mat?.isMeshLambertMaterial);const shader={fragmentShader:'#include <normal_fragment_begin>\n#include <opaque_fragment>'};mat.onBeforeCompile(shader);
  assert.match(shader.fragmentShader,/needleIrradiance/);assert.doesNotMatch(shader.fragmentShader,/directSpecular/);
 });
+
+test('transient middle canopy asset failure retries once without hiding any original tree until successful',async()=>{
+ let now=0,calls=0;const scene=new T.Scene(),tier=createDescentCanopy(scene,plan,{now:()=>now,loadTexture:async()=>new T.Texture(),fetchFn:async()=>new Response(++calls===1?'fail':buf,{status:calls===1?503:200})});const none=new Set();
+ const settle=async()=>{for(let i=0;i<150&&tier.state==='loading';i++)await new Promise(r=>setTimeout(r,2));};tier.update(bay.x,bay.z,none);await settle();assert.equal(tier.state,'fallback');assert.equal(tier.hidden.size,0);tier.update(bay.x,bay.z,none);assert.equal(calls,1);now=2000;tier.update(bay.x,bay.z,none);await settle();assert.equal(tier.state,'ready');tier.update(bay.x,bay.z,none);assert.equal(calls,2);assert.ok(tier.count>0);
+});

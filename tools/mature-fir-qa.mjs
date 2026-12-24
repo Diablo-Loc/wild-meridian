@@ -118,6 +118,9 @@ try{
  // Compare the original v43 feature against v42, without later forest tiers.
  await page.route('**/descent-canopy.mjs',block);
  await page.route('**/descent-soil.mjs',block);
+ await page.route('**/living-flora.mjs',block);
+ await page.route('**/pass-ground-realism.mjs',block);
+ await page.route('**/pass-skylight.mjs',block);
  for(const view of ['pass-feedback','pass-floor-close','pass-forest','drive','bay-east']){
   if(oldCamera&&oldCamera.visualChecks.includes(view))assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view,'/',true);

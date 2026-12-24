@@ -33,3 +33,10 @@ test('brown soil mask preserves paved lane and uses actual canopy/soil patch fie
  const a=forestSoilMask(roadX(z)-22,z,76,.2,[1,.6,.1]),b=forestSoilMask(roadX(z)-22,z,76,.2,[1,.1,.9]);assert.ok(a[0]>.9&&b[1]>a[1]&&b[2]>a[2]);
  const field=makeMatureForestSoil(terrain,{coverAt:()=>[1,.4,.6]});assert.equal(field.length,355*250*4);let n=0;for(let i=0;i<field.length;i+=4)if(field[i]>200&&field[i+1]>160)n++;assert.ok(n>10000);
 });
+
+test('transient model timeout keeps fallback visible, then retries once and replaces atomically',async()=>{
+ const scene=new T.Scene(),buf=await mesh();let now=0,calls=0;
+ const tier=createMatureFirTier(scene,trees,{now:()=>now,fetchFn:async()=>{if(++calls===1)throw Error('transient');return new Response(buf);},loadTexture:async()=>new T.Texture()});
+ const settle=async()=>{for(let i=0;i<150&&tier.state==='loading';i++)await new Promise(r=>setTimeout(r,2));};
+ tier.update(p.x,p.z);await settle();assert.equal(tier.state,'fallback');assert.equal(tier.count,0);tier.update(p.x,p.z);assert.equal(calls,1);now=2000;tier.update(p.x,p.z);await settle();assert.equal(tier.state,'ready');tier.update(p.x,p.z);assert.equal(calls,2);assert.ok(tier.count>0&&scene.children.length===1);
+});

@@ -44,3 +44,16 @@ CC0). The middle-distance version is a project-made 3D arrangement of fixed
 bough clusters baked from that same packed tree. Source/output hashes and the
 offline baker are recorded in `dist/media/descent-canopy/provenance.json` and
 `tools/bake-descent-canopy.py`.
+
+**Living forest floor at Đèo Gió.** Three original assets from Poly Haven
+([Grass Medium 01](https://polyhaven.com/a/grass_medium_01),
+[Weed Plant 02](https://polyhaven.com/a/weed_plant_02),
+[Fern 02](https://polyhaven.com/a/fern_02)) by Rico Cilliers and Rob Tuytel;
+CC0 1.0 Universal. Eight authored spatial mesh variants retain their source
+UVs and vertex normals; source diffuse/alpha and GL normal maps are converted
+to local WebP. Official source URL/size/MD5, SHA256 and packed digests are in
+`dist/media/living-flora/provenance.json`; conversion: both `tools/pack-living-flora*`
+scripts. No live download, billboard replacement or AI-drawn foliage.
+
+- **Photographic sky hemispheres:** [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky) and [Kloppenheim 03 Pure Sky](https://polyhaven.com/a/kloppenheim_03_puresky), Greg Zaal and Jarod Guest, Poly Haven CC0. Only upper sky with measured diffuse irradiance is used; no photographed terrain or runtime external requests. See `dist/media/pass-sky/sources.json` and `ENVIRONMENT-PASS-SKY.md` for exact provenance.
+- **Close pass soil:** original continuous terrain refinement and rounded, textured gravel use existing Forest Ground 04, Forest Ground 03/05, Leafy Grass, Gravel Ground 01 and Mossy Rock CC0 materials credited above, no new unlicensed assets.

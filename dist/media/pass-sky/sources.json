@@ -1,0 +1,49 @@
+{
+  "method": "See tools/bake-pass-sky.py; top 90 degrees only, solar disk separated, linear-sRGB diffuse L2 SH radiance, photographed ground discarded.",
+  "sources": [
+    {
+      "asset": "kloppenheim_06_puresky",
+      "url": "https://polyhaven.com/a/kloppenheim_06_puresky",
+      "authors": [
+        "Greg Zaal",
+        "Jarod Guest"
+      ],
+      "license": "CC0-1.0",
+      "licenseURL": "https://polyhaven.com/license",
+      "filesAPI": "https://api.polyhaven.com/files/kloppenheim_06_puresky",
+      "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloppenheim_06_puresky_4k.hdr",
+      "sourceBytes": 17385661,
+      "sourceMD5": "63e9826c43b973f8b6ecb07cb6a89227",
+      "sourceSHA256": "1bebd7cbbfb5c48a642f03d93bffbabb2c42d0b109061f37a72259d1cbdb3053",
+      "product": "low.webp",
+      "productSHA256": "45c9c497bbea983764440fd6e05924c15fd05d5cde48d8e21365d670d75e5b7d",
+      "productBytes": 88868,
+      "resolution": [
+        3072,
+        768
+      ]
+    },
+    {
+      "asset": "kloppenheim_03_puresky",
+      "url": "https://polyhaven.com/a/kloppenheim_03_puresky",
+      "authors": [
+        "Greg Zaal",
+        "Jarod Guest"
+      ],
+      "license": "CC0-1.0",
+      "licenseURL": "https://polyhaven.com/license",
+      "filesAPI": "https://api.polyhaven.com/files/kloppenheim_03_puresky",
+      "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloppenheim_03_puresky_4k.hdr",
+      "sourceBytes": 19682492,
+      "sourceMD5": "09c9e57a51e6eed81ac70e194d58eab2",
+      "sourceSHA256": "f906a7334e5d57007fa5516bd141df2ada8fdc3d2ba0c8bdf445d64f1bbb010a",
+      "product": "high.webp",
+      "productSHA256": "b132a0b47a5bf4cd0214acf3f2f4b215e5fcfff636e0afb981226dcf0509d4ba",
+      "productBytes": 67614,
+      "resolution": [
+        3072,
+        768
+      ]
+    }
+  ]
+}
