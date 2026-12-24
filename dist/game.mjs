@@ -7,6 +7,7 @@ import {followMist,basinMist} from './weather.mjs';
 import {createAmbience} from './ambience.mjs';
 import {visualCheck} from './visual-check.mjs';
 import {westFootWeight} from './west-footing.mjs';
+import {simulationElapsed,advanceSimulation} from './simulation-clock.mjs';
 const renderQualityModule=await import('./render-quality.mjs').catch(()=>null);
 const $=s=>document.getElementById(s),world=$('world'),game=$('game'),dlg=$('journal'),p=spawn(),car={x:roadX(START_Z+3)+1,z:START_Z+3,yaw:.05},keys=new Set();let canvas=document.createElement('canvas');world.append(canvas);
 let scene,render,qualityControl,cam,atmo,cmesh,hero,fallback,quality=1,daylight=1,freeYaw=p.yaw,pitch=.032,mode='walk',first=true,active=false,hour=6.3,swift=0,speed=0,footsteps=0,clock=0,last=0,dirty=true,timeIdx=0,noteUntil=0,nextHUD=0,nextFrame=0,cameraInit=true,visited=new Set([0]),quiet=false,stats=null;
@@ -83,8 +84,8 @@ function hud(){let [i,dist]=nearest(),loc=mode==='drive'?car:p,h=Math.floor(hour
 function detailStatus(){const el=$('detail-status');if(!el)return;if(qa||!active||!render||!stats){el.hidden=true;return;}const a=mode==='drive'?car:p;const near=a.z>490&&a.z<735&&Math.abs(a.x-roadX(a.z))<70;
  const states=near?[stats.realFirState,stats.livingFloraState,stats.matureSoilState,scene.userData.passSky]:[scene.userData.passSky,...(stats.fir?.readiness&&stats.fir.readiness!=='idle'?[stats.fir.readiness]:[])];
  const pending=states.some(s=>s==='loading'||s==='idle');const fallback=states.some(s=>s==='fallback');el.hidden=!pending&&!fallback;el.textContent=pending?'Đang nạp chi tiết 3D…':fallback?'Một số chi tiết chưa tải được':' ';}
-function frame(ts){requestAnimationFrame(frame);if(document.hidden)return;let cap=quality<1?30:60;if(ts<nextFrame)return;nextFrame=ts+1000/cap-1.1;let dt=last?clamp((ts-last)/1000,0,.09):0;last=ts;if(!fixedView)clock+=dt;mist=followMist(mist,mistTarget,dt,reducedMotion.matches);
- if(dirty)size();if(active&&!dlg.open&&!fixedView){update(dt);hour=(hour+dt/165)%24;timeIdx=hour<5||hour>=19?3:hour<8?0:hour<16?1:2}else{swift=0}
+function frame(ts){requestAnimationFrame(frame);if(document.hidden)return;let cap=quality<1?30:60;if(ts<nextFrame)return;nextFrame=ts+1000/cap-1.1;let elapsed=last?simulationElapsed((ts-last)/1000):0,dt=Math.min(elapsed,.09);last=ts;if(!fixedView)clock+=elapsed;mist=followMist(mist,mistTarget,elapsed,reducedMotion.matches);
+ if(dirty)size();if(active&&!dlg.open&&!fixedView){advanceSimulation(elapsed,update);hour=(hour+elapsed/165)%24;timeIdx=hour<5||hour>=19?3:hour<8?0:hour<16?1:2}else{swift=0}
  let a=mode==='drive'?car:p,ang=mode==='drive'?car.yaw:p.yaw,ground=mode==='walk'?walkerGround(a.x,a.z):terrain(a.x,a.z),fx=Math.sin(freeYaw),fz=-Math.cos(freeYaw);
  if(render){stats.updateWagonContact(car.x,car.z,car.yaw);let carGround=terrain(car.x,car.z);cmesh.position.set(car.x,carGround+.12,car.z);cmesh.rotation.set(0,-car.yaw,0);cmesh.rotateX(Math.atan2(terrain(car.x+Math.sin(car.yaw)*1.6,car.z-Math.cos(car.yaw)*1.6)-terrain(car.x-Math.sin(car.yaw)*1.6,car.z+Math.cos(car.yaw)*1.6),3.2));cmesh.visible=!(mode==='drive'&&first);
  hero.position.set(p.x,(mode==='walk'?ground:terrain(p.x,p.z))+.08,p.z);hero.rotation.y=-p.yaw;hero.visible=mode==='walk'&&!first;hero.userData.step(footsteps,Math.min(1,swift/3))}

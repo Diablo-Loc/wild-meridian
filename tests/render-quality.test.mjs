@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import * as T from '../dist/vendor/three.module.min.js';import {qualityPixelRatio,qualityAnisotropy,chooseQuality,rendererHardware,createRenderQuality,softenLocalShadow} from '../dist/render-quality.mjs';
 test('high quality really supersamples native 1× panels; device cap and low mode bounded',()=>{
  assert.equal(qualityPixelRatio(1,1.5),1.5);assert.equal(qualityPixelRatio(1,.75),.75);assert.equal(qualityPixelRatio(2,1.5),2);assert.equal(qualityPixelRatio(1,1),1);assert.equal(qualityAnisotropy(1.5,4),4);assert.equal(qualityAnisotropy(1.5,16),8);
- assert.equal(chooseQuality('hardware',null,false),1.5);assert.equal(chooseQuality('software',null,false),1);assert.equal(chooseQuality('hardware',null,true),1);assert.equal(chooseQuality('software','high',true),1.5);assert.equal(chooseQuality('hardware','low'),.75);
+ assert.equal(chooseQuality('hardware',null,false),1.5);assert.equal(chooseQuality('software',null,false),.75);assert.equal(chooseQuality('hardware',null,true),1);assert.equal(chooseQuality('software','high',true),1.5);assert.equal(chooseQuality('hardware','low'),.75);
 });
 const mock={shadowMap:{enabled:false},capabilities:{getMaxAnisotropy:()=>16},getContext:()=>({getExtension:()=>({UNMASKED_RENDERER_WEBGL:1}),getParameter:()=>"ANGLE SwiftShader software renderer"})};
 test('camera-local actual directional shadow gate preserves sun direction, only marks nearby intended objects, restores low/night fallback',()=>{

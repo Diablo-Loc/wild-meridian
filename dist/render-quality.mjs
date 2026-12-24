@@ -9,7 +9,7 @@ export function rendererHardware(renderer){
 export function qualityAnisotropy(quality,maximum){return Math.max(1,Math.min(maximum,quality>=1.4?8:quality>=1?4:1));}
 export function chooseQuality(hardware,query,qa=false){
  if(query==='high')return 1.5;if(query==='low')return .75;if(query==='balanced'||qa)return 1;
- return hardware==='hardware'?1.5:1;
+ return hardware==='hardware'?1.5:hardware==='software'?.75:1;
 }
 const isNearCaster=o=>/^(Spruce (crown|bark) 0|Authored CC0 mature fir|Stratified rock weathered pass|Near mature foliage|Mature forest mineral grains|Mature forest twig litter|Grounded mountain road gravel grains)/.test(o.name)||o.userData?.localShadowCaster===true;
 const isReceiver=o=>/^(Mountain road|Stratified rock|Continuous till terraces|Mature forest |Roadside grass|Pass apron |Near mature |Spruce bark|Grounded mountain road gravel grains)/.test(o.name)||o.userData?.localShadowReceiver===true||(Array.isArray(o.material)?o.material:[o.material]).some(m=>m?.name==='natural:forest_ground_04'||m?.name==='Eroded till, peat and compacted walking earth');
