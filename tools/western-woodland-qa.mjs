@@ -101,6 +101,7 @@ try{
  }
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  const block=route=>route.abort();
+ await page.route('**/western-floor.mjs',block);
  for(const view of ['pass-feedback','bay-west','west-foot','bay-east']){
   if(oldCamera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view,'/',true);

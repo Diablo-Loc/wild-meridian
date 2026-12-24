@@ -51,6 +51,7 @@ try{
  await page.route('**/limestone-ledges.mjs',route=>route.abort());
  await page.route('**/woodland-fringe.mjs',route=>route.abort());
  await page.route('**/pavement-finish.mjs',route=>route.abort());
+ await page.route('**/western-floor.mjs',route=>route.abort());
  await page.route('**/western-woodland.mjs',route=>route.abort());
  await page.route('**/pass-biome.mjs',route=>route.abort());
  await page.route('**/near-crown-shape.mjs',route=>route.abort());

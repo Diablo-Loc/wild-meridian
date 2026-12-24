@@ -3,18 +3,18 @@ import * as T from './vendor/three.module.min.js';
 import {fieldSize,fieldTexels,fieldOrigin,woodlandStrength} from './woodland-shadow-raster.mjs';
 export {fieldSize,fieldTexels,cell,shift,fieldOrigin,woodlandStrength,receivingHeight,crownRay,sampleHeights,rasterShade} from './woodland-shadow-raster.mjs';
 
-export function createWoodlandShade(trees,positions,materials){
+export function createWoodlandShade(trees,positions,materials,{westernTrees=[]}={}){
  const pixels=new Uint8Array(fieldTexels*fieldTexels),map=new T.DataTexture(pixels,fieldTexels,fieldTexels,T.RedFormat,T.UnsignedByteType);
  map.minFilter=map.magFilter=T.LinearFilter;map.generateMipmaps=false;map.needsUpdate=true;
  const bounds={value:new T.Vector4(0,0,fieldSize,fieldSize)},strength={value:0};
- let updates=0,lastCount=0,desired=null,applied=null,inFlight=null,failed=false,worker=null,installed=false;
+ let updates=0,lastCount=0,westernCandidates=0,desired=null,applied=null,inFlight=null,failed=false,worker=null,installed=false;
  if(typeof Worker==='undefined')return null;
  const close=()=>{failed=true;strength.value=0;worker?.terminate();worker=null;};
  function start(){
   try{
    worker=new Worker(new URL('./woodland-shadow-worker.mjs',import.meta.url),{type:'module'});
    worker.onerror=close;worker.onmessageerror=close;worker.onmessage=receive;
-   const ground=positions.slice();worker.postMessage({trees,ground},[ground.buffer]);
+   const ground=positions.slice();worker.postMessage({trees,ground,...(westernTrees.length?{westernTrees}:{})},[ground.buffer]);
   }catch{close();}
  }
  function different(a,b){
@@ -31,7 +31,7 @@ export function createWoodlandShade(trees,positions,materials){
   if(!inFlight||!(data.pixels instanceof Uint8Array)||data.pixels.length!==pixels.length){close();return;}
   applied=inFlight;inFlight=null;
   pixels.set(data.pixels);bounds.value.set(...applied.origin,fieldSize,fieldSize);
-  map.needsUpdate=true;updates++;lastCount=data.used;
+  map.needsUpdate=true;updates++;lastCount=data.used;westernCandidates=data.westernCandidates??0;
   if(!installed){install();installed=true;}request();
  }
  function install(){
@@ -61,7 +61,7 @@ export function createWoodlandShade(trees,positions,materials){
   material.needsUpdate=true;
  }
  }
- return {get updates(){return updates},get count(){return lastCount},get origin(){return applied?.origin??[]},dispose:close,
+ return {get updates(){return updates},get count(){return lastCount},get westernCandidates(){return westernCandidates},get origin(){return applied?.origin??[]},dispose:close,
   update(x,z,dir,mist){
    const s=woodlandStrength(dir.y,mist);
    if(failed||s<.0001){strength.value=0;desired=null;return;}

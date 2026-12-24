@@ -68,3 +68,20 @@ export function rasterShade(data,origin,heights,trees,sun,n=fieldTexels){
  }
  return {used,samples};
 }
+
+// Index only the additional scenic stands. The existing field's 46m caster
+// reach and per-crown radius define a conservative exact query envelope.
+// Each stem belongs to one bin; no duplicate work or tiled seams.
+export function indexShadowCasters(trees,size=80){
+ const bins=new Map();let radius=0;
+ for(const t of trees){const [x,,z,w]=t,key=Math.floor(x/size)+':'+Math.floor(z/size);
+  if(!bins.has(key))bins.set(key,[]);
+  bins.get(key).push(t);radius=Math.max(radius,w*.20+1);
+ }
+ return {query(origin){
+  const pad=reach+radius+cell,x0=origin[0]-pad,z0=origin[1]-pad,x1=origin[0]+fieldSize+pad,z1=origin[1]+fieldSize+pad,out=[];
+  for(let j=Math.floor(z0/size);j<=Math.floor(z1/size);j++)for(let i=Math.floor(x0/size);i<=Math.floor(x1/size);i++)
+   for(const t of bins.get(i+':'+j)??[])if(t[0]>=x0&&t[0]<=x1&&t[2]>=z0&&t[2]<=z1)out.push(t);
+  return out;
+ }};
+}
