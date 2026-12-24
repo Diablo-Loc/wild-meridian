@@ -104,6 +104,7 @@ try{
  await page.route('**/western-floor.mjs',block);
  await page.route('**/eastern-woodland.mjs',block);
  await page.route('**/shore-floor.mjs',block);
+ await page.route('**/weathered-boulders.mjs',block);
  for(const view of ['pass-feedback','bay-west','west-foot','bay-east']){
   if(oldCamera)assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));
   const after=await capture(view,'/',true);
