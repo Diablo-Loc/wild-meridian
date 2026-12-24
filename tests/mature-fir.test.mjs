@@ -40,3 +40,20 @@ test('transient model timeout keeps fallback visible, then retries once and repl
  const settle=async()=>{for(let i=0;i<150&&tier.state==='loading';i++)await new Promise(r=>setTimeout(r,2));};
  tier.update(p.x,p.z);await settle();assert.equal(tier.state,'fallback');assert.equal(tier.count,0);tier.update(p.x,p.z);assert.equal(calls,1);now=2000;tier.update(p.x,p.z);await settle();assert.equal(tier.state,'ready');tier.update(p.x,p.z);assert.equal(calls,2);assert.ok(tier.count>0&&scene.children.length===1);
 });
+test('middle-distance real fir volumes avoid 9 full meshes while preserving each selected tree and transform',async()=>{
+ const nearBase=new URL('../dist/media/mature-fir/',import.meta.url),midBase=new URL('../dist/media/descent-canopy/',import.meta.url),s=new T.Scene();
+ const tier=createMatureFirTier(s,trees,{loadMiddle:true,loadTexture:async()=>new T.Texture(),fetchFn:async u=>new Response(await readFile(u))});
+ tier.update(p.x,p.z);for(let i=0;i<200&&(!s.getObjectByName('Mature fir intermediate: fixed branch clusters'));i++)await new Promise(r=>setTimeout(r,2));
+ assert.equal(tier.state,'ready');tier.update(p.x,p.z);assert.equal(tier.count,15);assert.equal(tier.detailCount,6);assert.equal(tier.middleCount,9);assert.equal(tier.triangles,6*24219+9*384);
+ assert.deepEqual(tier.selected,selectMatureFirs(trees,p.x,p.z));tier.update(spawn(1).x,spawn(1).z);assert.equal(tier.count,0);assert.equal(tier.triangles,0);
+});
+test('blocked optional pass middle assets preserve exact legacy full-fir matrices and all triangles',async()=>{
+ async function run(mid){const scene=new T.Scene(),p0=createMatureFirTier(scene,trees,{loadMiddle:mid,loadTexture:async()=>new T.Texture(),fetchFn:async u=>u.searchParams.has('passFirLod')?new Response('',{status:404}):new Response(await readFile(u))});p0.update(p.x,p.z);for(let i=0;i<100&&p0.state==='loading';i++)await new Promise(r=>setTimeout(r,2));await new Promise(r=>setTimeout(r,15));p0.update(p.x,p.z);return {tri:p0.triangles,count:p0.count,meshes:scene.children.length,matrix:scene.children[0].instanceMatrix.array.slice()};}
+ assert.deepEqual(await run(true),await run(false));
+});
+test('transient optional fir LOD retains full original then retries atomically',async()=>{
+ let now=0,fail=true,calls=0;const scene=new T.Scene(),tier=createMatureFirTier(scene,trees,{loadMiddle:true,now:()=>now,loadTexture:async()=>new T.Texture(),fetchFn:async u=>{if(u.searchParams.has('passFirLod')){calls++;if(fail)return new Response('',{status:503});}return new Response(await readFile(u));}});
+ const settle=async()=>{for(let i=0;i<200&&(tier.state==='loading'||tier.middleState==='loading');i++)await new Promise(r=>setTimeout(r,2));};
+ tier.update(p.x,p.z);await settle();tier.update(p.x,p.z);assert.equal(tier.middleState,'fallback');assert.equal(tier.count,15);assert.equal(tier.triangles,15*24219);assert.equal(calls,1);
+ now=1000;tier.update(p.x,p.z);assert.equal(calls,1);now=2000;fail=false;tier.update(p.x,p.z);await settle();tier.update(p.x,p.z);assert.equal(tier.middleState,'ready');assert.equal(tier.count,15);assert.equal(tier.detailCount,6);assert.equal(tier.triangles,6*24219+9*384);assert.equal(calls,2);
+});

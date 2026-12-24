@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.min.js';
 import {roadX,seedRand,fb,smooth,WATER} from './world.mjs';
 import {installNearLeafLight} from './near-leaf-light.mjs';
 const base=new URL('./media/mature-fir/',import.meta.url);
-export const MAX_FIRS=15, MAX_FIR_FACES=25000;
+export const MAX_FIRS=15, MAX_FIR_FACES=25000, MAX_DETAIL_FIRS=6;
 const eligible=t=>(t[5]??t[3])>=13&&t[2]>485&&t[2]<720&&roadX(t[2])-t[0]>12&&roadX(t[2])-t[0]<145;
 // Forest age/structure: develop a continuous mature stand west of the pass,
 // with older 18–28 m canopy trees and younger gap-fill trees. Keep road clear.
@@ -35,6 +35,11 @@ export function selectMatureFirs(trees,x,z,previous=new Set()){
   .filter(([t,d])=>d<(previous.has(t)?67:58)).sort((a,b)=>(a[1]-(previous.has(a[0])?6:0))-(b[1]-(previous.has(b[0])?6:0)))
   .slice(0,MAX_FIRS).map(([t])=>t));
 }
+// Preserve all 15 placed trees, but keep 24k source faces only on the
+// six closest full specimens; the same source's fixed volumes fill the rest.
+export function selectDetailFirs(selected,x,z,previous=new Set()){
+ return new Set([...selected].map(t=>[t,Math.hypot(t[0]-x,t[2]-z)-(previous.has(t)?3:0)]).sort((a,b)=>a[1]-b[1]).slice(0,MAX_DETAIL_FIRS).map(p=>p[0]));
+}
 export function decodeMatureFir(buffer){
  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<20||buffer.byteLength>750000)throw Error('Invalid mature fir length');
  const d=new DataView(buffer),n=d.getUint32(4,true),counts=[8,12,16].map(i=>d.getUint32(i,true)),total=counts.reduce((a,b)=>a+b,0);
@@ -52,10 +57,29 @@ export function decodeMatureFir(buffer){
  if(g.boundingBox.min.y<-.1||g.boundingBox.max.y<.98||g.boundingBox.max.y>1.02){g.dispose();throw Error('Invalid mature fir height');}
  return g;
 }
-export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch,extension=null,now=()=>performance.now()}={}){
- const candidates=trees.filter(eligible);let selection=new Set(),state='idle',mesh=null,loading=null,lastX=Infinity,lastZ=Infinity,lastExtensionReady=null,attempts=0,retryAt=0;
+export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.fetch,extension=null,now=()=>performance.now(),loadMiddle=typeof document!=='undefined'}={}){
+ const candidates=trees.filter(eligible);let selection=new Set(),detailed=new Set(),state='idle',mesh=null,middle=null,middlePromise=null,middleAttempts=0,middleRetryAt=0,middleState='idle',wantsMiddle=false,loading=null,lastMiddle=null,lastX=Infinity,lastZ=Infinity,lastExtensionReady=null,attempts=0,retryAt=0;
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),col=new T.Color();
+ function loadMid(){
+  if(!loadMiddle||middlePromise||middle||middleAttempts>=2||now()<middleRetryAt)return;middleAttempts++;middleState='loading';
+  const mbase=new URL('./media/descent-canopy/',import.meta.url);
+  middlePromise=Promise.allSettled([
+   import('./descent-canopy.mjs').then(({decodeBoughVolume})=>fetchFn(new URL('bough-volume.bin?passFirLod=1',mbase),{mode:'same-origin',signal:AbortSignal.timeout(60000)}).then(r=>{if(!r.ok)throw Error('Missing medium fir');return r.arrayBuffer();}).then(decodeBoughVolume)),
+   Promise.resolve().then(()=>loader(new URL('bough-volume.webp?passFirLod=1',mbase)))
+  ]).then(result=>{
+   if(result.some(r=>r.status!=='fulfilled')){for(const r of result)if(r.status==='fulfilled')r.value.dispose();middlePromise=null;middleRetryAt=now()+1800;middleState='fallback';return;}
+   const [g,map]=result.map(r=>r.value);map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;
+   const mat=new T.MeshLambertMaterial({name:'Mature fir diffuse middle',map,side:T.DoubleSide,alphaTest:.31,alphaToCoverage:true});
+   mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;').replace('#include <opaque_fragment>',`
+    float l=max(.001,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));
+    float g=clamp(dot(outgoingLight,vec3(.2126,.7152,.0722))/l,.28,1.21);
+    bool needle=vMapUv.y<1./9. || vMapUv.y>2./9. || vMapUv.x<.50 || vMapUv.x>.5625;
+    if(needle)outgoingLight=mix(diffuseColor.rgb*g,min(outgoingLight,diffuseColor.rgb*1.28),.16);
+    #include <opaque_fragment>`);};mat.customProgramCacheKey=()=>'mature-fir-intermediate-v1';
+   middle=new T.InstancedMesh(g,mat,MAX_FIRS);middle.name='Mature fir intermediate: fixed branch clusters';middle.count=0;middle.visible=false;middle.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(middle);middleState='ready';lastX=Infinity;
+  });
+ }
  function load(){
   if(loading||state==='ready'||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined'))return;
   attempts++;state='loading';loading=Promise.allSettled([
@@ -70,25 +94,32 @@ export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.
    const leaf=materials[2],prior=leaf.onBeforeCompile,key=leaf.customProgramCacheKey();
    leaf.onBeforeCompile=function(shader,renderer){prior.call(this,shader,renderer);shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`outgoingLight-=(reflectedLight.directSpecular+reflectedLight.indirectSpecular)*.92;\n#include <opaque_fragment>`);};
    leaf.customProgramCacheKey=()=>key+':real-fir';
-   mesh=new T.InstancedMesh(geometry,materials,MAX_FIRS);mesh.count=0;mesh.visible=false;mesh.name='Authored CC0 mature fir specimens / pass';mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);state='ready';lastX=Infinity;
+   mesh=new T.InstancedMesh(geometry,materials,MAX_FIRS);mesh.count=0;mesh.visible=false;mesh.name='Authored CC0 mature fir specimens / pass';mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);state='ready';lastX=Infinity;if(wantsMiddle)loadMid();
   });
  }
  function update(x,z){
   const inPass=z>=470&&z<=735&&Math.abs(x-roadX(z))<=160;
-  const inExtension=!inPass&&extension?.active(x,z);
+  wantsMiddle=inPass;const inExtension=!inPass&&extension?.active(x,z);
   if((state==='idle'||state==='fallback')&&((inPass&&candidates.length)||(inExtension&&extension.trees.length)))load();
+  if(inPass&&state==='ready')loadMid();
   const extensionReady=!!inExtension&&extension.ready;
-  if(!mesh||lastExtensionReady===extensionReady&&Math.hypot(x-lastX,z-lastZ)<4)return false;
-  lastExtensionReady=extensionReady;
+  if(!mesh||lastMiddle===middle&&lastExtensionReady===extensionReady&&Math.hypot(x-lastX,z-lastZ)<4)return false;
+  const middleChanged=lastMiddle!==middle;lastMiddle=middle;lastExtensionReady=extensionReady;
   lastX=x;lastZ=z;const next=inExtension?extension.select(x,z,selection):selectMatureFirs(candidates,x,z,selection);
-  if(next.size===selection.size&&[...next].every(t=>selection.has(t)))return false;
-  selection=next;let i=0;
-  for(const [x,y,z,h,r,sy=h,tint=1] of next){
-   q.setFromAxisAngle(up,r);mesh.setMatrixAt(i,m.compose(p.set(x,y,z),q,s.set(h*(1.10+.09*Math.sin(r*2.3)),sy,h*(1.10+.09*Math.cos(r*3.1)))));mesh.setColorAt(i++,col.setRGB(tint,tint,tint));
+  const nextDetail=middle&&inPass?selectDetailFirs(next,x,z,detailed):next;
+  if(!middleChanged&&next.size===selection.size&&[...next].every(t=>selection.has(t))&&nextDetail.size===detailed.size&&[...nextDetail].every(t=>detailed.has(t)))return false;
+  selection=next;detailed=nextDetail;
+  function fill(batch,set){
+   let i=0;
+   for(const [x,y,z,h,r,sy=h,tint=1] of set){
+    q.setFromAxisAngle(up,r);batch.setMatrixAt(i,m.compose(p.set(x,y,z),q,s.set(h*(1.10+.09*Math.sin(r*2.3)),sy,h*(1.10+.09*Math.cos(r*3.1)))));batch.setColorAt(i++,col.setRGB(tint,tint,tint));
+   }
+   batch.count=i;batch.visible=i>0;batch.instanceMatrix.needsUpdate=true;if(batch.instanceColor)batch.instanceColor.needsUpdate=true;if(i)batch.computeBoundingSphere();
   }
-  mesh.count=i;mesh.visible=i>0;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;if(i)mesh.computeBoundingSphere();return true;
+  fill(mesh,nextDetail);if(middle)fill(middle,[...next].filter(t=>!nextDetail.has(t)));return true;
+
  }
- return {update,get selected(){return selection},get state(){return state},get count(){return selection.size},get triangles(){return mesh?selection.size*mesh.geometry.index.count/3:0}};
+ return {update,get selected(){return selection},get state(){return state},get count(){return selection.size},get triangles(){return (mesh?mesh.count*mesh.geometry.index.count/3:0)+(middle?middle.count*middle.geometry.index.count/3:0)},get detailCount(){return detailed.size},get middleCount(){return middle?.count??0},get middleState(){return middleState}};
 }
 
 // An actual forest-soil layer: dark exposed mineral soil and dry pine needles,

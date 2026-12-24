@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import * as T from '../dist/vendor/three.module.min.js';
 import {SKY_RADIANCE as R} from '../dist/media/pass-sky/radiance.mjs';
-import {rotateProbe,skyFactors,drift,installPassSky} from '../dist/pass-skylight.mjs';
+import {rotateProbe,skyFactors,drift,installPassSky,dawnBounce,addDawnBounce} from '../dist/pass-skylight.mjs';
 const base=new URL('../dist/media/pass-sky/',import.meta.url);
 
 test('photographic upper hemispheres match the source manifest and stay under the runtime budget',async()=>{
@@ -51,4 +51,28 @@ test('failed or truncated plates leave old shaders and scene light untouched',as
  });
  const scene=new T.Scene(),m=new T.ShaderMaterial({fragmentShader:'old'});
  await assert.rejects(installPassSky(scene,[m],'old'));assert.equal(m.fragmentShader,'old');assert.deepEqual(m.uniforms,{});assert.equal(scene.children.length,0);assert.ok(disposed);
+});
+
+test('low-angle diffuse transport preserves upward ground energy, raises dark needle backs and leaves noon/night untouched',()=>{
+ const s=new T.SphericalHarmonics3(),base=new T.SphericalHarmonics3();base.coefficients=R.low.sh.map(a=>new T.Vector3(...a));s.copy(base);
+ const b=dawnBounce(Math.sin(Math.PI/24));
+ assert.ok(b>.22&&b<=.24);
+ assert.equal(dawnBounce(-1),0);assert.equal(dawnBounce(1),0);assert.equal(dawnBounce(.42),0);
+ assert.ok(dawnBounce(.13,1)<b*.35);
+ addDawnBounce(s.coefficients,b);
+ const get=(sh,normal)=>sh.getIrradianceAt(normal,new T.Vector3());
+ const up=new T.Vector3(0,1,0),down=new T.Vector3(0,-1,0),side=new T.Vector3(1,0,0);
+ assert.ok(get(s,up).distanceTo(get(base,up))<1e-6);
+ const luminance=v=>v.dot(new T.Vector3(.2126,.7152,.0722));
+ const delta=n=>get(s,n).sub(get(base,n));
+ assert.ok(luminance(delta(down))>.42);
+ assert.ok(Math.abs(luminance(delta(down))-2*luminance(delta(side)))<1e-6);
+ for(const y of [-1,-.8,-.4,0,.4,.8,1]){
+  const n=new T.Vector3(Math.sqrt(1-y*y),y,0);
+  assert.ok(Math.min(...delta(n).toArray())>=-1e-6);
+ }
+ for(let i=0,prev=0;i<=10000;i++){
+  const v=dawnBounce(-1+2*i/10000);
+  assert.ok(Math.abs(v-prev)<.001);prev=v;
+ }
 });

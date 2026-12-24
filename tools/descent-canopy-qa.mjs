@@ -36,6 +36,9 @@ try{
  async function capture(view,kind){
   const p=await browser.newPage({viewport:{width:Number(process.env.WM_CANOPY_WIDTH)||864,height:Math.round((Number(process.env.WM_CANOPY_WIDTH)||864)*9/16)},deviceScaleFactor:1});
   await p.route('**/living-flora.mjs',r=>r.abort());
+  // Isolate the historical feature; real source-baked middle LOD is covered
+  // separately by the current mature-fir and perf-ground actual-frame gates.
+  await p.route(u=>u.searchParams.get('passFirLod')==='1',r=>r.abort());
   await p.route('**/pass-ground-realism.mjs',r=>r.abort());
   await p.route('**/pass-skylight.mjs',r=>r.abort());
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid|too many/i.test(m.text()))errors.push(m.text().slice(0,600))});

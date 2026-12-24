@@ -28,6 +28,9 @@ try{
  for(const view of views.length?views:['pass-ground-feedback','pass-feedback','drive']){
   const page=await browser.newPage({viewport:{width:Number(process.env.WM_GROUND_WIDTH)||864,height:Number(process.env.WM_GROUND_HEIGHT)||486},deviceScaleFactor:1});
   await page.route('**/living-flora.mjs',r=>r.abort());
+  // Isolate the historical feature; real source-baked middle LOD is covered
+  // separately by the current mature-fir and perf-ground actual-frame gates.
+  await page.route(u=>u.searchParams.get('passFirLod')==='1',r=>r.abort());
   await page.route('**/pass-skylight.mjs',r=>r.abort());
   const errors=[];
   page.on('console',msg=>{if(msg.type()==='error'&&/shader error|context lost|gl_invalid|validate_status|too many/i.test(msg.text()))errors.push(msg.text().slice(0,900));});

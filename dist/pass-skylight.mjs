@@ -9,6 +9,27 @@ export function skyFactors(sy,mist=0){
  return {w,stage:smooth(.19,.62,sy),direct:(.13+1.94*smooth(-.05,.42,sy))*(1-.76*mist)*sunUp,
   strength:(.54+.46*sunUp)*(1+.10*mist),density:1-.14*sunUp*(1-mist)};
 }
+// The measured probe samples an unobstructed sky, not local multiple scattering.
+// At low solar elevation a little of the warm ground/canopy return is missing
+// on down-facing needle surfaces. Use a strictly bounded, smooth directional
+// diffuse correction. Upward irradiance is unchanged; no extra lights or
+// per-fragment work, and there is no change to the actual sun's shadow axis.
+export function dawnBounce(sy,mist=0){
+ return .24*smooth(-.025,.115,sy)*(1-smooth(.19,.42,sy))*(1-.70*Math.max(0,Math.min(1,mist)));
+}
+export function addDawnBounce(out,bounce){
+ if(!bounce)return out;
+ // Three.js real SH irradiance basis: C0*.886227 + C1*1.023328*y.
+ // The new contribution is a muted warm-neutral bounce * (1-y); precisely
+ // zero on upward-facing terrain and unconditionally nonnegative elsewhere.
+ const tint=[1.0,.965,.89];
+ for(let k=0;k<3;k++){
+  const v=bounce*tint[k];
+  out[0].setComponent(k,out[0].getComponent(k)+v/.886227);
+  out[1].setComponent(k,out[1].getComponent(k)-v/1.023328);
+ }
+ return out;
+}
 export function drift(seconds){
  // A bounded, continuous path. At the start the cloud layer moves ~3 m/s at
  // 2600 m altitude, regardless of whether the observer is walking or standing.
@@ -100,7 +121,7 @@ export async function installPassSky(scene,materials,classic){
  for(const mat of materials){Object.assign(mat.uniforms,extras);mat.fragmentShader=mat.fragmentShader.replace(classic,full);mat.needsUpdate=true;}
  scene.add(probe);scene.userData.passSky='ready';
  const appeared=performance.now();
- let prevStage=-1,prevBearing=5;
+ let prevStage=-1,prevBearing=5,prevBounce=-1;
  return function update({t,sy,dir,mist,sun,hemi}){
   const factors=skyFactors(sy,mist),{stage,direct,strength,density}=factors;
   const w=factors.w*smooth(0,900,performance.now()-appeared);
@@ -110,10 +131,10 @@ export async function installPassSky(scene,materials,classic){
   if(w<=0)return;
   // Values below the precision of the sky quadrature need not trigger a
   // new SH rotation each frame (night never performs one).
-  const bearing=Math.atan2(s,c);
-  if(Math.abs(stage-prevStage)>.001||Math.abs(bearing-prevBearing)>.001){
+  const bearing=Math.atan2(s,c),bounce=dawnBounce(sy,mist);
+  if(Math.abs(stage-prevStage)>.001||Math.abs(bearing-prevBearing)>.001||Math.abs(bounce-prevBounce)>.001){
    for(let i=0;i<9;i++)work[i].lerpVectors(dawn[i],day[i],stage);
-   rotateProbe(work,s,c,probe.sh.coefficients);prevStage=stage;prevBearing=bearing;
+   rotateProbe(work,s,c,probe.sh.coefficients);addDawnBounce(probe.sh.coefficients,bounce);prevStage=stage;prevBearing=bearing;prevBounce=bounce;
   }
   hemi.intensity*=1-w;
   sun.intensity+=(direct-sun.intensity)*w;

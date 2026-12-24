@@ -57,3 +57,12 @@ scripts. No live download, billboard replacement or AI-drawn foliage.
 
 - **Photographic sky hemispheres:** [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky) and [Kloppenheim 03 Pure Sky](https://polyhaven.com/a/kloppenheim_03_puresky), Greg Zaal and Jarod Guest, Poly Haven CC0. Only upper sky with measured diffuse irradiance is used; no photographed terrain or runtime external requests. See `dist/media/pass-sky/sources.json` and `ENVIRONMENT-PASS-SKY.md` for exact provenance.
 - **Close pass soil:** original continuous terrain refinement and rounded, textured gravel use existing Forest Ground 04, Forest Ground 03/05, Leafy Grass, Gravel Ground 01 and Mossy Rock CC0 materials credited above, no new unlicensed assets.
+
+**Local botanical performance LOD:** derivative of the same eight bundled
+CC0 botanical meshes and photographic RGBA textures above, projected onto
+four fixed spatial planes per rooted clump by
+`tools/bake-living-flora-lod.py` (no new download or camera-facing sprite).
+Source and output SHA-256 are recorded in `dist/media/living-flora-lod/provenance.json`.
+The six nearest mature fir specimens retain the detailed Fir Tree 01 B
+mesh; nine additional specimens use the already attributed
+`dist/media/descent-canopy` spatial bough-volume LOD.

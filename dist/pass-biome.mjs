@@ -171,21 +171,22 @@ export function createPassGrass(scene,ground,field,trees,rocks,shrubs=[]){
   }
   cache.set(key,out);return out;
  }
- let lastX=Infinity,lastZ=Infinity;
+ let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0];
+ function concealed(a){return replacement[2]>4&&a[2]>488&&a[2]<728&&roadX(a[2])-a[0]>5.45&&Math.hypot(a[0]-replacement[0],a[2]-replacement[1])<replacement[2]-3.9;}
  function fill(mesh,coarse,x,z){
   const radius=coarse?grassLimits.farRadius:grassLimits.nearRadius,limit=coarse?grassLimits.far:grassLimits.near,selected=[];
   for(let tz=Math.floor((z-radius)/size);tz<=Math.floor((z+radius)/size);tz++)for(let tx=Math.floor((x-radius)/size);tx<=Math.floor((x+radius)/size);tx++)for(const a of tile(tx,tz,coarse)){
    const d=Math.hypot(a[0]-x,a[2]-z);if(d<radius&&(!coarse||d>17))selected.push([d,a]);
   }
-  if(selected.length>limit)selected.sort((a,b)=>a[0]-b[0]);mesh.count=Math.min(limit,selected.length);mesh.visible=mesh.count>0;
+  if(selected.length>limit)selected.sort((a,b)=>a[0]-b[0]);const kept=selected.slice(0,limit).filter(([,a])=>coarse||!concealed(a));mesh.count=kept.length;mesh.visible=mesh.count>0;
   const lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity);
   for(let i=0;i<mesh.count;i++){
-   const [x,y,z,w,a,h,t]=selected[i][1];p.set(x,y,z);lo.min(p);hi.max(p);q.setFromAxisAngle(yAxis,a);sz.set(w,h,w);m.compose(p,q,sz);mesh.setMatrixAt(i,m);mesh.setColorAt(i,col.setRGB(t,t,t*.96));
+   const [x,y,z,w,a,h,t]=kept[i][1];p.set(x,y,z);lo.min(p);hi.max(p);q.setFromAxisAngle(yAxis,a);sz.set(w,h,w);m.compose(p,q,sz);mesh.setMatrixAt(i,m);mesh.setColorAt(i,col.setRGB(t,t,t*.96));
   }
   if(mesh.count){mesh.boundingSphere.center.copy(lo).add(hi).multiplyScalar(.5);mesh.boundingSphere.radius=lo.distanceTo(hi)*.5+2;}
   mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
  }
- return {materials:[near.material,far.material],get near(){return near.count},get far(){return far.count},update(x,z){
+ return {setReplacementCoverage(x,z,r){if(x===replacement[0]&&z===replacement[1]&&r===replacement[2])return;replacement=[x,z,r];lastX=Infinity;},materials:[near.material,far.material],get near(){return near.count},get far(){return far.count},update(x,z){
   if(Math.hypot(x-lastX,z-lastZ)<3.1)return;lastX=x;lastZ=z;
   if(z<420||z>765||Math.abs(x-roadX(z))>245){near.count=far.count=0;near.visible=far.visible=false;cache.clear();return;}
   fill(near,false,x,z);fill(far,true,x,z);

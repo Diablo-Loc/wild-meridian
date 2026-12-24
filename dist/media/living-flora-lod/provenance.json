@@ -1,0 +1,28 @@
+{
+  "license": "CC0 1.0 Universal",
+  "source": "Derived only from the exact source-verified bundled living-flora models (Grass Medium 01, Weed Plant 02, Fern 02; Rico Cilliers and Rob Tuytel).",
+  "inputs": {
+    "grass0.bin": "29bb24d10cd9a99d9f3dd3b4b61cbb8907e97f87edce7c296fc5a12aa8b9973f",
+    "grass-color.webp": "bbb8b5488de235c402ba66c03c8d6b1311b844801f450ccf0035ea67ee14f622",
+    "grass1.bin": "0fd4c1e9effa594237d61290cbe95275c88354558a8cd850cbe3eb9441771aa4",
+    "grass2.bin": "df1216400f514e5ac7103feac1af2850f36295cad543310af378d922cc21d853",
+    "weed0.bin": "fe749e54fa3928c35e7f6df2c2c0240ae2b2ebbd5e082d7a0f92c8f98d6cf8ac",
+    "weed-color.webp": "cbc7f1ce8a1d1d6a15c0e0f6c90c291ffa364da709e8f83c042c019c53eb09a7",
+    "weed1.bin": "bebfbf0231a9a0bd9b1d0fc42dd39ae95a0951e02be3936b43368e29c10f293e",
+    "fern0.bin": "5d50ddd7718e1a3a5bacc41e954ced59f93a773fee7302b45a8ce65b6e827981",
+    "fern-color.webp": "0ac5a05f1d2b1c317017bb281183bc7c1d4399b5bec64114384f96a04bdf5f51",
+    "fern1.bin": "a01db7fe51de04a47316311c9fc3f1c3befc37611b2f0476604df42cf3e0bbb8",
+    "grass3.bin": "91f171683de172bff02a80e32a220d4295bc5866fd496f7f2dfd6514c21adfae"
+  },
+  "outputs": {
+    "clumps.webp": "4e5ca623af075867ae16fc48caae133b69b4fbc481d16bd3a6a0374ba18f0ca3",
+    "fern0.bin": "45bc339f27d088e09e434b390939ccf9f86320a2bcd2a2c414daa8150184f5d5",
+    "fern1.bin": "d2e259fb34dc40aba596665aa418f80d8d858a93f8ca1f4824b01faeb0a73e6d",
+    "grass0.bin": "ed77fb7e8287b01748856b4d7b887590b1985d6e90b22f16192e6fddf4ffade7",
+    "grass1.bin": "23a80f2afb62c6406fa0a5e18b87a17929d58f338541a2647974ba443d8f4caf",
+    "grass2.bin": "abfaa5d9ee6d0231f004ad11194dd589c31f05cdc0a8c37319a503f4a66ce39e",
+    "grass3.bin": "50039bb0effd92d3bfabb3c2dea33b2a7bd88be1be4929e5e3a5f5c75f747298",
+    "weed0.bin": "efad825f6ffeda46a4745bf45e06cf5e6ed15ad5499ba72450d7c55f46c0ce29",
+    "weed1.bin": "a817fea7c935b02d410152cc02358d900610d29f5b6a1f4bd18dfc46ddac4e44"
+  }
+}

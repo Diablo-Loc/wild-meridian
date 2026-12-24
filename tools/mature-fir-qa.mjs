@@ -75,7 +75,7 @@ try{
   await page.locator('#game[data-qa-shore-floor="true"]').waitFor({timeout:18000});
   await page.locator('#game[data-qa-weathered-boulders="27"]').waitFor({timeout:18000});
   await page.locator('#game[data-qa-pass-apron="true"]').waitFor({timeout:18000});await page.waitForFunction(async p=>(await import(p)).apronPhotoState()==='ready',route+'pass-apron.mjs',{timeout:18000});
-  if(enabled&&view.startsWith('pass-')){await page.locator('#game[data-qa-real-fir-state="ready"][data-qa-mature-soil-state="ready"]').waitFor({timeout:25000});await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.qaRealFirCount)>0);}
+  if(enabled&&view.startsWith('pass-')){await page.locator('#game[data-qa-real-fir-state="ready"][data-qa-mature-soil-state="ready"]').waitFor({timeout:25000});await page.waitForFunction(()=>{const d=document.querySelector('#game').dataset;return +d.qaRealFirCount>0&&d.qaRealFirMiddleState==='ready'&&+d.qaRealFirMiddleCount>0&&+d.qaRealFirDetailCount+ +d.qaRealFirMiddleCount===+d.qaRealFirCount;},null,{timeout:130000});}
   if(view==='west-foot')await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.qaWestShadeCandidates)>100,undefined,{timeout:18000});
   if(['shore','shore-detail'].includes(view))await page.waitForFunction(()=>Number(document.querySelector('#game').dataset.qaWoodlandShade)>0,undefined,{timeout:18000});
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
@@ -109,7 +109,7 @@ try{
   const mineral=await game.evaluate(({dataset:d})=>[d.qaShoreFloor==='true',+d.qaShorePebbles||0,+d.qaShorePebbleTriangles||0]);
   const boulders=Number(await game.getAttribute('data-qa-weathered-boulders'))||0;
   const apron=await game.evaluate(({dataset:d})=>[d.qaPassApron==='true',+d.qaPassApronCount||0,+d.qaPassApronTriangles||0]);
-  const realFir=await game.evaluate(({dataset:d})=>[+d.qaRealFirCount||0,+d.qaRealFirTriangles||0]);
+  const realFir=await game.evaluate(({dataset:d})=>[+d.qaRealFirCount||0,+d.qaRealFirTriangles||0,+d.qaRealFirDetailCount||0,+d.qaRealFirMiddleCount||0]);
   const grove=await game.evaluate(({dataset:d})=>[+d.qaPassMatureTrees||0,+d.qaPassNewTrees||0,+d.qaPassHighestTree||0,+d.qaMatureLitterCount||0,+d.qaMatureLitterTriangles||0]);
   return {grove,realFir,apron,boulders,mineral,east,pixels,state,budget,floor,edge,alder,regrowth,limestone,large,wood,scrub,tufts,pavement,drains,drainFaces,passTrees,nearGrass,farGrass,west,westFloor};
  }
@@ -129,12 +129,12 @@ try{
   await page.unroute('**/mature-fir.mjs',block);
   assert.deepEqual(after.state,before.state,'must preserve camera, terrain, controls');
   for(const key of ['floor','edge','alder','regrowth','limestone','large','wood','scrub','tufts','pavement','drains','drainFaces','passTrees','west','east','mineral','boulders'])assert.deepEqual(after[key],before[key],key);
-  assert.deepEqual(before.realFir,[0,0]);
+  assert.deepEqual(before.realFir,[0,0,0,0]);
   assert.deepEqual(before.grove,[0,0,0,0,0]);
   const local=view.startsWith('pass-');
   assert.ok(after.grove[0]>=150&&after.grove[1]>=100&&after.grove[1]<=110&&after.grove[2]>=23&&after.grove[2]<=28);
-  if(local){assert.ok(after.realFir[0]>=8&&after.realFir[0]<=15);assert.equal(after.realFir[1],after.realFir[0]*24219);assert.ok(after.grove[3]>=500&&after.grove[3]<=1550&&after.grove[4]>20000&&after.grove[4]<=65000);assert.ok(after.apron[1]>700&&after.apron[2]<120000);assert.ok(after.nearGrass>1500&&after.farGrass>1000);}
-  else {assert.deepEqual(after.realFir,[0,0]);assert.deepEqual(after.grove.slice(3),[0,0]);assert.deepEqual(after.apron,before.apron);assert.equal(after.nearGrass,before.nearGrass);assert.equal(after.farGrass,before.farGrass);assert.deepEqual(after.westFloor,before.westFloor);}
+  if(local){assert.ok(after.realFir[0]>=8&&after.realFir[0]<=15);assert.equal(after.realFir[2]+after.realFir[3],after.realFir[0]);assert.ok(after.realFir[2]>0&&after.realFir[3]>0);assert.equal(after.realFir[1],after.realFir[2]*24219+after.realFir[3]*384);assert.ok(after.grove[3]>=500&&after.grove[3]<=1550&&after.grove[4]>20000&&after.grove[4]<=65000);assert.ok(after.apron[1]>700&&after.apron[2]<120000);assert.ok(after.nearGrass>1500&&after.farGrass>1000);}
+  else {assert.deepEqual(after.realFir,[0,0,0,0]);assert.deepEqual(after.grove.slice(3),[0,0]);assert.deepEqual(after.apron,before.apron);assert.equal(after.nearGrass,before.nearGrass);assert.equal(after.farGrass,before.farGrass);assert.deepEqual(after.westFloor,before.westFloor);}
   if(baseline){
    const release=await capture(view,'/v42/');
    assert.deepEqual(before.state,release.state);

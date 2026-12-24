@@ -197,8 +197,9 @@ export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs){
   fern.material.needsUpdate=true;old.dispose();
  });
  const p=new T.Vector3(),q=new T.Quaternion(),sz=new T.Vector3(),up=new T.Vector3(0,1,0),m=new T.Matrix4(),c=new T.Color();
- let lastX=Infinity,lastZ=Infinity;
- return {materials:Object.values(meshes).map(o=>o.material),get count(){return Object.values(meshes).reduce((n,o)=>n+o.count,0)},get triangles(){return Object.values(meshes).reduce((n,o)=>n+o.count*o.geometry.attributes.position.count/3,0)},update(x,z){
+ let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0];
+ const concealed=a=>replacement[2]>4&&a[2]>488&&a[2]<728&&roadX(a[2])-a[0]>5.45&&Math.hypot(a[0]-replacement[0],a[2]-replacement[1])<replacement[2]-3.9;
+ return {setReplacementCoverage(x,z,r){if(x===replacement[0]&&z===replacement[1]&&r===replacement[2])return;replacement=[x,z,r];lastX=Infinity;},materials:Object.values(meshes).map(o=>o.material),get count(){return Object.values(meshes).reduce((n,o)=>n+o.count,0)},get triangles(){return Object.values(meshes).reduce((n,o)=>n+o.count*o.geometry.attributes.position.count/3,0)},update(x,z){
   if(Math.hypot(x-lastX,z-lastZ)<3)return;lastX=x;lastZ=z;
   if(z<440||z>770||Math.abs(x-roadX(z))>165){for(const mesh of Object.values(meshes)){mesh.count=0;mesh.visible=false;}cache.clear();return;}
   const R=apronLimits.radius,selected={leaf:[],fern:[],verge:[]};
@@ -209,9 +210,9 @@ export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs){
    }
   }
   for(const [kind,mesh] of Object.entries(meshes)){
-   const arr=selected[kind];arr.sort((a,b)=>a[0]-b[0]);mesh.count=Math.min(apronLimits[kind],arr.length);mesh.visible=mesh.count>0;
+   const arr=selected[kind];arr.sort((a,b)=>a[0]-b[0]);const kept=arr.slice(0,apronLimits[kind]).filter(([,a])=>!concealed(a));mesh.count=kept.length;mesh.visible=mesh.count>0;
    for(let i=0;i<mesh.count;i++){
-    const [X,Y,Z,S,A,H,t]=arr[i][1];mesh.setMatrixAt(i,m.compose(p.set(X,Y,Z),q.setFromAxisAngle(up,A),sz.set(S,H,S)));mesh.setColorAt(i,c.setRGB(t,t,t*.97));
+    const [X,Y,Z,S,A,H,t]=kept[i][1];mesh.setMatrixAt(i,m.compose(p.set(X,Y,Z),q.setFromAxisAngle(up,A),sz.set(S,H,S)));mesh.setColorAt(i,c.setRGB(t,t,t*.97));
    }
    mesh.boundingSphere.center.set(x,ground(x,z),z);mesh.boundingSphere.radius=R*1.8;
    mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;

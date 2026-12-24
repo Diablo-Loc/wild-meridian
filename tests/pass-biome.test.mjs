@@ -41,3 +41,11 @@ test('dense ground geometry is bounded, stable and culls away from the pass',()=
  grass.update(roadX(-85),-85);assert.equal(grass.near,0);assert.equal(grass.far,0);
  grass.update(x,z);assert.deepEqual([grass.near,grass.far],a);
 });
+test('only definitely collapsed old grass roots are omitted; removal restores exact legacy list',()=>{
+ const x=roadX(635)-8,z=635,field=passGroundField(ground,[]),scene=new T.Scene(),grass=createPassGrass(scene,ground,field,[],[]);
+ const mesh=scene.children.find(o=>o.name.includes('dense near')),matrix=new T.Matrix4(),v=new T.Vector3();
+ const points=()=>{const out=[];for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,matrix);v.setFromMatrixPosition(matrix);out.push(v.toArray());}return out;};
+ grass.update(x,z);const full=points(),far=grass.far;grass.setReplacementCoverage(x,z,14.1);grass.update(x,z);const compact=points();
+ assert.ok(grass.near<full.length-100);assert.equal(grass.far,far);assert.deepEqual(compact,full.filter(([X,,Z])=>Math.hypot(X-x,Z-z)>=14.1-3.9-.0001));
+ grass.setReplacementCoverage(x,z,0);grass.update(x,z);assert.deepEqual(points(),full);
+});

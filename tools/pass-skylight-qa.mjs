@@ -40,6 +40,9 @@ const browser=bin?await pw.chromium.launch({headless:true,...(bin?{executablePat
 try{
  const page=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1});
  await page.route('**/living-flora.mjs',r=>r.abort());
+  // Isolate the historical feature; real source-baked middle LOD is covered
+  // separately by the current mature-fir and perf-ground actual-frame gates.
+  await page.route(u=>u.searchParams.get('passFirLod')==='1',r=>r.abort());
  await page.route('**/pass-ground-realism.mjs',r=>r.abort());
  const errs=[];page.on('pageerror',e=>{errs.push(e.message);console.error(e.message)});page.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|program_info_log/i.test(m.text())){errs.push(m.text());console.error(m.text().slice(0,900));}});
  await page.addInitScript(()=>{const old=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return old.call(this,k,k==='webgl2'?{...o,preserveDrawingBuffer:true}:o);};});

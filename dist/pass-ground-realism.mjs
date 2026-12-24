@@ -150,7 +150,7 @@ function installMaterial(material,source,isGround,enabled){
    }
    #include <normal_fragment_begin>
   `;
-  code=code.replace('ROADFACTOR',isGround?'':'*stone*smoothstep(3.78,4.63,offset)').replace('COLOR',isGround?'map':'wmCloseStoneColor').replace('NORMAL',isGround?'normalMap':'wmCloseStoneNormal').replace('ROUGH',isGround?'roughnessMap':'wmCloseStoneRough')
+  code=code.replace('ROADFACTOR',isGround?(shader.uniforms.wmWideFloorEnabled?'*(1.-wmWideFloor)':''):'*stone*smoothstep(3.78,4.63,offset)').replace('COLOR',isGround?'map':'wmCloseStoneColor').replace('NORMAL',isGround?'normalMap':'wmCloseStoneNormal').replace('ROUGH',isGround?'roughnessMap':'wmCloseStoneRough')
    .replace('COMPOSITION',isGround?woodSoil:'diffuseColor.rgb=mix(diffuseColor.rgb,stoneBase*cavity,closeW*mineralMask(cp,cad));roughnessFactor=mix(roughnessFactor,mix(.88,.995,stoneR),closeW);closeN=mineralN;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',code).replace('#include <clearcoat_normal_fragment_begin>',`
    if(closeW>.001)normal=normalize(mix(normal,normalize(nonPerturbedNormal+mat3(viewMatrix)*vec3(closeN.x,0.,-closeN.y)*.85),closeW));

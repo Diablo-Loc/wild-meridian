@@ -9,8 +9,27 @@ export function rendererHardware(renderer){
 export function qualityAnisotropy(quality,maximum){return Math.max(1,Math.min(maximum,quality>=1.4?8:quality>=1?4:1));}
 export function chooseQuality(hardware,query,qa=false){
  if(query==='high')return 1.5;if(query==='low')return .75;if(query==='balanced'||qa)return 1;
- return hardware==='hardware'?1.5:hardware==='software'?.75:1;
+ // Native-resolution adaptive rendering is the default: never launch a
+ // 1920px laptop at 2880px + extra shadow passes unless expressly selected.
+ return hardware==='software'?.67:1;
 }
+const autoScales=Object.freeze([.55,.67,.8,1]);
+export function isAdaptiveQuality(query,qa=false){return query==='auto'||(!qa&&!['high','balanced','low'].includes(query));}
+export function createAdaptiveResolution(hardware){
+ let level=hardware==='software'?1:3,slow=0,fast=0;
+ return {get scale(){return autoScales[level]},reset(){slow=fast=0;},sample(ms){
+  if(!Number.isFinite(ms)||ms<=0)return false;
+  // An exceptionally slow frame can step down immediately. For ordinary
+  // variation use hysteresis: reduce after several slow frames, recover
+  // only after sustained GPU headroom so resolution cannot oscillate.
+  slow=ms>43?slow+1:Math.max(0,slow-1);fast=ms<23?fast+1:0;
+  if(level>0&&(ms>350||slow>=5)){level--;slow=fast=0;return true;}
+  if(level<3&&fast>=150){level++;slow=fast=0;return true;}
+  return false;
+ }};
+}
+export function adaptivePixelRatio(dpr,quality){return qualityPixelRatio(Math.min(1,Number.isFinite(dpr)&&dpr>0?dpr:1),quality);}
+
 const isNearCaster=o=>/^(Spruce (crown|bark) 0|Authored CC0 mature fir|Stratified rock weathered pass|Near mature foliage|Mature forest mineral grains|Mature forest twig litter|Grounded mountain road gravel grains)/.test(o.name)||o.userData?.localShadowCaster===true;
 const isReceiver=o=>/^(Mountain road|Stratified rock|Continuous till terraces|Mature forest |Roadside grass|Pass apron |Near mature |Spruce bark|Grounded mountain road gravel grains)/.test(o.name)||o.userData?.localShadowReceiver===true||(Array.isArray(o.material)?o.material:[o.material]).some(m=>m?.name==='natural:forest_ground_04'||m?.name==='Eroded till, peat and compacted walking earth');
 // Only the nearby opaque/cutout meshes participate in the real shadow pass.

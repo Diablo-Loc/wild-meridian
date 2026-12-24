@@ -3,8 +3,8 @@
 import * as T from './vendor/three.module.min.js';
 import {WATER,roadX,seedRand,smooth,fb} from './world.mjs';
 import {carpetObstacles} from './meadow-carpet.mjs';
-const assets=new URL('./media/living-flora/',import.meta.url),TAU=2*Math.PI;
-export const floraBudget=Object.freeze({grass:1500,weed:190,fern:65,dense:148,radius:17.5,oldRadius:14.1,triangles:575000});
+const assets=new URL('./media/living-flora/',import.meta.url),lodAssets=new URL('./media/living-flora-lod/',import.meta.url),TAU=2*Math.PI;
+export const floraBudget=Object.freeze({grass:1500,weed:190,fern:65,dense:148,radius:17.5,oldRadius:14.1,triangles:575000,detailRadius:6.8,denseDetailRadius:8.1,herbDetailRadius:8.1});
 const modelSpecs=[['grass0',121],['grass1',164],['grass2',283],['weed0',361],['weed1',303],['fern0',784],['fern1',816],['grass3',890]];
 const families=[0,0,0,1,1,2,2,0],limits=[floraBudget.grass,floraBudget.weed,floraBudget.fern];
 const activeAt=(x,z)=>z>490&&z<735&&roadX(z)-x> -8&&roadX(z)-x<155;
@@ -59,6 +59,18 @@ export function selectLivingPlants(cache,x,z){
  const selected=out.flatMap((items,k)=>items.sort((a,b)=>a[0]-b[0]).slice(0,limits[k]).map(a=>a[1]));let n=0;
  return selected.map(t=>t[7]===7&&n++>=floraBudget.dense?[...t.slice(0,7),2]:t);
 }
+// Real geometry at walking distance; source-baked, fixed 3D projections
+// beyond it. These use the same plant bounds, roots, transforms and atlas
+// silhouettes; changing LOD does not move or remove any stem.
+export function plantDetail(t,x,z,previous=false){
+ const k=t[7],r=k===7?floraBudget.denseDetailRadius:k>=3&&k<=6?floraBudget.herbDetailRadius:floraBudget.detailRadius;
+ return Math.hypot(t[0]-x,t[2]-z)<r+(previous?.7:0);
+}
+export function replacementCoverage(points,x,z){
+ const grass=points.filter(t=>families[t[7]]===0);
+ if(grass.length<30)return 0;
+ return Math.min(floraBudget.oldRadius,Math.max(...grass.map(t=>Math.hypot(t[0]-x,t[2]-z)))+.45);
+}
 // Continuous, non-camera-dependent wind with rooted deformation. Finite
 // periodic sum in metres/seconds, phase differs by actual world coordinates.
 export function windDisplacement(x,z,t,y,height=1,tree=false){
@@ -79,13 +91,14 @@ const matureName='Authored CC0 mature fir specimens / pass';
 export function installFloraWind(material,uniforms,{tree=false,mask=false,local=false,height=.25}={}){
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey.call(material);
  material.onBeforeCompile=function(shader,renderer){
-  previous.call(this,shader,renderer);Object.assign(shader.uniforms,{wmFloraTime:uniforms.time,wmFloraLive:uniforms.live,wmFloraWind:uniforms.wind});
-  shader.vertexShader='uniform float wmFloraTime,wmFloraLive,wmFloraWind;\n'+(mask?roadGL+'\n':'')+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  previous.call(this,shader,renderer);Object.assign(shader.uniforms,{wmFloraTime:uniforms.time,wmFloraLive:uniforms.live,wmFloraWind:uniforms.wind,wmFloraCover:uniforms.cover??{value:14.1}});
+  shader.vertexShader='uniform float wmFloraTime,wmFloraLive,wmFloraWind,wmFloraCover;\n'+(mask?roadGL+'\n':'')+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    #ifdef USE_INSTANCING
     vec3 wmRoot=(modelMatrix*instanceMatrix[3]).xyz;
     float wmD=length(cameraPosition.xz-wmRoot.xz);
-    ${mask?`if(wmFloraLive>.5&&wmRoot.z>488.&&wmRoot.z<728.&&wmFloraRoad(wmRoot.z)-wmRoot.x>5.45)transformed*=smoothstep(12.0,14.1,wmD);`:''}
+    ${mask?`if(wmFloraLive>.5&&wmRoot.z>488.&&wmRoot.z<728.&&wmFloraRoad(wmRoot.z)-wmRoot.x>5.45)transformed*=smoothstep(max(.0,wmFloraCover-2.1),wmFloraCover,wmD);`:''}
     ${local?'transformed*=1.-smoothstep(15.4,17.5,wmD);':''}
+    if(wmFloraWind>.001&&wmD<${tree?'70.':'30.'}&&position.y>0.){
     float wmH=pow(clamp(position.y/${tree?'1.0':height.toFixed(4)},0.,1.),1.72);
     ${tree?'wmH*=smoothstep(.018,.145,length(position.xz));':''}
     float wmGust=.72+.28*sin(.091*wmRoot.x+.077*wmRoot.z-1.35*wmFloraTime);
@@ -93,22 +106,53 @@ export function installFloraWind(material,uniforms,{tree=false,mask=false,local=
     vec3 wmDelta=${tree?'.17':'.076'}*wmH*wmGust*wmFloraWind*vec3(wmV,0.,.45*sin(.22*wmRoot.x-.38*wmRoot.z+3.6*wmFloraTime));
     mat3 wmFrame=mat3(modelMatrix*instanceMatrix);
     transformed+=vec3(dot(wmFrame[0],wmDelta)/max(.001,dot(wmFrame[0],wmFrame[0])),dot(wmFrame[1],wmDelta)/max(.001,dot(wmFrame[1],wmFrame[1])),dot(wmFrame[2],wmDelta)/max(.001,dot(wmFrame[2],wmFrame[2])));
+    }
    #endif`);
  };
  material.customProgramCacheKey=()=>key+':living-flora-v1:'+Number(tree)+Number(mask)+Number(local)+':'+height;material.needsUpdate=true;
 }
-export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,now=()=>performance.now()}={}){
+export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
  if(!field)return null;
- const uniforms={time:{value:14},live:{value:0},wind:{value:0}},cache=new Map(),clear=carpetObstacles(rocks,trees,shrubs),meshes=[],wired=new WeakSet();
- let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
+ const uniforms={time:{value:14},live:{value:0},wind:{value:0},cover:{value:0}},cache=new Map(),clear=carpetObstacles(rocks,trees,shrubs),meshes=[],wired=new WeakSet(),targets=new Set(),highKeys=new Set();
+ let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),color=new T.Color();
- function wireScene(){
-  scene.traverse(o=>{
-   if(!o.isInstancedMesh||!o.material)return;
-   const tree=o.name===matureName||o.name==='Spruce crown 0';
-   if(!tree&&!originalNames.test(o.name))return;
+ function track(o){
+  if(!o?.isInstancedMesh||!o.material)return;
+  if(o.name===matureName||o.name==='Mature fir intermediate: fixed branch clusters'||o.name==='Spruce crown 0'||originalNames.test(o.name))targets.add(o);
+ }
+ function wireTargets(){
+  for(const o of targets){
+   const tree=o.name===matureName||o.name==='Mature fir intermediate: fixed branch clusters'||o.name==='Spruce crown 0';
    const all=Array.isArray(o.material)?[o.material.at(-1)]:[o.material];
    for(const mat of all)if(!wired.has(mat)){wired.add(mat);installFloraWind(mat,uniforms,{tree,mask:!tree,height:tree?1:.32});}
+  }
+ }
+ // These batches are direct scene children. Subscribe to late-loaded models
+ // instead of traversing the entire landscape at each vegetation update.
+ let childCount=scene.children.length;scene.children.forEach(track);
+ function loadMedium(){
+  if(!loadLod||midReady||midState==='loading'||midAttempts>=2||now()<midRetryAt)return;
+  midAttempts++;midState='loading';
+  Promise.allSettled([
+   ...modelSpecs.map(([name])=>Promise.resolve().then(()=>fetchFn(new URL(name+'.bin',lodAssets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Missing flora LOD');return r.arrayBuffer();}).then(b=>decodeLivingPlant(b,8))),
+   Promise.resolve().then(()=>loader(new URL('clumps.webp',lodAssets)))
+  ]).then(medium=>{
+   if(medium.length===modelSpecs.length+1&&medium.every(r=>r.status==='fulfilled')){
+    const map=medium.at(-1).value;map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;
+    const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.24,alphaToCoverage:true,color:0xeaf1d5});
+    mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;').replace('#include <opaque_fragment>',`
+      float l=max(.001,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));
+      float g=clamp(dot(outgoingLight,vec3(.2126,.7152,.0722))/l,.4,1.5);
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*g,.72);
+      #include <opaque_fragment>`);};mat.customProgramCacheKey=()=>'wm-matte-botanical-lod';
+    for(let i=0;i<modelSpecs.length;i++){
+     const geo=medium[i].value,m0=mat.clone();m0.onBeforeCompile=mat.onBeforeCompile;m0.customProgramCacheKey=mat.customProgramCacheKey;
+     installFloraWind(m0,uniforms,{local:true,height:geo.boundingBox.max.y});
+     const mesh=new T.InstancedMesh(geo,m0,i===7?floraBudget.dense:limits[families[i]]);mesh.name='Living plant middle LOD '+modelSpecs[i][0];mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
+    }
+    midReady=true;midState='ready';lastX=Infinity;
+   }else {for(const r of medium)if(r.status==='fulfilled')r.value.dispose();midState='fallback';midRetryAt=now()+1800;}
+
   });
  }
  function load(){
@@ -116,7 +160,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   attempts++;state='loading';Promise.allSettled([
    ...modelSpecs.map(([name,faces])=>Promise.resolve().then(()=>fetchFn(new URL(name+'.bin',assets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Missing flora');return r.arrayBuffer();}).then(b=>decodeLivingPlant(b,faces))),
    ...['grass','weed','fern'].flatMap(kind=>['color','normal'].map(channel=>Promise.resolve().then(()=>loader(new URL(kind+'-'+channel+'.webp',assets)))))
-  ]).then(results=>{
+   ]).then(results=>{
    if(results.some(r=>r.status!=='fulfilled')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();state='fallback';retryAt=now()+1800;return;}
    const values=results.map(r=>r.value);loadedGeometry=values.slice(0,modelSpecs.length);const maps=values.slice(modelSpecs.length),materials=[];
    for(let i=0;i<3;i++){
@@ -138,7 +182,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
     installFloraWind(mat,uniforms,{local:true,height:geo.boundingBox.max.y});
     const mesh=new T.InstancedMesh(geo,mat,i===7?floraBudget.dense:limits[family]);mesh.name='Living understory '+modelSpecs[i][0];mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
    });
-   state='ready';lastX=Infinity;
+   state='ready';lastX=Infinity;wireTargets();loadMedium();
   });
  }
  let nextWire=0,groundRevision=null;
@@ -150,16 +194,22 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   uniforms.time.value=time;uniforms.wind.value=state==='ready'&&active?strength:0;
   if(active&&(state==='idle'||state==='fallback'))load();
   if(state!=='ready')return;
-  if(time>=nextWire||time<nextWire-2){wireScene();nextWire=time+1;}
+  if(active)loadMedium();
+  if(scene.children.length!==childCount){childCount=scene.children.length;scene.children.forEach(track);wireTargets();}
+  else if(time>=nextWire||time<nextWire-3){wireTargets();nextWire=time+3;}
   if(Math.hypot(x-lastX,z-lastZ)<1.7)return;
-  lastX=x;lastZ=z;uniforms.live.value=0;count=0;
+  lastX=x;lastZ=z;uniforms.live.value=0;uniforms.cover.value=0;count=0;
   if(!active){meshes.forEach(m=>{m.visible=false;m.count=0;});cache.clear();return;}
   const R=floraBudget.radius,size=6,arr=[];
   for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){const key=i+':'+j;if(!cache.has(key))cache.set(key,localFloraTile(i,j,ground,field,clear));arr.push(...cache.get(key));}
   const selected=selectLivingPlants(arr,x,z);
   // Hard cap worst-case submitted triangles independent of patch density.
-  let faces=0;const batches=meshes.map(()=>[]);
-  for(const t of selected){const i=t[7],n=modelSpecs[i][1];if(faces+n>floraBudget.triangles)continue;batches[i].push(t);faces+=n;}
+  let faces=0;const batches=meshes.map(()=>[]),accepted=[],nextHigh=new Set();
+  for(const t of selected){
+   const key=t[0]+':'+t[2],high=!midReady||plantDetail(t,x,z,highKeys.has(key)),i=t[7]+(high?0:modelSpecs.length),n=high?modelSpecs[t[7]][1]:8;
+   if(faces+n>floraBudget.triangles)continue;batches[i].push(t);faces+=n;accepted.push(t);if(high)nextHigh.add(key);
+  }
+  highKeys.clear();for(const k of nextHigh)highKeys.add(k);
   meshes.forEach((mesh,k)=>{
    mesh.count=batches[k].length;count+=mesh.count;mesh.visible=mesh.count>0;
    for(let i=0;i<mesh.count;i++){
@@ -167,8 +217,8 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
    }
    mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.boundingSphere.center.set(x,ground(x,z),z);mesh.boundingSphere.radius=R+3;
   });
-  uniforms.live.value=count>30?1:0;wireScene();
+  uniforms.cover.value=replacementCoverage(accepted,x,z);uniforms.live.value=uniforms.cover.value>2.5?1:0;
   for(const key of cache.keys()){const [i,j]=key.split(':').map(Number);if(Math.hypot((i+.5)*size-x,(j+.5)*size-z)>R+12)cache.delete(key);}
  }
- return {update,materials:()=>meshes.map(o=>o.material),get state(){return state},get count(){return count},get types(){return [0,1,2].map(k=>meshes.reduce((n,o,i)=>n+(families[i]===k?o.count:0),0));},get triangles(){return meshes.reduce((n,m,i)=>n+m.count*modelSpecs[i][1],0);},get windTime(){return uniforms.time.value}};
+ return {update,materials:()=>meshes.map(o=>o.material),get state(){return state},get count(){return count},get types(){return [0,1,2].map(k=>meshes.reduce((n,o,i)=>n+(families[i%modelSpecs.length]===k?o.count:0),0));},get triangles(){return meshes.reduce((n,m)=>n+m.count*m.geometry.index.count/3,0);},get middleState(){return midState},get middleCount(){return midReady?meshes.slice(modelSpecs.length).reduce((a,m)=>a+m.count,0):0},get coverage(){return uniforms.cover.value},get coverageOrigin(){return [lastX,lastZ]},get windTime(){return uniforms.time.value}};
 }
