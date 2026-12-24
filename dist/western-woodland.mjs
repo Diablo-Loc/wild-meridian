@@ -110,7 +110,7 @@ export function installWestFloor(material,field){
 }
 // Independent scenic forest batches; 18 triangles per crown, three photo
 // variants and district frustum culling. No new texture or remote dependency.
-export function createWestStands(scene,trees,{boughPhotos=null,midTexture=null,midUpgrade=null}={}){
+export function createWestStands(scene,trees,{boughPhotos=null,midTexture=null,midUpgrade=null,label='Western'}={}){
  const base=new T.MeshStandardMaterial({color:0x4a6547,roughness:1,side:T.DoubleSide});
  const atlas=farCrownTexture(),batches=new Map(),meshes=[];
  const p=new T.Vector3(),s=new T.Vector3(),q=new T.Quaternion(),m=new T.Matrix4(),axis=new T.Vector3(0,1,0),color=new T.Color();
@@ -128,7 +128,7 @@ export function createWestStands(scene,trees,{boughPhotos=null,midTexture=null,m
  };
  for(const {variant,trees:local} of batches.values()){
   const mesh=new T.InstancedMesh(fallback,base,local.length);
-  mesh.name='Western woodland stand';
+  mesh.name=label+' woodland stand';
   local.forEach((t,i)=>write(mesh,i,t));
   mesh.computeBoundingSphere();mesh.boundingSphere.radius+=4;scene.add(mesh);meshes.push({mesh,variant,trees:local,excluded:new Set()});
  }
@@ -140,7 +140,7 @@ export function createWestStands(scene,trees,{boughPhotos=null,midTexture=null,m
  const capacity=[32,128],near=Array.from({length:2},(_,level)=>Array.from({length:3},(_,variant)=>{
   const g=spruceGeometry(level,72+variant*7129);
   const make=(geo,mat,name)=>{const mesh=new T.InstancedMesh(geo,mat,capacity[level]);mesh.name=name;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);return mesh};
-  return [make(g.foliage,solidLeaf,'Western local crown '+level),make(g.bark??midBark,bark,'Western local bark '+level)];
+  return [make(g.foliage,solidLeaf,label+' local crown '+level),make(g.bark??midBark,bark,label+' local bark '+level)];
  }));
  let upgraded=false,photoReady=false,midReady=false,lastX=Infinity,lastZ=Infinity,localCount=0;
  function upgrade(){

@@ -71,3 +71,13 @@ add irregular scree and break up the headwall before broadening the map.
 - `?view=bay-north`, `?view=bay-east`, `?view=bay-west` use the same position and fixed dawn light, at 017°, 113° and 264°. These are matching bearings, not pixel-exact reconstructions.
 - The legacy 3D panorama used a wrapped longitude with an edge at 280.8°. Its edge pixels do not match; the edge is visible within the west pose. Its photographed mountains also competed with the modeled ridge. WebGL now uses directional clouds with no photo texture, letting modeled terrain define the horizon; lake and sky share that lighting source. The lightweight Canvas fallback retains its licensed panorama.
 - This resolves an inconsistent background layer, not the foreground terrain, trees or vehicle. A gameplay or non-uniform frame test is not an art acceptance test.
+
+### Far-shore foothills
+The eastern woodland layer plants crowns on the rendered triangle surface,
+with a gradual treeline and slope/water exclusions. The three distant
+photographic crown cards transition to disjoint near and middle-detail trees
+as the player approaches. A low-resolution canopy field modulates the
+existing photo ground material; cliff strata remain separate. Compare
+`?view=shore`, `?view=bay-east`, and `?view=bay-north` with the exact prior
+release. `?view=east-foot` exercises the local tier. Keep the exposed cliff
+walls and lake clear; avoid equating higher tree counts with visual quality.
