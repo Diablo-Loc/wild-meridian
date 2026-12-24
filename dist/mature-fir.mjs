@@ -65,7 +65,7 @@ export function createMatureFirTier(scene,trees,{loadTexture,fetchFn=globalThis.
   if(!loadMiddle||middlePromise||middle||middleAttempts>=2||now()<middleRetryAt)return;middleAttempts++;middleState='loading';
   const mbase=new URL('./media/descent-canopy/',import.meta.url);
   middlePromise=Promise.allSettled([
-   import('./descent-canopy.mjs').then(({decodeBoughVolume})=>fetchFn(new URL('bough-volume.bin?passFirLod=1',mbase),{mode:'same-origin',signal:AbortSignal.timeout(60000)}).then(r=>{if(!r.ok)throw Error('Missing medium fir');return r.arrayBuffer();}).then(decodeBoughVolume)),
+   import('./bough-volume.mjs').then(({decodeBoughVolume})=>fetchFn(new URL('bough-volume.bin?passFirLod=1',mbase),{mode:'same-origin',signal:AbortSignal.timeout(60000)}).then(r=>{if(!r.ok)throw Error('Missing medium fir');return r.arrayBuffer();}).then(decodeBoughVolume)),
    Promise.resolve().then(()=>loader(new URL('bough-volume.webp?passFirLod=1',mbase)))
   ]).then(result=>{
    if(result.some(r=>r.status!=='fulfilled')){for(const r of result)if(r.status==='fulfilled')r.value.dispose();middlePromise=null;middleRetryAt=now()+1800;middleState='fallback';return;}
