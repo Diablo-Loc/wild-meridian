@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders]
-    # All twenty-three jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron]
+    # All twenty-four jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -98,6 +98,8 @@ jobs:
             xvfb-run -a node tools/shore-floor-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = boulders ]; then
             xvfb-run -a node tools/boulder-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = pass-apron ]; then
+            xvfb-run -a node tools/pass-apron-qa.mjs
           else
             xvfb-run -a node tools/browser-qa.mjs
           fi

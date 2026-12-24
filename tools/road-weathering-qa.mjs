@@ -47,6 +47,7 @@ try{
  await page.route('**/eastern-woodland.mjs',route=>route.abort());
  await page.route('**/shore-floor.mjs',route=>route.abort());
  await page.route('**/weathered-boulders.mjs',route=>route.abort());
+ await page.route('**/pass-apron.mjs',route=>route.abort());
  await page.route('**/western-woodland.mjs',route=>route.abort());
  await page.route('**/pass-biome.mjs',route=>route.abort());
  await page.goto('about:blank');

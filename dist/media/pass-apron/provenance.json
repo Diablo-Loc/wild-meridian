@@ -1,0 +1,55 @@
+{
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "name": "Fern 02",
+      "source": "https://polyhaven.com/a/fern_02",
+      "authors": [
+        "Rico Cilliers (modeling)",
+        "Rob Tuytel (scanning)"
+      ],
+      "transform": "Four photographic frond cutouts from 1k diffuse and 16-bit alpha, independently cropped, resampled and packed into 512x512 RGBA WebP; original curved mesh in game."
+    },
+    {
+      "name": "Forest Ground 01",
+      "source": "https://polyhaven.com/a/forrest_ground_01",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "transform": "1k diffuse and GL normal converted to 768x768 WebP, no generated detail."
+    }
+  ],
+  "sources": {
+    "fern-diff.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
+      "md5": "82c18a6cfd5ae91c37c0e078f591181c"
+    },
+    "fern-alpha.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_alpha_1k.png",
+      "md5": "1421e5e36946c23a7ddcc907de89025c"
+    },
+    "litter-diff.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg",
+      "md5": "236e7d928f5e357a194fd92de189cbe4"
+    },
+    "litter-norm.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg",
+      "md5": "ba4265df25aea293913d004b69ef9ab0"
+    }
+  },
+  "outputs": {
+    "litter-color.webp": {
+      "sha256": "c59103624459ab3f7fc600625ce7e36e5a28c03b6a7caeaa215333c171de244b",
+      "bytes": 221138
+    },
+    "litter-normal.webp": {
+      "sha256": "88609d64bbe4400a0eb801743eb0d26ff77212ab5e180b55d1c10e5e6fa33137",
+      "bytes": 237498
+    },
+    "fern-fronds.webp": {
+      "sha256": "bbd267df22c2d38a7bbc66e7f9e0e139ccf67a4cad306e329d6813c60fba9d53",
+      "bytes": 97136
+    }
+  }
+}
