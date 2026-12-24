@@ -1,0 +1,128 @@
+{
+  "source": "https://polyhaven.com/a/fir_tree_01",
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "Rico Cilliers": "modeling",
+    "Rob Tuytel": "photography"
+  },
+  "variant": "fir_tree_01_b_LOD2",
+  "source_triangles": 54927,
+  "packed_triangles": 24219,
+  "sources": {
+    "source.blend": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/fir_tree_01/fir_tree_01_1k.blend",
+      "md5": "a08031ea8ffb49711b294e1c8213a909",
+      "size": 218986261,
+      "sha256": "153d20aae6d7c63a4c52689d91e8bead78f6d17a70e11ef4d03d19953383de00"
+    },
+    "bark_diff.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_bark_diff_1k.jpg",
+      "md5": "93265c0d9fbd3cf17deabdb68aa8b5e9",
+      "size": 776567,
+      "sha256": "a5d25150ba1bee10008c039f98aa3c73b4477a404d6715c511ca9b5b0f4a9077"
+    },
+    "twig_diff.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_twig_diff_1k.jpg",
+      "md5": "d267b1117a5d6dbbbd620bd997fb498e",
+      "size": 371741,
+      "sha256": "8c0833a10e4fd44498d848cf9e659fe250a3813984cbd679f42430eb98c61fb8"
+    },
+    "twig_alpha.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_twig_alpha_1k.jpg",
+      "md5": "9a681881886a9889f662bcfc2db42a97",
+      "size": 274407,
+      "sha256": "1f0607dd457c32406717daffe5049b1d2248c497589c83795c623c5e8b03e542"
+    },
+    "trunk_b_diff.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_tree_01/fir_tree_01_trunk_b_diff_1k.jpg",
+      "md5": "00ad0c0643a4e6b34914b8ac05cc28cb",
+      "size": 687662,
+      "sha256": "9d39263a9243a4b6cd669de5e3a504eae32d52f5ab48e471cad5f7e52e052508"
+    }
+  },
+  "outputs": {
+    "trunk.webp": {
+      "bytes": 36246,
+      "sha256": "ef0604f9e34d48396f7710a92c8584035e127107fc83c245cfe030b6b96f8f25"
+    },
+    "twigs.webp": {
+      "bytes": 180148,
+      "sha256": "1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2"
+    },
+    "tree.bin": {
+      "bytes": 674646,
+      "sha256": "317cfc84ec9496d18899387edecdbd5b6575ac15e72d0a3d6d3756cdfad29f27"
+    },
+    "bark.webp": {
+      "bytes": 44460,
+      "sha256": "c44a0c700389b34baecd588bdf714f55f8bcf853f61ff7b95d57585d1ecaf33a"
+    },
+    "needle-color.webp": {
+      "bytes": 241286,
+      "sha256": "6e79b699494af5daf0a4ff762d796f51cf0e5fe04cbd0513b8d94c79ccef780b"
+    },
+    "needle-normal.webp": {
+      "bytes": 287114,
+      "sha256": "9df56dd1a8a275bc7f71520715a499c77aca28e6652767a0b9293a6f48174ebf"
+    },
+    "earth-color.webp": {
+      "bytes": 58800,
+      "sha256": "461ffb6fa19a2b5dd086f5cd1146aabea5499e677a38470c163be41a4c2dfda6"
+    },
+    "earth-normal.webp": {
+      "bytes": 190972,
+      "sha256": "2ed8bd781e251d76942f131956dc30732ded8e53ad217d230210ed0af299738b"
+    }
+  },
+  "soil_sources": [
+    {
+      "source": "https://polyhaven.com/a/forrest_ground_03",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "files": {
+        "forrest_ground_03-Diffuse.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_03/forrest_ground_03_diff_1k.jpg",
+          "size": 821191,
+          "md5": "0a63f012ae0e3663451b5a0e5049975a",
+          "sha256": "69c3ae8a40c70eecbb312c2ca1044b5dea4f48d37f2a6f84ca7ed56b95f04a7b"
+        },
+        "forrest_ground_03-nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_03/forrest_ground_03_nor_gl_1k.jpg",
+          "size": 1587102,
+          "md5": "9f44096b43a0f796ae6f52d7fe784698",
+          "sha256": "2f2a18622ff1fde203ad7b17f12da5e46608b77b27307f6a91cc5a016cc72e41"
+        }
+      }
+    },
+    {
+      "source": "https://polyhaven.com/a/forest_ground_05",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "files": {
+        "forest_ground_05-Diffuse.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_05/forest_ground_05_diff_1k.jpg",
+          "size": 655934,
+          "md5": "7fcf121f5d2ac2ffe665d42d5fe69478",
+          "sha256": "9a2c6d085f05cee45d9dbc4b771829d2ad2116ed8a8dd528c5dee62bdbb00558"
+        },
+        "forest_ground_05-nor_gl.jpg": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_ground_05/forest_ground_05_nor_gl_1k.jpg",
+          "size": 1167042,
+          "md5": "4fd06cb053e3124afd06fbd2d87caa74",
+          "sha256": "49f9495b475f74f415345049b702d560205f4e51ebb60ce76ed2cd605fa52ed8"
+        }
+      }
+    }
+  ]
+}

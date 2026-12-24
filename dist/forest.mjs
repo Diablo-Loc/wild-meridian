@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import { seedRand } from './world.mjs';
 import { surface } from './materials.mjs';
 import * as legacyBoughs from './photographic-spruce.mjs';
+const matureFir=await import('./mature-fir.mjs').catch(()=>null);
 const rootFlare=await import('./near-root-flare.mjs').catch(()=>null);
 const {photographicSpruce}=await import('./near-photographic-spruce.mjs').catch(()=>legacyBoughs);
 import {photographicMidSpruce,photographicMidMaterial,midBoughTexture} from './photographic-mid-spruce.mjs';
@@ -173,6 +174,7 @@ export function spruceLevel(distance,last=-1) {
 // straddles the individual tree cutoff. No added geometry or asset.
 export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
 export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,midUpgrade=null,farCrowns=true}={}) {
+ const specimen=matureFir?.createMatureFirTier(scene,trees)??null;
  const cells = new Map(), districts = new Map(),passBudget=trees.some(t=>t[7]==='pass-extra');
  for(const tree of trees){
   const ix=Math.floor(tree[0]/CELL), iz=Math.floor(tree[2]/CELL);
@@ -207,16 +209,18 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
  }
  function split(cell,x,z,near){
   const next=cell.trees.map((tree,i)=>{
-   const [X,,Z]=tree,distance=Math.hypot(X-x,Z-z),last=cell.detailed?.[i];
+   if(specimen?.selected.has(tree))return 2;
+   const [X,,Z]=tree,distance=Math.hypot(X-x,Z-z),last=cell.detailed?.[i]===true;
    // New dense pass stands retain the original detailed forest budget:
    // only the very nearest new specimens use the expensive close tier.
    const compact=passBudget&&z>465&&z<760&&Math.abs(x+650)<280;
-   return near&&(tree[7]==='pass-extra'?distance<(last?36:30):compact?distance<(last?65:56):detailedSpruce(distance,last));
+   return near&&(tree[7]==='pass-mature-extra'?distance<(last?22:18):tree[7]==='pass-extra'?distance<(last?36:30):compact?distance<(matureFir?(last?58:49):(last?65:56)):detailedSpruce(distance,last));
   });
   if(cell.detailed&&next.every((flag,i)=>flag===cell.detailed[i]))return;
   cell.detailed=next;
   const counts=[0,0];
   cell.trees.forEach((tree,k)=>{
+   if(next[k]===2)return;
    const level=next[k]?0:1,i=counts[level]++;
    cell.lod[level].forEach((mesh,j)=>write(mesh,i,tree,j===0));
   });
@@ -296,14 +300,15 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
  }
  function update(x,z) {
   applyPhoto();applyFar();
-  if(Math.hypot(x-lastX,z-lastZ)<7)return;
+  const changed=specimen?.update(x,z);
+  if(!changed&&Math.hypot(x-lastX,z-lastZ)<7)return;
   lastX=x;lastZ=z;
   const dirty=new Set();
   for(const cell of instances){
    const dx=Math.max(cell.minX-x,0,x-cell.maxX);
    const dz=Math.max(cell.minZ-z,0,z-cell.maxZ);
    const lod=spruceLevel(Math.hypot(dx,dz),cell.last);
-   if(lod===cell.last&&lod!==0)continue;
+   if(!changed&&lod===cell.last&&lod!==0)continue;
    if(lod===2){
     for(const pair of cell.lod)for(const mesh of pair)mesh.visible=false;
     cell.detailed=null;
@@ -325,5 +330,5 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
    mesh.instanceColor.needsUpdate=true;
   }
  }
- return {update,cellCount:cells.size,get farPhotoState(){return farLod?.state??'disabled';},get farPhotoCount(){return farReady?[...districts.values()].reduce((n,d)=>n+d.mesh.count,0):0;},get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;},get midPhotoState(){return midLod?.state??'disabled';},get midPhotoCount(){return midReady?instances.reduce((n,c)=>n+(c.lod[1][0].visible?c.lod[1][0].count:0),0):0;}};
+ return {update,get realFirCount(){return specimen?.count??0},get realFirState(){return specimen?.state??"disabled"},get realFirTriangles(){return specimen?.triangles??0},cellCount:cells.size,get farPhotoState(){return farLod?.state??'disabled';},get farPhotoCount(){return farReady?[...districts.values()].reduce((n,d)=>n+d.mesh.count,0):0;},get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;},get midPhotoState(){return midLod?.state??'disabled';},get midPhotoCount(){return midReady?instances.reduce((n,c)=>n+(c.lod[1][0].visible?c.lod[1][0].count:0),0):0;}};
 }

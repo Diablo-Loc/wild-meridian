@@ -91,6 +91,7 @@ try{
  await page.route('**/shore-floor.mjs',block);
  await page.route('**/weathered-boulders.mjs',block);
  await page.route('**/pass-apron.mjs',block);
+ await page.route('**/mature-fir.mjs',block);
  await page.route('**/western-woodland.mjs',block);
  await page.route('**/pass-biome.mjs',block);
  for(const view of ['road-edge','woodland-road']){

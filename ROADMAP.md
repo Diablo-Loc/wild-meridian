@@ -13,3 +13,6 @@ Mỗi lượt sửa một mốc có thể kiểm tra. Thay đổi có lợi cho 
 
 ## Chuẩn hình ảnh trước khi thay link chơi
 Dùng ba góc bình minh ở bờ Bến Sương (017°, 113°, 264°) để so bản cũ và mới trong WebGL cùng vị trí. Kiểm tra đường chân trời, mảng nền tối mất chi tiết, dáng vách núi, tán cây và xe nhìn gần. QA tự động phát hiện lỗi render/điều khiển; không thay cho việc xem cảnh. Hoãn mở rộng bản đồ và tính năng phụ đến khi tuyến từ đường xuống bờ hồ đạt. Chỉ phát hành lại sau khi thấy hình ảnh tiến bộ rõ ở góc kiểm tra; giữ link hiện tại nếu chưa đủ bằng chứng.
+
+### Đèo Gió: near specimen evaluation
+Use a bounded authored conifer mesh tier at existing close planting positions, with original instanced near/middle/far trees as the atomic fallback. Compare 311° at 06:26, close walking and the daylight pass scene; keep the same road, terrain and controls. Do not treat a change in silhouette or passed WebGL tests alone as proof that the forest is complete.

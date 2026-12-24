@@ -33,3 +33,7 @@
 - **Forest Ground 01** — Rob Tuytel, Poly Haven, CC0 1.0: https://polyhaven.com/a/forrest_ground_01 (1K diffuse and GL normal, resized to local WebP).
 - **Fern 02** — Rico Cilliers (modeling), Rob Tuytel (scanning), Poly Haven, CC0 1.0: https://polyhaven.com/a/fern_02 (1K diffuse and alpha, packed into a four-frond atlas for original curved low-poly mesh).
 - Source URLs and integrity hashes: `dist/media/pass-apron/provenance.json`. License: https://polyhaven.com/license.
+
+### Mature pass conifers
+- **Fir Tree 01**, Rico Cilliers (modeling), Rob Tuytel (photography), Poly Haven, CC0 1.0: https://polyhaven.com/a/fir_tree_01. Variant B LOD2, simplified solid wood surfaces and unchanged authored twig LOD geometry; original local dimensions normalized for existing world planting, 1K twig color/alpha and resized bark/trunk photographs. `tools/pack-mature-fir.py` and `tools/pack-mature-fir-textures.py`, source and packed digests in `dist/media/mature-fir/provenance.json`; no runtime remote requests.
+- **Forest Ground 03**, Rob Tuytel, Poly Haven, CC0: https://polyhaven.com/a/forrest_ground_03 (dry pine-needle litter and twigs, 2 m photo scan), and **Forest Ground 05**, Charlotte Baglioni, Poly Haven, CC0: https://polyhaven.com/a/forest_ground_05 (dark compact soil and grit, 2 m photo scan). Actual 1K diffuse/GL normal photos packed to 768² local WebP; source digests in `dist/media/mature-fir/provenance.json`, `tools/pack-mature-soil.py`. Texture and original local twig/mineral relief instances do not alter road or ground height.
