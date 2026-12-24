@@ -81,3 +81,13 @@ existing photo ground material; cliff strata remain separate. Compare
 `?view=shore`, `?view=bay-east`, and `?view=bay-north` with the exact prior
 release. `?view=east-foot` exercises the local tier. Keep the exposed cliff
 walls and lake clear; avoid equating higher tree counts with visual quality.
+
+### Mineral shore foreground
+At the lookout, compare `?view=shore` and `?view=shore-detail` against the
+prior release from the same camera. Reuse the licensed existing gravel photo
+and normals, distinguish wet and dry sediment by rendered terrain elevation,
+and add rounded, partially buried stones in clustered patches. Cap local
+instances and transition them out with distance; leave the compacted walking
+path, decking and paved lane intact. The bay/forest comparison and live
+walking/driving gates remain independent. This is real WebGL terrain dressing,
+not a new shoreline heightfield or an offline concept image.

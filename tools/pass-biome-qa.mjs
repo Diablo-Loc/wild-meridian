@@ -101,6 +101,7 @@ try{
  const block=route=>route.abort();
  await page.route('**/western-floor.mjs',block);
  await page.route('**/eastern-woodland.mjs',block);
+ await page.route('**/shore-floor.mjs',block);
  await page.route('**/western-woodland.mjs',block);
  for(const view of ['pass-feedback','pass-floor-close','pass-forest','bay-north']){
   if(oldCamera&&oldCamera.visualChecks.includes(view))assert.deepEqual(newCamera.visualCheck(new URLSearchParams({view})),oldCamera.visualCheck(new URLSearchParams({view})));

@@ -109,7 +109,7 @@ function install(material,strip,photo,ground){
  material.customProgramCacheKey=()=>key+':shared-gravel-shoulder-v1:'+Number(ground);
  material.needsUpdate=true;
 }
-export function createShoulderBlend(geometry,groundMaterial,roadMaterial,{loadTexture}={}){
+export function createShoulderBlend(geometry,groundMaterial,roadMaterial,{loadTexture,onPhoto}={}){
  let active=false;
  if(!loadTexture&&typeof document==='undefined')return {get active(){return false}};
  const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
@@ -118,7 +118,7 @@ export function createShoulderBlend(geometry,groundMaterial,roadMaterial,{loadTe
   photo.minFilter=T.LinearMipmapLinearFilter;photo.magFilter=T.LinearFilter;photo.needsUpdate=true;
   const strip=new T.DataTexture(makeShoulderStrip(groundColorSampler(geometry)),columns,3,T.RGBAFormat,T.UnsignedByteType);
   strip.minFilter=strip.magFilter=T.LinearFilter;strip.generateMipmaps=false;strip.needsUpdate=true;
-  install(groundMaterial,strip,photo,true);install(roadMaterial,strip,photo,false);active=true;
+  install(groundMaterial,strip,photo,true);install(roadMaterial,strip,photo,false);active=true;onPhoto?.();
  }).catch(()=>{});
  return {get active(){return active}};
 }

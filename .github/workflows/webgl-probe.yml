@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland]
-    # All twenty-one jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor]
+    # All twenty-two jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -23,10 +23,18 @@ jobs:
         with:
           node-version: '22'
       - name: Get stock Firefox from Playwright
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           npm install --prefix "$RUNNER_TEMP/wm-qa" --no-audit --no-fund playwright@1.58.2
-          "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install --with-deps firefox
+          "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install firefox
+          # Stock runners often have all graphics dependencies already. Check
+          # the real browser and WebGL2 first; only then install OS dependencies
+          # if needed, rather than fetching unrelated fonts in every matrix job.
+          probe='const {firefox}=require(process.argv[1]); (async()=>{const b=await firefox.launch({headless:false});try{const p=await b.newPage();if(!await p.evaluate(()=>!!document.createElement("canvas").getContext("webgl2")))throw Error("WebGL2 unavailable")}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})'
+          if ! xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"; then
+            "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install-deps firefox
+            xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"
+          fi
       - name: Start ephemeral local audio output
         if: matrix.phase == 'gameplay'
         timeout-minutes: 8
@@ -83,6 +91,8 @@ jobs:
             xvfb-run -a node tools/west-floor-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = eastern-woodland ]; then
             xvfb-run -a node tools/eastern-woodland-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = shore-floor ]; then
+            xvfb-run -a node tools/shore-floor-qa.mjs
           else
             xvfb-run -a node tools/browser-qa.mjs
           fi
