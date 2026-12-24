@@ -41,6 +41,7 @@ try{
  page.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status/i.test(m.text()))errors.push(m.text().slice(0,500))});
  await page.route('**/limestone-ledges.mjs',route=>route.abort());
  await page.route('**/woodland-fringe.mjs',route=>route.abort());
+ await page.route('**/pavement-finish.mjs',route=>route.abort());
  await page.goto('about:blank');
  const capability=await page.evaluate(()=>{
   const gl=document.createElement('canvas').getContext('webgl2');if(!gl)return null;
