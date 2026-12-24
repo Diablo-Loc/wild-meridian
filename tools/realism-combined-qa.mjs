@@ -33,6 +33,7 @@ try{
   console.log('Loading real scene',view,kind,t);const p=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1}),errors=[];
   // Reproduce the v45 rendering/performance milestone. New mixed species are
   // checked against exact v45 at all forest poses in montane-stand-qa.
+  await p.route('**/humus-floor.mjs',r=>r.abort());
   await p.route('**/montane-stand.mjs',route=>route.abort());
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid|too many/i.test(m.text()))errors.push(m.text().slice(0,1400));});
   try{

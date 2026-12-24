@@ -37,6 +37,7 @@ const westernWoodland=await import('./western-woodland.mjs').catch(()=>null);
 const shoreFloorModule=await import('./shore-floor.mjs').catch(()=>null);
 const soilModule=await import('./descent-soil.mjs').catch(()=>null);
 const passGroundModule=await import('./pass-ground-realism.mjs').catch(()=>null);
+const humusModule=await import('./humus-floor.mjs').catch(()=>null);
 const continuousFloorModule=await import('./continuous-pass-floor.mjs').catch(()=>null);
 const boulderModule=await import('./weathered-boulders.mjs').catch(()=>null);
 const apronModule=await import('./pass-apron.mjs').catch(()=>null);
@@ -72,7 +73,7 @@ export const matureGrove=Object.freeze([
  Object.freeze({dx:11,dz:-15,height:12.3,width:13.3,seed:8073}),
  Object.freeze({dx:8,dz:24,height:13.1,width:12.6,seed:5137,layered:true}),
 ]);
-export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true,wetMargin=true,meadowFloor=true,meadowCarpet=true,photographicBoughs=true,midBoughs=true,headwallPhoto=true,roadFurniture=true}={}){
+export function createLand(scene,{webgl2=scene.userData.nativeWebGL2!==false,matureTrees=true,bandedCliff=true,westSlope=true,verge=true,copse=true,canopy=true,hangingBoughs=true,groundedBoulders=true,descentErratics=true,descentMeadow=true,erodedHeadwall=true,lakesideGravel=true,shoreDeposits=true,shorePlants=true,wagonShadow=true,woodland=true,roadVerge=true,needleSprigs=true,forestedValley=true,wetMargin=true,meadowFloor=true,meadowCarpet=true,photographicBoughs=true,midBoughs=true,headwallPhoto=true,roadFurniture=true}={}){
  const moss=new T.Color(0x727956),meadow=new T.Color(0xa3a064),pine=new T.Color(0x4d624a),rock=new T.Color(0x797b70),dolomite=new T.Color(0xac9b84),shore=new T.Color(0xaaa78e),wetShore=new T.Color(0x777963),snow=new T.Color(0xd0d4cc);
  const grassBench=new T.Color(0xbab676),sheltered=new T.Color(0x4a5d43),exposedShelf=new T.Color(0xa59b86),slopeTone=new T.Color(), vergeGreen=new T.Color(0x88945d), vergeStraw=new T.Color(0xb1a776), copseMoss=new T.Color(0x6e7855);
  const duff=new T.Color(0x536047),wetGreen=new T.Color(0x82975a);
@@ -261,7 +262,8 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  const passGrass=passField?passBiome.createPassGrass(scene,groundSurface,passField,trees,[...rocks,...priorLedges],priorShrub):null;
  const passApron=apronModule?.createPassApron(scene,groundSurface,passField,groundMaterial,[...rocks,...priorLedges],trees,priorShrub)??null;
  const matureSoil=matureFirModule?.installMatureForestSoil(groundMaterial,groundSurface,passField)??null;
- if(matureSoil&&passField&&passGroundModule)continuousFloorModule?.installContinuousPassFloor(groundMaterial);
+ const organicModule=webgl2&&matureSoil&&passField&&passGroundModule&&continuousFloorModule?humusModule:null;
+ if(matureSoil&&passField&&passGroundModule&&continuousFloorModule){continuousFloorModule.installContinuousPassFloor(groundMaterial);organicModule?.prepareHumus(groundMaterial);}
  const matureLitter=matureFirModule?.createMatureLitter(scene,groundSurface,passField)??null;
  const localTufts=shorePlants?clusteredShoreTufts(shoreWalk,nearShore,groundSurface):shoreTufts(shoreWalk,nearShore);
  for(let i=0;i<4760;i++){
@@ -317,7 +319,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  let shoulderBlend=null,layby=null;
  const till=soilModule?.createDescentSoil(scene,groundMesh,()=>matureSoil?.state==='ready'&&!!shoulderBlend?.active,groundSurface,rocks);
  const passGround=passGroundModule?.createPassGround(scene,groundMesh,roadMesh,groundSurface,rocks,()=>matureSoil?.state==='ready'&&!!shoulderBlend?.active);
- const livingFlora=livingFloraModule?.createLivingFlora(scene,(x,z)=>passGround?.surface(x,z,groundSurface(x,z))??groundSurface(x,z),passField,[...rocks,...priorLedges],trees,priorShrub)??null;
+ const livingFlora=livingFloraModule?.createLivingFlora(scene,(x,z)=>passGround?.surface(x,z,groundSurface(x,z))??groundSurface(x,z),passField,[...rocks,...priorLedges],trees,priorShrub,{habitat:organicModule?.understoryHabitat,layerBatch:organicModule?.plantBatch})??null;
  // The common shoulder blends *after* the apron, always. The optional
  // module's failure leaves the already-authored apron untouched.
  import('./layby.mjs').then(({createLayby})=>{

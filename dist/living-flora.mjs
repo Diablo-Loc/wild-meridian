@@ -22,13 +22,17 @@ export function decodeLivingPlant(data,max=900){
  if(g.boundingBox.max.y<.04||g.boundingBox.max.y>.60||g.boundingBox.min.y<-.06){g.dispose();throw Error('Invalid plant bounds');}
  return g;
 }
-export function localFloraTile(tx,tz,sample,field,clear){
+export function localFloraTile(tx,tz,sample,field,clear,habitat){
  const n=25,size=6,out=[],spacing=size/n;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const gx=tx*n+i,gz=tz*n+j,r=seedRand((Math.imul(gx,73856093)^Math.imul(gz,19349663)^0x54a887)>>>0);
   const x=(gx+.10+.80*r())*spacing,z=(gz+.10+.80*r())*spacing,d=roadX(z)-x;
-  const y=sample(x,z),slope=Math.hypot(sample(x+.65,z)-y,sample(x,z+.65)-y)/.65;
-  if(d<6.73||d>145||z<490||z>725||y<WATER+3||!Number.isFinite(y+slope)||slope>.83||!clear(x,z))continue;
+  // Most cells on the road or behind an obstacle cannot host a plant.
+  // Avoid three refined-height queries there, especially while driving.
+  if(d<6.73||d>145||z<490||z>725||!clear(x,z))continue;
+  const y=sample(x,z);if(!Number.isFinite(y)||y<WATER+3)continue;
+  const slope=Math.hypot(sample(x+.65,z)-y,sample(x,z+.65)-y)/.65;
+  if(!Number.isFinite(slope)||slope>.83)continue;
   const [zone,grass,canopy]=field.coverAt(x,z,y,slope),patch=fb(x*.43+9,z*.46-20),moist=fb(x*.85-14,z*.79+12),fine=fb(x*1.65-3,z*1.46+30);
   const mask=smooth(6.73,8.70,d)*(1-smooth(.52,.83,slope));
   const glade=smooth(.26,.62,patch)*(.68+.32*fine),chance=mask*(.26+.84*glade)*(.64+.36*grass)*(1-.23*canopy);
@@ -49,7 +53,7 @@ export function localFloraTile(tx,tz,sample,field,clear){
   if(model===null)continue;
   const spread=model===7?.31:model>4?.34:model>2?.21:.15;
   if(d<6.52+sx*spread||!clear(x+spread*.35,z)||!clear(x-spread*.35,z))continue;
-  out.push([x,y-.013,z,sx,rot,sy,tint,model]);
+  const row=[x,y-.013,z,sx,rot,sy,tint,model];out.push(habitat?habitat(row,grass,canopy,clear,d):row);
  }
  return out;
 }
@@ -111,10 +115,10 @@ export function installFloraWind(material,uniforms,{tree=false,mask=false,local=
  };
  material.customProgramCacheKey=()=>key+':living-flora-v1:'+Number(tree)+Number(mask)+Number(local)+':'+height;material.needsUpdate=true;
 }
-export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
+export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,habitat,layerBatch,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
  if(!field)return null;
  const uniforms={time:{value:14},live:{value:0},wind:{value:0},cover:{value:0}},cache=new Map(),clear=carpetObstacles(rocks,trees,shrubs),meshes=[],wired=new WeakSet(),targets=new Set(),highKeys=new Set();
- let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
+ let familyCount=[0,0,0],unified=false;let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),color=new T.Color();
  function track(o){
   if(!o?.isInstancedMesh||!o.material)return;
@@ -145,7 +149,12 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
       float g=clamp(dot(outgoingLight,vec3(.2126,.7152,.0722))/l,.4,1.5);
       outgoingLight=mix(outgoingLight,diffuseColor.rgb*g,.72);
       #include <opaque_fragment>`);};mat.customProgramCacheKey=()=>'wm-matte-botanical-lod';
-    for(let i=0;i<modelSpecs.length;i++){
+    if(layerBatch){
+     const geos=medium.slice(0,-1).map(v=>v.value),bm=mat.clone();bm.onBeforeCompile=mat.onBeforeCompile;bm.customProgramCacheKey=mat.customProgramCacheKey;
+     try{installFloraWind(bm,uniforms,{local:true,height:geos[0].boundingBox.max.y});
+      const mesh=layerBatch(geos,bm,limits.reduce((a,b)=>a+b,0));unified=true;scene.add(mesh);meshes.push(mesh);for(const g of geos.slice(1))g.dispose();
+     }catch{bm.dispose();} // Preserve all eight ordinary batches on incompatible optional geometry.
+    }if(!unified)for(let i=0;i<modelSpecs.length;i++){
      const geo=medium[i].value,m0=mat.clone();m0.onBeforeCompile=mat.onBeforeCompile;m0.customProgramCacheKey=mat.customProgramCacheKey;
      installFloraWind(m0,uniforms,{local:true,height:geo.boundingBox.max.y});
      const mesh=new T.InstancedMesh(geo,m0,i===7?floraBudget.dense:limits[families[i]]);mesh.name='Living plant middle LOD '+modelSpecs[i][0];mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
@@ -198,27 +207,29 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   if(scene.children.length!==childCount){childCount=scene.children.length;scene.children.forEach(track);wireTargets();}
   else if(time>=nextWire||time<nextWire-3){wireTargets();nextWire=time+3;}
   if(Math.hypot(x-lastX,z-lastZ)<1.7)return;
-  lastX=x;lastZ=z;uniforms.live.value=0;uniforms.cover.value=0;count=0;
+  lastX=x;lastZ=z;uniforms.live.value=0;uniforms.cover.value=0;count=0;familyCount.fill(0);
   if(!active){meshes.forEach(m=>{m.visible=false;m.count=0;});cache.clear();return;}
   const R=floraBudget.radius,size=6,arr=[];
-  for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){const key=i+':'+j;if(!cache.has(key))cache.set(key,localFloraTile(i,j,ground,field,clear));arr.push(...cache.get(key));}
+  for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){const key=i+':'+j;if(!cache.has(key))cache.set(key,localFloraTile(i,j,ground,field,clear,habitat));arr.push(...cache.get(key));}
   const selected=selectLivingPlants(arr,x,z);
   // Hard cap worst-case submitted triangles independent of patch density.
   let faces=0;const batches=meshes.map(()=>[]),accepted=[],nextHigh=new Set();
   for(const t of selected){
-   const key=t[0]+':'+t[2],high=!midReady||plantDetail(t,x,z,highKeys.has(key)),i=t[7]+(high?0:modelSpecs.length),n=high?modelSpecs[t[7]][1]:8;
-   if(faces+n>floraBudget.triangles)continue;batches[i].push(t);faces+=n;accepted.push(t);if(high)nextHigh.add(key);
+   const key=t[0]+':'+t[2],high=!midReady||(plantDetail(t,x,z,highKeys.has(key))&&(!habitat||t[7]>=3&&t[7]<=6||Math.hypot(t[0]-x,t[2]-z)<(t[7]===7?5.2:4.6)+(highKeys.has(key)?.55:0))),i=high?t[7]:modelSpecs.length+(unified?0:t[7]),n=high?modelSpecs[t[7]][1]:8;
+   if(faces+n>floraBudget.triangles)continue;batches[i].push(t);familyCount[families[t[7]]]++;faces+=n;accepted.push(t);if(high)nextHigh.add(key);
   }
   highKeys.clear();for(const k of nextHigh)highKeys.add(k);
   meshes.forEach((mesh,k)=>{
    mesh.count=batches[k].length;count+=mesh.count;mesh.visible=mesh.count>0;
    for(let i=0;i<mesh.count;i++){
+    if(unified&&k===modelSpecs.length)mesh.geometry.attributes.wmPlantKind.setX(i,batches[k][i][7]);
     const [x,y,z,w,a,h,t]=batches[k][i];p.set(x,y,z);m.compose(p,q.setFromAxisAngle(up,a),s.set(w,h,w));mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setRGB(t*(.93+.07*Math.sin(a)),t,t*.94));
    }
+   if(unified&&k===modelSpecs.length)mesh.geometry.attributes.wmPlantKind.needsUpdate=true;
    mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.boundingSphere.center.set(x,ground(x,z),z);mesh.boundingSphere.radius=R+3;
   });
   uniforms.cover.value=replacementCoverage(accepted,x,z);uniforms.live.value=uniforms.cover.value>2.5?1:0;
   for(const key of cache.keys()){const [i,j]=key.split(':').map(Number);if(Math.hypot((i+.5)*size-x,(j+.5)*size-z)>R+12)cache.delete(key);}
  }
- return {update,materials:()=>meshes.map(o=>o.material),get state(){return state},get count(){return count},get types(){return [0,1,2].map(k=>meshes.reduce((n,o,i)=>n+(families[i%modelSpecs.length]===k?o.count:0),0));},get triangles(){return meshes.reduce((n,m)=>n+m.count*m.geometry.index.count/3,0);},get middleState(){return midState},get middleCount(){return midReady?meshes.slice(modelSpecs.length).reduce((a,m)=>a+m.count,0):0},get coverage(){return uniforms.cover.value},get coverageOrigin(){return [lastX,lastZ]},get windTime(){return uniforms.time.value}};
+ return {update,materials:()=>meshes.map(o=>o.material),get state(){return state},get count(){return count},get types(){return [...familyCount];},get triangles(){return meshes.reduce((n,m)=>n+m.count*m.geometry.index.count/3,0);},get middleState(){return midState},get middleCount(){return midReady?meshes.slice(modelSpecs.length).reduce((a,m)=>a+m.count,0):0},get coverage(){return uniforms.cover.value},get coverageOrigin(){return [lastX,lastZ]},get windTime(){return uniforms.time.value}};
 }
