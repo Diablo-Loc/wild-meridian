@@ -152,7 +152,7 @@ try {
   const capture=async (view,route='/',expectPhoto='ready',expectMeadow='ready')=>{
    await page.goto(url+route+'?qa=1&view='+view);
    await page.locator('#game[data-drawn="webgl"]').waitFor({timeout:15000});
-   if(view==='roots'||view.startsWith('bay-'))await page.locator('#game[data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:12000});
+   if(view==='roots'||view.startsWith('bay-'))await page.locator('#game[data-fir="ready"][data-qa-firs="4"]').waitFor({timeout:runGameplay&&!runVisual?130000:12000});
    if(view==='roots'||view.startsWith('bay-'))
     await page.waitForFunction(()=>document.querySelector('#game').dataset.qaNeedles!=='loading');
    if(route!=='/'||view.startsWith('bay-'))await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/forest_ground_04-color.webp')&&r.responseEnd>0));

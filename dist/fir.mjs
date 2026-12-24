@@ -46,7 +46,7 @@ export function decodeFir(buffer) {
  g.computeBoundingSphere();return g;
 }
 async function fetchGeometry(url,fetchFn){
- const res=await fetchFn(url,{mode:'same-origin',credentials:'same-origin',signal:AbortSignal.timeout(6000)});
+ const res=await fetchFn(url,{mode:'same-origin',credentials:'same-origin',signal:AbortSignal.timeout(60000)});
  if(!res.ok||Number(res.headers.get('content-length'))>meshBytes)throw Error('Fir mesh unavailable');
  return decodeFir(await res.arrayBuffer());
 }
@@ -66,7 +66,7 @@ async function realAsset(fetchFn,loadTexture){
  const [geometry,bark,needles]=results.map(r=>r.value);
  return {geometry,material:newFirMaterial(bark,needles)};
 }
-export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture,fullCrown=true}={}){
+export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture,fullCrown=true,now=()=>performance.now()}={}){
  const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  const leaf=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
  const bark=surface('pine_bark',{color:0xad9f89,relief:.6});
@@ -78,17 +78,17 @@ export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture,fullCrow
   fallback.scale.set(height*width/1.012,height/1.012,height*width/1.012);plant.add(fallback);
   return {x,z,height,width,tint,plant,fallback,nearby:false,detail:null,fill:null,fillNear:false,seed:1973+i*41719,useFill:fullCrown&&i>0};
  });
- let attempt,readiness='idle';
+ let attempt,readiness='idle',attempts=0,retryAt=0;
  const sync=e=>{if(e.detail){e.detail.visible=e.nearby;e.fallback.visible=!e.nearby;if(e.fill)e.fill.visible=e.fillNear&&e.nearby;}};
  const update=(x,z)=> {
   for(const e of entries){
    const distance=Math.hypot(x-e.x,z-e.z);
    e.nearby=distance<(e.nearby?135:95);e.fillNear=distance<(e.fillNear?66:51);sync(e);
   }
-  if(!attempt&&entries.some(e=>e.nearby)){
-   readiness='loading';
+  if(!attempt&&attempts<2&&now()>=retryAt&&entries.some(e=>e.nearby)){
+   attempts++;readiness='loading';
    attempt=realAsset(fetchFn,loader).then(o=>{
-    if(!o){readiness='fallback';return false;}
+    if(!o){readiness='fallback';attempt=null;retryAt=now()+1800;return false;}
     const tinted=new Map();
     const materialsFor=t=>{if(t===1)return o.material;if(!tinted.has(t))tinted.set(t,o.material.map(m=>{const d=m.clone();d.color.setScalar(t);return d;}));return tinted.get(t);};
     for(const e of entries){
@@ -105,7 +105,7 @@ export function addShoreFir(scene,{fetchFn=globalThis.fetch,loadTexture,fullCrow
      e.plant.add(e.detail);sync(e);
     }
     readiness='ready';return true;
-   }).catch(()=>{readiness='fallback';return false;});
+   }).catch(()=>{readiness='fallback';attempt=null;retryAt=now()+1800;return false;});
   }
   return attempt;
  };

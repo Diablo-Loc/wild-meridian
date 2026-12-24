@@ -81,7 +81,7 @@ function hud(){let [i,dist]=nearest(),loc=mode==='drive'?car:p,h=Math.floor(hour
 // Announce the temporary simplified view rather than silently showing it as
 // final. Quality assets retry once if a slow connection/renderer delays them.
 function detailStatus(){const el=$('detail-status');if(!el)return;if(qa||!active||!render||!stats){el.hidden=true;return;}const a=mode==='drive'?car:p;const near=a.z>490&&a.z<735&&Math.abs(a.x-roadX(a.z))<70;
- const states=near?[stats.realFirState,stats.livingFloraState,stats.matureSoilState,scene.userData.passSky]:[scene.userData.passSky];
+ const states=near?[stats.realFirState,stats.livingFloraState,stats.matureSoilState,scene.userData.passSky]:[scene.userData.passSky,...(stats.fir?.readiness&&stats.fir.readiness!=='idle'?[stats.fir.readiness]:[])];
  const pending=states.some(s=>s==='loading'||s==='idle');const fallback=states.some(s=>s==='fallback');el.hidden=!pending&&!fallback;el.textContent=pending?'Đang nạp chi tiết 3D…':fallback?'Một số chi tiết chưa tải được':' ';}
 function frame(ts){requestAnimationFrame(frame);if(document.hidden)return;let cap=quality<1?30:60;if(ts<nextFrame)return;nextFrame=ts+1000/cap-1.1;let dt=last?clamp((ts-last)/1000,0,.09):0;last=ts;if(!fixedView)clock+=dt;mist=followMist(mist,mistTarget,dt,reducedMotion.matches);
  if(dirty)size();if(active&&!dlg.open&&!fixedView){update(dt);hour=(hour+dt/165)%24;timeIdx=hour<5||hour>=19?3:hour<8?0:hour<16?1:2}else{swift=0}

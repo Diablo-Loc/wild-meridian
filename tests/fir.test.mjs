@@ -68,3 +68,8 @@ test('only requests the fir nearby and preserves fallback on failure',async()=>{
  assert.equal(broken.plant.children[0].children.length,2);
  assert.equal(broken.visibleDetail,0);assert.ok(broken.plants.every(p=>p.children[0].visible));
 });
+
+test('shore fir recovers one temporary HTTP failure without hiding the fallback',async()=>{
+ let now=0,calls=0;const scene=new T.Scene();const bytes=readFileSync(new URL('../dist/media/fir/tree.bin',import.meta.url));const sample=addShoreFir(scene,{now:()=>now,fetchFn:async()=>++calls===1?new Response('',{status:503}):new Response(bytes),loadTexture:async()=>new T.Texture()});
+ assert.equal(await sample.update(firPlant.x,firPlant.z),false);assert.equal(sample.readiness,'fallback');assert.equal(sample.visibleDetail,0);assert.equal(sample.plant.children[0].visible,true);sample.update(firPlant.x,firPlant.z);assert.equal(calls,1);now=2000;assert.equal(await sample.update(firPlant.x,firPlant.z),true);assert.equal(calls,2);assert.equal(sample.visibleDetail,4);
+});
