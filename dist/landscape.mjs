@@ -32,6 +32,7 @@ import {stoneGeometry,coastalStones,rockClearance,seatBroadRock,shapeDescentErra
 import {contactRegion,makeContactAtlas,stoneContact,rootContact,applyGroundContact} from './ground-contact.mjs';
 // Optional stand module; failed load reproduces the old immutable planting.
 const passGroveModule=await import('./pass-grove.mjs').catch(()=>null);
+const passBiome=await import('./pass-biome.mjs').catch(()=>null);
 const passUnderstoryModule=await import('./pass-understory.mjs').catch(()=>null);
 const roadEdgeModule=await import('./road-edge-detail.mjs').catch(()=>null);
 const alpineRockModule=await import('./alpine-rock-detail.mjs').catch(()=>null);
@@ -114,7 +115,8 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   }else if(y>WATER+1)trees.push([x,y-.015,z,h,r,h,.88+.12*Math.sin(r)]);
  }
  let matureTriangles=0;
- const closeSpruces=[],needleLod=spruceNeedleMaterial(),boughPhotos=photographicBoughs?photographicBoughMaterial():null;
+ const closeSpruces=[],needleLod=spruceNeedleMaterial(),boughPhotos=photographicBoughs?photographicBoughMaterial(passBiome?{loadTexture:passBiome.loadDenseBoughs}:undefined):null;
+ if(boughPhotos)passBiome?.installDenseBoughLighting(boughPhotos.material);
  if(grove.length){
   const foliage=new T.MeshStandardMaterial({name:'Original mature spruce foliage',vertexColors:true,roughness:1,side:T.DoubleSide});
   const bark=surface('pine_bark',{color:0xb4a48b,relief:.6});
@@ -167,11 +169,17 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  trees.push(...valleyTrees);
  const passTrees=passGroveModule?passGroveModule.plantPassGrove(groundSurface,trees,rocks):[];
  trees.push(...passTrees);
- const forest=buildForest(scene,trees,{boughPhotos,midBoughs});
+ const baseTrees=trees.slice();
+ const alderTrees=alderModule?.alderPlanting(groundSurface,baseTrees,rocks)??[];
+ const regrowthPlants=regrowthModule?.regrowthPlanting(groundSurface,[...baseTrees,...alderTrees],rocks)??[];
+ const oldPlants=[...baseTrees,...alderTrees,...regrowthPlants];
+ const priorLedges=passBiome?(limestone?.limestonePlanting(groundSurface,oldPlants,rocks)??[]):[];
+ const priorShrub=passBiome?(deadwoodModule?.fringePlanting(groundSurface,oldPlants,rocks)??[]):[];
+ const extraPassTrees=passBiome?.passExtraTrees(groundSurface,oldPlants,[...rocks,...priorLedges,...priorShrub.map(p=>[p[0],p[1],p[2],p[3]*.45])])??[];
+ trees.push(...extraPassTrees);
+ const forest=buildForest(scene,trees,{boughPhotos,midBoughs,midTexture:passBiome&&boughPhotos?passBiome.sharedDenseMid(boughPhotos):null,midUpgrade:passBiome?material=>passBiome.installDenseBoughLighting(material,true):null});
  forest.update(roadX(stops[0].z),stops[0].z);
- const alderTrees=alderModule?.alderPlanting(groundSurface,trees,rocks)??[];
  const alders=alderModule?.createAlders(scene,alderTrees,addInst)??null;
- const regrowthPlants=regrowthModule?.regrowthPlanting(groundSurface,[...trees,...alderTrees],rocks)??[];
  const regrowth=regrowthModule?.createRegrowth(scene,regrowthPlants,addInst)??null;
  const contact=makeContactAtlas(contactRegion(shoreWalk),[...rocks.map(stoneContact),...trees.map(rootContact),...alderTrees.map(rootContact),...groveRoots]);
  applyGroundContact(groundMaterial,contact);
@@ -193,8 +201,8 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  let woodlandShade=null,shadeSun=null,shadeMist=0,shadeDisposed=false;
  const setCanopySun=(dir,mist)=>{shadeSun=dir;shadeMist=mist;updateCanopy(dir,mist);if(roadVerge)vergeLight.value=vergeSunStrength(dir.y);furniture?.setDaylight(dir.y,mist);};
  const strata=surface('mossy_rock',{color:0xd8d4be,relief:.54,vertexColors:true});
- const ledges=limestone?.createLimestoneLedges(scene,groundSurface,[...trees,...alderTrees,...regrowthPlants],rocks,strata,addInst,groundMaterial)??null;
- const deadwood=deadwoodModule?.createWoodlandFringe(scene,groundSurface,[...trees,...alderTrees,...regrowthPlants],rocks,surface('pine_bark',{vertexColors:true,color:0xd6d2c7,relief:.66}),addInst)??null;
+ const ledges=limestone?.createLimestoneLedges(scene,groundSurface,oldPlants,rocks,strata,addInst,groundMaterial)??null;
+ const deadwood=deadwoodModule?.createWoodlandFringe(scene,groundSurface,oldPlants,rocks,surface('pine_bark',{vertexColors:true,color:0xd6d2c7,relief:.66}),addInst)??null;
  for(let j=0;j<3;j++){
   const obj=addInst(scene,stoneGeometries[j],strata,rocks.filter((_,i)=>i%3===j),0xffffff);
   if(obj)obj.name='Stratified rock '+j;
@@ -208,7 +216,10 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  addLakesideWalk(scene,!lakesideGravel);
  // Lighter curved grasses for the broad roadside, hand-shaped foreground at the lookout.
  const blades=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
- const passFloor=passUnderstoryModule?.createPassUnderstory(scene,groundSurface,groundMaterial,blades,passTrees,trees,rocks,addInst)??null;
+ const passFloor=passUnderstoryModule?.createPassUnderstory(scene,groundSurface,groundMaterial,blades,passTrees,baseTrees,rocks,addInst)??null;
+ const passField=passBiome&&meadowFloor?passBiome.passGroundField(groundSurface,trees):null;
+ if(passField)passBiome.installPassFloor(groundMaterial,passField);
+ const passGrass=passField?passBiome.createPassGrass(scene,groundSurface,passField,trees,[...rocks,...priorLedges],priorShrub):null;
  const localTufts=shorePlants?clusteredShoreTufts(shoreWalk,nearShore,groundSurface):shoreTufts(shoreWalk,nearShore);
  for(let i=0;i<4760;i++){
   const z=(rand()*2-1)*HALF,x=roadX(z)+(rand()<.5?-1:1)*(6.6+rand()**2*65),y=terrain(x,z);
@@ -228,7 +239,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
   if(patch)patch.name='Lakeside sedges '+i;
  }
  const west=westMeadow(shoreWalk,rocks);
- const vergeTrees=[...trees,...alderTrees,...grove.map(t=>[t.x,t.y,t.z]),...shoreGrove.map(t=>[start.x+t.dx,0,start.z+t.dz])];
+ const vergeTrees=[...baseTrees,...alderTrees,...grove.map(t=>[t.x,t.y,t.z]),...shoreGrove.map(t=>[start.x+t.dx,0,start.z+t.dz])];
  const north=verge?northVerge(groundSurface,rocks,vergeTrees):{grass:[],ferns:[]};
  const fernGeo=north.ferns.length?fernGeometry():null;
  const ferns=fernGeo&&addInst(scene,fernGeo,blades,north.ferns,0xffffff);
@@ -272,12 +283,12 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
  // The optional receiver code leaves the previous world exactly intact if
  // unavailable. Existing seven authored crowns retain their local shading.
  import('./woodland-shade.mjs').then(({createWoodlandShade})=>{
-  if(shadeDisposed)return;woodlandShade=createWoodlandShade([...trees,...alderTrees],ground.attributes.position.array,[groundMaterial,roadMesh.material,blades,meadowMat,wetBlades,...(carpet?[carpet.mesh.material]:[]),...(roadEdge?.materials??[]),...(meadowDrifts?.materials??[]),...(alders?.materials??[]),...(regrowth?.materials??[]),...(deadwood?.materials??[]),...(drainage?.material?[drainage.material]:[])]);
+  if(shadeDisposed)return;woodlandShade=createWoodlandShade([...trees,...alderTrees],ground.attributes.position.array,[groundMaterial,roadMesh.material,blades,meadowMat,wetBlades,...(carpet?[carpet.mesh.material]:[]),...(roadEdge?.materials??[]),...(meadowDrifts?.materials??[]),...(alders?.materials??[]),...(regrowth?.materials??[]),...(deadwood?.materials??[]),...(drainage?.material?[drainage.material]:[]),...(passGrass?.materials??[])]);
  }).catch(()=>{});
  let wetVisible=true;
  const updateForest=(x,z)=>{
   forest.update(x,z);
-  passFloor?.update(x,z);
+  passFloor?.update(x,z);passGrass?.update(x,z);
   if(shadeSun)woodlandShade?.update(x,z,shadeSun,shadeMist);
   furniture?.update();
   carpet?.update(x,z);roadEdge?.update(x,z);meadowDrifts?.update(x,z);
@@ -301,7 +312,7 @@ export function createLand(scene,{matureTrees=true,bandedCliff=true,westSlope=tr
    }
   }
  };
- return {pavementFinishActive:!!pavementFinish,drainageSections:drainage?.sections??0,drainageTriangles:drainage?.triangles??0,fringeTuftCount:deadwood?.tuftCount??0,get fringeState(){return deadwood?.state??'disabled'},get fringeCount(){return deadwood?.scrubCount??0},deadwoodCount:deadwood?.count??0,deadwoodTriangles:deadwood?.triangles??0,limestoneCount:ledges?.count??0,limestoneLarge:ledges?.large??0,get regrowthState(){return regrowth?.state??'disabled'},get regrowthCount(){return regrowth?.count??0},get alderState(){return alders?.state??"disabled"},get alderCount(){return alders?.count??0},get meadowDriftCount(){return meadowDrifts?.count??0},get roadEdgeStoneCount(){return roadEdge?.stones??0},get roadEdgeGrassCount(){return roadEdge?.grass??0},get shoulderBlendActive(){return shoulderBlend?.active??false;},get laybyActive(){return layby?.active??false;},disposeWoodlandShade(){shadeDisposed=true;woodlandShade?.dispose();},get woodlandShadeOrigin(){return woodlandShade?.origin??[];},get woodlandShadeUpdates(){return woodlandShade?.updates??0;},get woodlandShadeCount(){return woodlandShade?.count??0;},get roadFurnitureActive(){return furniture?.active??false;},roadDelineatorCount:furniture?.posts??0,roadSignCount:furniture?.signs??0,get boughState(){return boughPhotos?.state??'disabled';},get farBoughState(){return forest.farPhotoState;},get visibleFarBoughs(){return forest.farPhotoCount;},get midBoughState(){return forest.midPhotoState;},get visibleMidBoughs(){return forest.midPhotoCount;},get visibleBoughs(){return forest.photoCount+closeSpruces.filter(t=>t.photoActive).length;},get meadowCarpetCount(){return carpet?.count??0;},get meadowCarpetUpdates(){return carpet?.updates??0;},get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,passGroveCount:passTrees.length,passUnderstoryCount:passFloor?.count??0,passUnderstoryTriangles:passFloor?.triangles??0,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,wetShrubs:wet.shrubs.length,wetSedges:wet.sedges.length,wetSprouts:wet.sprouts.length,wetTriangles,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
+ return {passBiomeTrees:extraPassTrees.length,get passGrassNear(){return passGrass?.near??0},get passGrassFar(){return passGrass?.far??0},get passDenseBoughs(){return passBiome?.denseBoughState()??'disabled'},pavementFinishActive:!!pavementFinish,drainageSections:drainage?.sections??0,drainageTriangles:drainage?.triangles??0,fringeTuftCount:deadwood?.tuftCount??0,get fringeState(){return deadwood?.state??'disabled'},get fringeCount(){return deadwood?.scrubCount??0},deadwoodCount:deadwood?.count??0,deadwoodTriangles:deadwood?.triangles??0,limestoneCount:ledges?.count??0,limestoneLarge:ledges?.large??0,get regrowthState(){return regrowth?.state??'disabled'},get regrowthCount(){return regrowth?.count??0},get alderState(){return alders?.state??"disabled"},get alderCount(){return alders?.count??0},get meadowDriftCount(){return meadowDrifts?.count??0},get roadEdgeStoneCount(){return roadEdge?.stones??0},get roadEdgeGrassCount(){return roadEdge?.grass??0},get shoulderBlendActive(){return shoulderBlend?.active??false;},get laybyActive(){return layby?.active??false;},disposeWoodlandShade(){shadeDisposed=true;woodlandShade?.dispose();},get woodlandShadeOrigin(){return woodlandShade?.origin??[];},get woodlandShadeUpdates(){return woodlandShade?.updates??0;},get woodlandShadeCount(){return woodlandShade?.count??0;},get roadFurnitureActive(){return furniture?.active??false;},roadDelineatorCount:furniture?.posts??0,roadSignCount:furniture?.signs??0,get boughState(){return boughPhotos?.state??'disabled';},get farBoughState(){return forest.farPhotoState;},get visibleFarBoughs(){return forest.farPhotoCount;},get midBoughState(){return forest.midPhotoState;},get visibleMidBoughs(){return forest.midPhotoCount;},get visibleBoughs(){return forest.photoCount+closeSpruces.filter(t=>t.photoActive).length;},get meadowCarpetCount(){return carpet?.count??0;},get meadowCarpetUpdates(){return carpet?.updates??0;},get needleState(){return needleLod.state;},get visibleSprigs(){return closeSpruces.filter(t=>t.sprigs?.visible).length;},groundSurface,setCanopySun,updateWagonContact:contactShadow.update,descentTreeCount:plantedWoodland.length,northCopseCount:plantedCopse.length,northVergeCount:north.grass.length+north.ferns.length,northVergeTriangles:north.grass.length*21+north.ferns.length*(fernGeo?.attributes.position.count??0)/3,matureTrees:grove.length,matureTriangles,westMeadowCount:west.tufts.length+west.forbs.length,westMeadowTriangles:west.tufts.length*21+west.forbs.length*72,updateForest,cellCount:forest.cellCount,valleyTreeCount:valleyTrees.length,passGroveCount:passTrees.length,passUnderstoryCount:passFloor?.count??0,passUnderstoryTriangles:passFloor?.triangles??0,treeCount:trees.length,rockCount:rocks.length,shoreRockCount:nearShore.length,contactFootprints:contact.footprintsUsed,wetShrubs:wet.shrubs.length,wetSedges:wet.sedges.length,wetSprouts:wet.sprouts.length,wetTriangles,shoreTufts:localTufts.length,grassTriangles:grass.length*21+localTufts.length*65,walkLength:lakeWalk().at(-1).x-lakeWalk()[0].x}
 }
 function addLakesideWalk(scene,legacyStrip){
  const points=lakeWalk();

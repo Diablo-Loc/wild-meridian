@@ -43,6 +43,7 @@ try{
  await page.route('**/limestone-ledges.mjs',route=>route.abort());
  await page.route('**/woodland-fringe.mjs',route=>route.abort());
  await page.route('**/pavement-finish.mjs',route=>route.abort());
+ await page.route('**/pass-biome.mjs',route=>route.abort());
  await page.goto('about:blank');
  const capability=await page.evaluate(()=>{
   const gl=document.createElement('canvas').getContext('webgl2');if(!gl)return null;

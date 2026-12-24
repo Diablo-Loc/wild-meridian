@@ -1,0 +1,19 @@
+{
+  "derived_from": "dist/media/fir/needles.webp",
+  "source_sha256": "063b21f3ff8330563115c747bd11b79cf2de26d1c73a55240631cbe37da9288e",
+  "license": "CC0-1.0",
+  "authors": [
+    "Rico Cilliers",
+    "Rob Tuytel"
+  ],
+  "page": "https://polyhaven.com/a/fir_sapling_medium",
+  "license_url": "https://polyhaven.com/license",
+  "description": "Denser four original arrangements of licensed fir needle twigs; thinner muted stems, overlapping foliage, transparent RGB extension for mip stability.",
+  "files": [
+    {
+      "name": "boughs-dense.png",
+      "size": 836240,
+      "sha256": "c89b1c53c9a29a0234a2e96da4f59a09dbf1e40a9754a67be240f68bf408b81d"
+    }
+  ]
+}

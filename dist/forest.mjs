@@ -172,8 +172,8 @@ export function spruceLevel(distance,last=-1) {
 // that cell. Compact the two existing instanced meshes when a near cell
 // straddles the individual tree cutoff. No added geometry or asset.
 export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
-export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,farCrowns=true}={}) {
- const cells = new Map(), districts = new Map();
+export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,midUpgrade=null,farCrowns=true}={}) {
+ const cells = new Map(), districts = new Map(),passBudget=trees.some(t=>t[7]==='pass-extra');
  for(const tree of trees){
   const ix=Math.floor(tree[0]/CELL), iz=Math.floor(tree[2]/CELL);
   const key=ix+':'+iz;
@@ -206,7 +206,13 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
   mesh.computeBoundingSphere();scene.add(mesh);return mesh;
  }
  function split(cell,x,z,near){
-  const next=cell.trees.map(([X,,Z],i)=>near&&detailedSpruce(Math.hypot(X-x,Z-z),cell.detailed?.[i]));
+  const next=cell.trees.map((tree,i)=>{
+   const [X,,Z]=tree,distance=Math.hypot(X-x,Z-z),last=cell.detailed?.[i];
+   // New dense pass stands retain the original detailed forest budget:
+   // only the very nearest new specimens use the expensive close tier.
+   const compact=passBudget&&z>465&&z<760&&Math.abs(x+650)<280;
+   return near&&(tree[7]==='pass-extra'?distance<(last?36:30):compact?distance<(last?65:56):detailedSpruce(distance,last));
+  });
   if(cell.detailed&&next.every((flag,i)=>flag===cell.detailed[i]))return;
   cell.detailed=next;
   const counts=[0,0];
@@ -281,6 +287,7 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
   if(midLod?.state!=='ready'||midReady)return;
   midReady=true;
   const material=photographicMidMaterial(boughPhotos.material,leaf,midLod.map);
+  if(midUpgrade)midUpgrade(material);
   for(const cell of instances){
    const mid=cell.lod[1][0];
    mid.geometry=midPhotoVariants[cell.variant];mid.material=material;
