@@ -4,16 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {terrain,WATER,dolomiteColorWeight,headwallGully,eastScarpRelief} from '../dist/world.mjs';
 
-test('east ridge is a long crest with defined saddles and a talus apron',()=>{
- const crest=(z)=>Math.max(...Array.from({length:41},(_,i)=>terrain(1320+i*8,z)));
- const shelf=[-1040,-960,-880,-800].map(crest);
- assert.ok(Math.min(...shelf)>WATER+560);
- assert.ok(Math.max(...shelf)-Math.min(...shelf)<65);
- assert.ok(crest(-650)<Math.min(...shelf)-90);
- assert.ok(crest(-397)>crest(-650)+65);
- for(const z of [-1040,-800,-484]){
-  assert.ok(terrain(1400,z)>terrain(1250,z)+130);
-  assert.ok(terrain(1250,z)>terrain(1150,z)+95);
+test('surveyed high ridge has fractured relief, real saddles, and a low wooded apron',()=>{
+ const crest=z=>Math.max(...Array.from({length:121},(_,i)=>terrain(1270+i*5,z)));
+ const northern=[-1290,-1160,-1060,-960,-860,-710].map(crest),central=[-760,-660,-560,-460,-360,-260,-160,-60,40,140,240].map(crest);
+ assert.ok(Math.min(...northern)>350&&Math.max(...central)>650);
+ assert.ok(Math.max(...northern)-Math.min(...northern)>115,'replaces the previous artificial flat shelf');
+ assert.ok(Math.max(...central)-Math.min(...central)>160,'new measured slope and summit variations');
+ for(const z of [-1040,-800,-484,0]){
+  assert.ok(crest(z)>terrain(1110,z)+260);
+  assert.ok(terrain(1110,z)<150,'keep the low woodland and bank');
  }
 });
 

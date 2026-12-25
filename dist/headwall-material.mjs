@@ -1,11 +1,13 @@
 import * as T from './vendor/three.module.min.js';
 import {fb,headwallGully,noise,smooth} from './world.mjs';
+import {scarpInfluence,surveyHeight} from './headwall-survey.mjs';
 
 const scree=new T.Color(0x838369),stone=new T.Color(0xa69179);
 const exposed=new T.Color(0xcab194),darkSeam=new T.Color(0x625649);
 const moss=new T.Color(0x68734c);
 const worn=new T.Color(),talus=new T.Color();
 const dampSlot=new T.Color(0x655e56),lightShoulder=new T.Color(0xc5b49d);
+const paleBedrock=new T.Color(0xb9b6ae),freshRubble=new T.Color(0xa29e8d),jointRock=new T.Color(0x716f64),weatheredCap=new T.Color(0x929184),lichen=new T.Color(0x7b8069),measuredStone=new T.Color();
 export function gullySurface(x,y,z,slope){
  const incision=headwallGully(x,z);
  const face=smooth(115,198,y)*smooth(.37,1.10,slope);
@@ -42,5 +44,19 @@ export function applyHeadwallAlbedo(base,x,y,z,slope,weight,erodedHeadwall=true)
   const {slot,rim}=gullySurface(x,y,z,slope);
   worn.lerp(lightShoulder,rim*.27).lerp(dampSlot,slot*.58);
  }
- return base.lerp(worn,Math.min(.92,weight*(1.20+.42*apron)));
+ // Actual measured gullies and facets, rather than an artificial series of
+ // equal horizontal stripes. Shallow beds survive as subtle mineral changes.
+ const m=scarpInfluence(x,z)*smooth(145,265,y);
+ if(m>0){
+  const H=surveyHeight(x,z),concavity=(surveyHeight(x-41,z)+surveyHeight(x+41,z)+surveyHeight(x,z-41)+surveyHeight(x,z+41))*.25-H;
+  const patch=fb(x/92+7,z/64-3),crag=smooth(.64,1.64,slope);
+  const ravine=smooth(7,32,concavity)*smooth(.48,1.36,slope);
+  measuredStone.copy(freshRubble).lerp(paleBedrock,crag*.82+.16*patch)
+   .lerp(weatheredCap,(1-crag)*smooth(.1,.6,patch)*.43)
+   .lerp(lichen,(1-crag)*smooth(.52,.76,patch)*.33)
+   .lerp(jointRock,ravine*.56);
+  measuredStone.multiplyScalar(.91+.16*patch+.045*cap-.065*shale);
+  worn.lerp(measuredStone,m);
+ }
+ return base.lerp(worn,Math.min(.95,weight*(1.20+.42*apron)+m*.18));
 }

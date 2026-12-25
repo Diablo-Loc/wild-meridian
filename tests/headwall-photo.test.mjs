@@ -27,11 +27,11 @@ test('photo mask is deterministic, confined to the high eastern headwall and nev
  }
 });
 test('neutral photo brightness leaves existing albedo and calibrated extremes bounded',()=>{
- assert.equal(photoFactor(.5,.5,.5),1);
- assert.equal(photoFactor(0,0,0),.52);
- assert.equal(photoFactor(1,1,1),1.45);
- assert.ok(photoFactor(.6,.6,.5)>photoFactor(.4,.4,.5));
- assert.deepEqual(headwallPhotoScales.fine,[1.8,1.8]);
+ assert.equal(photoFactor(.5,.5),1);
+ assert.equal(photoFactor(0,0),.67);
+ assert.equal(photoFactor(1,1),1.32);
+ assert.ok(photoFactor(.6,.6)>photoFactor(.4,.4));
+ assert.deepEqual(headwallPhotoScales.fracture,[42,37]);
 });
 test('packed raw CC0 data is local, byte-verified and bounded',async()=>{
  const dir=new URL('../dist/media/headwall/',import.meta.url);
@@ -51,5 +51,10 @@ test('photo shader retains the ground/meadow hooks and neutral offline fallback'
  assert.ok(s.fragmentShader.includes('wmGroundFactor')&&s.fragmentShader.includes('wmMeadowMix'));
  assert.ok(s.fragmentShader.includes('wmRockMix')&&s.fragmentShader.includes('wmRockNormal'));
  assert.ok(s.vertexShader.includes('headwallPhotoCover'));
- assert.ok(m.customProgramCacheKey().endsWith(':headwall-photo-v1'));
+ assert.equal((s.fragmentShader.match(/texture2D\(wmHeadwallPhoto,/g)??[]).length,2,'the two mutually exclusive paths share one texture');
+ assert.equal((s.fragmentShader.match(/uniform sampler2D wmHeadwallPhoto/g)??[]).length,1);
+ assert.ok(!s.fragmentShader.includes('uniform sampler2D wmSurveyFace'));
+ assert.match(s.fragmentShader,/else if\(wmHeadwallReady/,'mutually exclusive paths, one sample on the rock');
+ assert.equal(s.uniforms.wmSurveyFaceReady.value,0);
+ assert.ok(m.customProgramCacheKey().endsWith(':headwall-photo-v3'));
 });

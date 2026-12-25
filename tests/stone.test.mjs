@@ -4,6 +4,7 @@ import {stoneGeometry,coastalStones,rockClearance,seatBroadRock,shapeDescentErra
 import {terrain,lakeWalk,roadX,WATER} from '../dist/world.mjs';
 import * as T from '../dist/vendor/three.module.min.js';
 import {createLand} from '../dist/landscape.mjs';
+import {scarpFootingWeight} from '../dist/headwall-survey.mjs';
 
 test('three angular rock variants have closed triangle shells and buried heels',()=>{
  const shapes=[0,1,2].map(stoneGeometry);
@@ -57,10 +58,10 @@ test('broad rock seating uses the rotated surface footprint, not just its center
 });
 
 test('the actual rendered landscape seats previously suspended rocks and keeps authored shoreline stones',()=>{
- const scene=new T.Scene(),{groundSurface,rockCount,shoreRockCount}=createLand(scene);
+ const scene=new T.Scene(),{groundSurface,rockCount,shoreRockCount,surveyHiddenRockCount}=createLand(scene);
  const matrix=new T.Matrix4(),point=new T.Vector3(),origin=new T.Vector3();
  const path=lakeWalk(),author=coastalStones(path),near=new Map(author.map(p=>[p[0].toFixed(3)+','+p[2].toFixed(3),p]));
- let found=0,moved=0,above=0,largest=0,world=0,dressed=0;
+ let found=0,moved=0,movedOutside=0,above=0,largest=0,world=0,dressed=0;
  for(const mesh of scene.children.filter(o=>o.name.startsWith('Stratified rock '))){
   const vertices=mesh.geometry.attributes.position;
   for(let i=0;i<mesh.count;i++){
@@ -84,14 +85,21 @@ test('the actual rendered landscape seats previously suspended rocks and keeps a
    }
    largest=Math.max(largest,probe);
    if(probe>.25005)above++;
-   if(y<analytic-.025){moved++;assert.ok(probe<0&&probe>=-.45);}
+   if(y<analytic-.025){moved++;if(!scarpFootingWeight(x,z))movedOutside++;assert.ok(probe<0&&probe>=-.45);}
    assert.ok(y-analytic<.025);
   }
  }
  assert.equal(world,rockCount);
  assert.equal(found,shoreRockCount);
  assert.equal(dressed,2);
- assert.ok(moved>=490&&moved<=560,'systemic floating-rock coverage changed unexpectedly');
+ // Exact pinned v50 rendered 509 moved rocks: 428 outside this new
+ // survey and 81 inside. The surveyed terrain now itself matches the drawn
+ // triangles, so the inside analytic-vs-mesh displacement is not comparable.
+ // Preserve all 428 outside and independently prove no visible rock floats.
+ assert.equal(movedOutside,428,'original off-scarp floating-rock corrections changed');
+ assert.equal(moved,432,'new seated terrain instances remain deterministic');
+ assert.equal(world+surveyHiddenRockCount,2492,'only exposed surveyed rock instances may be intentionally hidden');
+ assert.equal(surveyHiddenRockCount,178);
  assert.equal(above,0,`boulders remain suspended more than 25 cm, largest clearance ${largest}`);
 });
 
