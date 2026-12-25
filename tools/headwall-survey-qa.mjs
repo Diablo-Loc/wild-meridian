@@ -53,6 +53,7 @@ async function capture(kind,view){
  const browser=exe?await pw.chromium.launch({executablePath:exe,env:{...process.env,LD_LIBRARY_PATH:dirname(exe)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});
  try{
   const p=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1}),errors=[];
+  await p.route('**/moving-sky.mjs',r=>r.abort()); // exact historical sky and reflected horizon before the optional cloud upgrade
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid/i.test(m.text()))errors.push(m.text())});
   await p.goto(url+'/'+kind+'/?qa=1&view='+view+'&graphics=balanced&worldTime=14',{waitUntil:'domcontentloaded',timeout:120000});
   await p.waitForFunction(({kind,pass})=>{

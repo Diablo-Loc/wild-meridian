@@ -1,0 +1,53 @@
+{
+  "method": "bake-moving-sky.py: true upper hemisphere octahedral directions, linear radiance sample, isolated solar disk removed when present, global luminance shoulder and sRGB. Existing scene-calibrated ambient/key retained.",
+  "sources": [
+    {
+      "product": "dawn.webp",
+      "asset": "citrus_orchard_puresky",
+      "authors": [
+        "Dimitrios Savva",
+        "Jarod Guest"
+      ],
+      "license": "CC0-1.0",
+      "licenseURL": "https://polyhaven.com/license",
+      "infoURL": "https://polyhaven.com/a/citrus_orchard_puresky",
+      "filesAPI": "https://api.polyhaven.com/files/citrus_orchard_puresky",
+      "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/citrus_orchard_puresky_4k.hdr",
+      "sourceBytes": 18459533,
+      "sourceMD5": "a9c00c36d814cc868113382c0d3fe27f",
+      "sourceSHA256": "633637d9b6517c6f47eaca1a3b03bc2e958a984cc6cd0044f58336a741ee48b6",
+      "productBytes": 95002,
+      "productSHA256": "d40dac831d555d8546aa8e66df94d44070e93dc559e7be16759773f8f62a0723",
+      "resolution": [
+        1536,
+        1536
+      ],
+      "sourceSolarElevationDegrees": 7.69043,
+      "exposure": 1.13
+    },
+    {
+      "product": "day.webp",
+      "asset": "sunflowers_puresky",
+      "authors": [
+        "Sergej Majboroda",
+        "Jarod Guest"
+      ],
+      "license": "CC0-1.0",
+      "licenseURL": "https://polyhaven.com/license",
+      "infoURL": "https://polyhaven.com/a/sunflowers_puresky",
+      "filesAPI": "https://api.polyhaven.com/files/sunflowers_puresky",
+      "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/sunflowers_puresky_4k.hdr",
+      "sourceBytes": 21248671,
+      "sourceMD5": "7ca3349587930ac40b2eb7720e093839",
+      "sourceSHA256": "d5bd90316896c6f9619f19752590f1ccac7b7190032aea28b808ccdbbc3b590e",
+      "productBytes": 120014,
+      "productSHA256": "177bf0caba3a06ac1b7e734d648ba0f539ec993ccfb10dd23bff790ddcfdd127",
+      "resolution": [
+        1536,
+        1536
+      ],
+      "sourceSolarElevationDegrees": 43.022461,
+      "exposure": 1.19
+    }
+  ]
+}

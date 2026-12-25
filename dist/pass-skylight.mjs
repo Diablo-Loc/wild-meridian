@@ -106,27 +106,33 @@ const from=(a)=>new T.Color().fromArray(a);
 export async function installPassSky(scene,materials,classic){
  // Both complete images are mandatory. Never partially install shaders, a white
  // texture or a mismatched light; retain the old running scene on any failure.
- const result=await Promise.allSettled([plate('low'),plate('high')]);
+ // Optional photographic renderer. If either new plate or module is missing,
+ // retain the complete, calibrated v51 sky and light, not a partial mixture.
+ let advanced=null;
+ if(typeof document!=='undefined')try{
+   const {prepareMovingSky}=await import('./moving-sky.mjs');advanced=await prepareMovingSky();
+ }catch{}
+ const result=await Promise.allSettled(advanced?advanced.textures:[plate('low'),plate('high')]);
  if(!result.every(t=>t.status==='fulfilled')){
   for(const t of result)if(t.status==='fulfilled')t.value.dispose();
   throw Error('Photographic daylight unavailable');
  }
  const [low,high]=result.map(t=>t.value);
  const extras={lowSky:{value:low},highSky:{value:high},skyPhase:{value:new T.Vector4()},skyDrift:{value:new T.Vector2()},photographedHorizon:{value:new T.Color()}};
- const full=classic.replace('vec3 sky(vec3 d)', 'vec3 classicSky(vec3 d)')+photoSource;
+ const full=classic.replace('vec3 sky(vec3 d)', 'vec3 classicSky(vec3 d)')+(advanced?.source??photoSource);
  const probe=new T.LightProbe();probe.intensity=0;probe.name='Photographic alpine skylight';
  const dawn=R.low.sh.map(r=>new T.Vector3(...r)),day=R.high.sh.map(r=>new T.Vector3(...r)),work=dawn.map(v=>v.clone());
  const keyLow=from(R.low.directLinear),keyHigh=from(R.high.directLinear),kh=new T.Color(),fogHue=new T.Color(),top=extras.photographedHorizon.value;
  const hLow=from(R.low.horizonSRGB).convertSRGBToLinear(),hHigh=from(R.high.horizonSRGB).convertSRGBToLinear();
  for(const mat of materials){Object.assign(mat.uniforms,extras);mat.fragmentShader=mat.fragmentShader.replace(classic,full);mat.needsUpdate=true;}
- scene.add(probe);scene.userData.passSky='ready';
+ scene.add(probe);scene.userData.passSky='ready';scene.userData.movingSky=advanced?'ready':'v51';
  const appeared=performance.now();
  let prevStage=-1,prevBearing=5,prevBounce=-1;
  return function update({t,sy,dir,mist,sun,hemi}){
   const factors=skyFactors(sy,mist),{stage,direct,strength,density}=factors;
   const w=factors.w*smooth(0,900,performance.now()-appeared);
   const inv=1/(Math.hypot(dir.x,dir.z)||1),s=dir.x*inv,c=dir.z*inv;
-  extras.skyPhase.value.set(w,stage,s,c);const driftNow=drift(t);extras.skyDrift.value.fromArray(driftNow);
+  extras.skyPhase.value.set(w,stage,s,c);const driftNow=(advanced?.drift??drift)(t);extras.skyDrift.value.fromArray(driftNow);
   probe.intensity=w*strength;
   if(w<=0)return;
   // Values below the precision of the sky quadrature need not trigger a

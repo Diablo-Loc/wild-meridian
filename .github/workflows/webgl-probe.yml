@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey]
-    # All thirty-eight jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky]
+    # All thirty-nine jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -126,6 +126,20 @@ jobs:
             xvfb-run -a node tools/pass-ground-realism-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = pass-skylight ]; then
             xvfb-run -a node tools/pass-skylight-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = moving-sky ]; then
+            export WM_SKY_WIDTH=640
+            export WM_SKY_OUT="$RUNNER_TEMP/wm-moving-sky-native"
+            export WM_SKY_VIEWS="bay-north,bay-east,bay-north:11.5,bay-east:11.5,bay-north:17.45,bay-east:17.45,bay-north:23,bay-east:23,shore,dusk,stars,pass-293,pass-feedback,pass-ground-feedback,cloud-study"
+            xvfb-run -a node tools/moving-sky-qa.mjs
+            # Independently load the pinned public v51 tree, and exercise
+            # both real missing-new-asset paths. No image tolerances in old
+            # historical gates are modified.
+            prior=36264f434880511c2fd906a88d2f3a0e6a371f77
+            git fetch --no-tags --depth=1 origin "$prior"
+            test "$(git rev-parse "$prior^{tree}")" = "626ddb1a880082cd0ce105cbb9839d831160b372"
+            git worktree add --detach "$RUNNER_TEMP/wm-moving-sky-v51" "$prior"
+            WM_SKY_BASE="$RUNNER_TEMP/wm-moving-sky-v51/dist" WM_SKY_OUT="$RUNNER_TEMP/wm-moving-sky-fallback" WM_SKY_FALLBACK=1 xvfb-run -a node tools/moving-sky-qa.mjs
+            xvfb-run -a node tools/moving-sky-live-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = frame-pacing ]; then
             xvfb-run -a node tools/frame-pacing-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = headwall-survey ]; then
