@@ -35,6 +35,16 @@ jobs:
             "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install-deps firefox
             xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"
           fi
+      - name: Install full Chromium for genuine native tab selection
+        if: matrix.phase == 'frame-pacing'
+        timeout-minutes: 15
+        run: |
+          "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install chromium --no-shell
+          probe='const {chromium}=require(process.argv[1]); (async()=>{const b=await chromium.launch({headless:false,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});try{const p=await b.newPage();if(!await p.evaluate(()=>!!document.createElement("canvas").getContext("webgl2")))throw Error("Chromium WebGL2 unavailable")}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})'
+          if ! xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"; then
+            "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install-deps chromium
+            xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"
+          fi
       - name: Start ephemeral local audio output
         if: matrix.phase == 'gameplay'
         timeout-minutes: 8

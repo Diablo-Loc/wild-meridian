@@ -50,33 +50,63 @@ async function live(k){
  const {p,errors}=await page(k,'live');try{
   await p.getByRole('button',{name:'Bắt đầu khám phá'}).click({timeout:120000});console.log('Player started',k);
   await p.waitForFunction(()=>document.querySelector('#intro').hidden&&window.__state?.draws>0,null,{timeout:90000});
-  await p.evaluate(life=>{window.__raw=[];window.__accepted=[];window.__lifeCheck=life;},k==='new');console.log('Started true rAF/draw trace',k);await p.waitForFunction(()=>window.__accepted.length>=8,null,{timeout:300000});
+  await p.evaluate(life=>{window.__raw=[];window.__accepted=[];window.__lifeCheck=life;},false);console.log('Started true rAF/draw trace',k);await p.waitForFunction(()=>window.__accepted.length>=8,null,{timeout:300000});
   const f=await p.evaluate(()=>{const f={raw:__raw.slice(),accepted:__accepted.slice(),renderer:__state.renderer,scale:__state.quality,clock:__state.clock,skyDriftX:__state.skyDriftX};if(!globalThis.__lifeCheck)globalThis.__park=true;return f;});
   assert.ok(f.raw.length>=f.accepted.length&&f.accepted.every(t=>f.raw.includes(t)));assert.ok(f.clock>0);assert.deepEqual(errors,[]);
   const result={method:'Actual foreground Chromium/Firefox callback timestamps with normal Auto scene rendering on this runner. Not hardware FPS. Short non-comparative observation.',...f,rawStats:summarize(f.raw),acceptedStats:summarize(f.accepted)};
   await save(k+'-native-trace.json',JSON.stringify(result,null,2));console.log('Native raw / accepted',k,result.rawStats,result.acceptedStats,'scale',f.scale,f.renderer);
-  if(k==='new'){
-   // A headed browser has genuine tabs. The headless-shell runner instead
-   // exposes a real hidden event on departure but cannot foreground another
-   // tab; do not mislabel that as a same-document resume.
-   await p.evaluate(()=>{
-    sessionStorage.setItem('life','[]');document.addEventListener('visibilitychange',()=>{
-     const r=JSON.parse(sessionStorage.life);r.push({state:document.visibilityState,ts:performance.now(),clock:__state.clock});sessionStorage.life=JSON.stringify(r);
-    });
-   });
-   if(!exe){
-    const other=await p.context().newPage();await other.goto('about:blank');await other.bringToFront();
-    await p.waitForFunction(()=>document.hidden,null,{polling:100,timeout:15000});const clock=await p.evaluate(()=>__state.clock);
-    await new Promise(r=>setTimeout(r,900));assert.equal(await p.evaluate(()=>__state.clock),clock);
-    await p.bringToFront();await p.waitForFunction(()=>!document.hidden&&JSON.parse(sessionStorage.life).some(e=>e.state==='visible'),null,{polling:100,timeout:20000});
-    const life=await p.evaluate(()=>JSON.parse(sessionStorage.life));const wake=life.find(e=>e.state==='visible');assert.equal(wake.clock,clock);await other.close();console.log('Actual foreground/background tab',life);await save('visibility.json',JSON.stringify({kind:'same document tab switch',life}));
-   }else{
-    await p.goto(url+'/blank',{waitUntil:'commit'});const life=await p.evaluate(()=>JSON.parse(sessionStorage.life));assert.ok(life.some(e=>e.state==='hidden'));
-    await p.goBack({waitUntil:'commit'});await p.waitForFunction(()=>!document.hidden&&document.querySelector('#game')?.dataset.renderer==='webgl',null,{timeout:120000});
-    console.log('Actual hidden on departure / visible WebGL document after Back',life);await save('visibility.json',JSON.stringify({kind:'navigation away/back, not proof of same-document tab restoration',life}));
-   }
-  }
+
  }finally{await p.context().close();}
+}
+// Firefox's Playwright Browser.newPage makes separate browser windows
+// (see upstream v1.58.2 TargetRegistry._newPageInternal); a focused window
+// does not hide a selected tab in another window. Use the user's browser
+// family for the actual same-document lifecycle test and retain all Firefox
+// render, raw callback, pacing, and controlled event checks above.
+async function nativeTabLifecycle(){
+ const {p,errors}=await page('new','live');let cdp,pageCDP,other;
+ try{
+  await p.getByRole('button',{name:'Bắt đầu khám phá'}).click({timeout:120000});
+  await p.waitForFunction(()=>document.querySelector('#intro').hidden&&window.__state?.draws>0,null,{timeout:90000});
+  await p.evaluate(()=>{
+   if(document.hidden)throw Error('game must begin visible');
+   window.__lifeDocument=crypto.randomUUID();window.__lifeDraws=[];window.__life=[];
+   document.addEventListener('visibilitychange',()=>__life.push({state:document.visibilityState,ts:performance.now(),clock:__state.clock,draws:__lifeDraws.length}));
+  });
+  const marker=await p.evaluate(()=>__lifeDocument);
+  pageCDP=await p.context().newCDPSession(p);cdp=await browser.newBrowserCDPSession();
+  const {targetInfo}=await pageCDP.send('Target.getTargetInfo');
+  const game=targetInfo.targetId,context=targetInfo.browserContextId;
+  assert.ok(context,'must use the game browser context');
+  const result=await cdp.send('Target.createTarget',{url:url+'/blank',browserContextId:context,newWindow:false,background:false});
+  other=result.targetId;
+  const [g,o]=await Promise.all([game,other].map(targetId=>cdp.send('Browser.getWindowForTarget',{targetId})));
+  assert.equal(g.windowId,o.windowId,'lifecycle needs two real tabs in one browser window, not independent windows');
+  await cdp.send('Target.activateTarget',{targetId:other});
+  await p.waitForFunction(()=>document.hidden&&__life.some(e=>e.state==='hidden'),null,{polling:100,timeout:30000});
+  const frozen=await p.evaluate(()=>({clock:__state.clock,draws:__lifeDraws.length,life:__life.slice()}));
+  await new Promise(r=>setTimeout(r,1100));
+  assert.deepEqual(await p.evaluate(()=>({clock:__state.clock,draws:__lifeDraws.length})),{clock:frozen.clock,draws:frozen.draws},'hidden game must neither draw nor move');
+  await cdp.send('Target.activateTarget',{targetId:game});
+  await p.waitForFunction(()=>!document.hidden&&__life.some(e=>e.state==='visible'),null,{polling:100,timeout:30000});
+  await p.waitForFunction(n=>__lifeDraws.length>=n+2,frozen.draws,{polling:100,timeout:90000});
+  const resume=await p.evaluate(n=>({marker:__lifeDocument,life:__life.slice(),draws:__lifeDraws.slice(n,n+2)}),frozen.draws);
+  assert.equal(resume.marker,marker,'must resume the same document without reload');
+  assert.deepEqual(resume.life.map(e=>e.state),['hidden','visible']);const [hide,wake]=resume.life;
+  assert.ok(wake.ts-hide.ts>=1000,'must spend a full second hidden');
+  assert.equal(wake.draws,hide.draws);assert.equal(wake.clock,frozen.clock);
+  assert.equal(resume.draws[0].clock,frozen.clock,'first visible draw must not accrue hidden time');
+  assert.ok(resume.draws[1].clock>frozen.clock&&resume.draws[1].clock-frozen.clock<=.6000001,'next visible draw advances normally');
+  assert.deepEqual(errors,[]);
+  console.log('Actual native Chromium same-window, same-document switch',resume.life,resume.draws);
+  await save('visibility.json',JSON.stringify({kind:'same-document native tab selection',nativeWindow:g.windowId,frozen,resume}));
+ }finally{
+  // Park the loop after collecting evidence, before closing the software
+  // renderer/context. No park or fake visibility during the tested period.
+  await p.evaluate(()=>window.__park=true).catch(()=>{});
+  if(other)await cdp?.send('Target.closeTarget',{targetId:other}).catch(()=>{});
+  await pageCDP?.detach().catch(()=>{});await cdp?.detach().catch(()=>{});await p.context().close();
+ }
 }
 async function replay(k){
  const {p,errors}=await page(k,'replay');try{
@@ -153,7 +183,7 @@ try{
       pacer.reset();__v49Due=__v49Last=0;__v49(ts);frame(ts);globalThis.__inPair=false;return globalThis.__two;
      };`;
    }
-   else s=s.replace('render.render(scene,cam)',(mode==='live'?'render.render(scene,cam);':'')+`globalThis.__skyAvailable=()=>scene.userData.passSky==='ready';globalThis.__accepted?.push(ts);globalThis.__dome??=scene.children.find(o=>o.material?.uniforms?.sunDir&&o.material?.uniforms?.clock);globalThis.__state={clock,skyDriftX:globalThis.__dome?.material?.uniforms?.skyDrift?.value.x,x:p.x,z:p.z,quality,buffer:[canvas.width,canvas.height],draws:render.info.render.calls,renderer:qualityControl?.state.hardware}`);
+   else s=s.replace('render.render(scene,cam)',(mode==='live'?'render.render(scene,cam);':'')+`globalThis.__skyAvailable=()=>scene.userData.passSky==='ready';globalThis.__accepted?.push(ts);globalThis.__lifeDraws?.push({ts,clock});globalThis.__dome??=scene.children.find(o=>o.material?.uniforms?.sunDir&&o.material?.uniforms?.clock);globalThis.__state={clock,skyDriftX:globalThis.__dome?.material?.uniforms?.skyDrift?.value.x,x:p.x,z:p.z,quality,buffer:[canvas.width,canvas.height],draws:render.info.render.calls,renderer:qualityControl?.state.hardware}`);
    b=s;
   }
   r.setHeader('Content-Type',type[extname(path)]||'application/octet-stream');r.end(b);
@@ -163,4 +193,11 @@ try{
  if(arg==='all'||arg==='replay'){const a=await replay('base'),b=await replay('new');assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<.01,'equal user input/wall time must travel the same distance');}
  if(arg==='all'||arg==='still')for(const v of ['pass-293','pass-feedback']){shots[v]=await still('new',v);await save('static.json',JSON.stringify(shots,null,2));}
  if(arg==='all'||arg==='live')for(const k of process.env.WM_PACING_SIDE?[process.env.WM_PACING_SIDE]:['base','new'])await live(k);
+ if(arg==='all'||arg==='tab-lifecycle'){
+  await browser.close();browser=null;
+  // The local optional Chromium headless-shell executable cannot change
+  // native tab selection. A stock Chromium with Xvfb is required here.
+  browser=await pw.chromium.launch({headless:false,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+  await nativeTabLifecycle();
+ }
 }finally{await browser?.close();if(server)await new Promise(r=>server.close(r));if(tmp)await rm(tmp,{recursive:true,force:true});}
