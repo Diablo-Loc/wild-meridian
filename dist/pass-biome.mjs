@@ -149,7 +149,7 @@ function grassFade(material,far){
  material.customProgramCacheKey=()=>key+':pass-grass-'+Number(far);
  return material;
 }
-export function createPassGrass(scene,ground,field,trees,rocks,shrubs=[]){
+export function createPassGrass(scene,ground,field,trees,rocks,shrubs=[],botany=null){
  const clear=carpetObstacles(rocks,trees,shrubs),size=8,cache=new Map();
  const make=(far)=>{
   const mat=grassFade(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1}),far);
@@ -171,7 +171,7 @@ export function createPassGrass(scene,ground,field,trees,rocks,shrubs=[]){
   }
   cache.set(key,out);return out;
  }
- let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0];
+ let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0],botanyAsked=false;
  function concealed(a){return replacement[2]>4&&a[2]>488&&a[2]<728&&roadX(a[2])-a[0]>5.45&&Math.hypot(a[0]-replacement[0],a[2]-replacement[1])<replacement[2]-3.9;}
  function fill(mesh,coarse,x,z){
   const radius=coarse?grassLimits.farRadius:grassLimits.nearRadius,limit=coarse?grassLimits.far:grassLimits.near,selected=[];
@@ -189,6 +189,7 @@ export function createPassGrass(scene,ground,field,trees,rocks,shrubs=[]){
  return {setReplacementCoverage(x,z,r){if(x===replacement[0]&&z===replacement[1]&&r===replacement[2])return;replacement=[x,z,r];lastX=Infinity;},materials:[near.material,far.material],get near(){return near.count},get far(){return far.count},update(x,z){
   if(Math.hypot(x-lastX,z-lastZ)<3.1)return;lastX=x;lastZ=z;
   if(z<420||z>765||Math.abs(x-roadX(z))>245){near.count=far.count=0;near.visible=far.visible=false;cache.clear();return;}
+  if(botany&&!botanyAsked){botanyAsked=true;botany.prepare().then(pack=>{if(pack)botany.installField(near,'grass',pack);});}
   fill(near,false,x,z);fill(far,true,x,z);
   for(const k of cache.keys()){const [tx,tz]=k.split(':').map(Number);if(Math.abs((tx+.5)*size-x)>70||Math.abs((tz+.5)*size-z)>70)cache.delete(k);}
  }};

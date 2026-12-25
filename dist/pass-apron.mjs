@@ -166,7 +166,7 @@ export function apronTile(tx,tz,ground,pass,clear=()=>true){
  }
  return out;
 }
-export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs){
+export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs,botany=null){
  if(!pass)return null;
  installApronSurface(material,makeApronField(ground,pass));
  const clear=carpetObstacles(rocks,trees,shrubs),cache=new Map(),meshes={};
@@ -182,7 +182,7 @@ export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs){
   mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   meshes[kind]=mesh;scene.add(mesh);
  }
- loadApronPhotos().then(texture=>{
+ const oldPhotos=loadApronPhotos().then(texture=>{
   if(!texture)return;
   const fern=meshes.fern,old=fern.geometry;fern.geometry=photoFernGeometry();
   fern.material.map=texture;fern.material.alphaTest=.35;fern.material.alphaToCoverage=true;
@@ -197,11 +197,12 @@ export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs){
   fern.material.needsUpdate=true;old.dispose();
  });
  const p=new T.Vector3(),q=new T.Quaternion(),sz=new T.Vector3(),up=new T.Vector3(0,1,0),m=new T.Matrix4(),c=new T.Color();
- let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0];
+ let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0],botanyAsked=false;
  const concealed=a=>replacement[2]>4&&a[2]>488&&a[2]<728&&roadX(a[2])-a[0]>5.45&&Math.hypot(a[0]-replacement[0],a[2]-replacement[1])<replacement[2]-3.9;
  return {setReplacementCoverage(x,z,r){if(x===replacement[0]&&z===replacement[1]&&r===replacement[2])return;replacement=[x,z,r];lastX=Infinity;},materials:Object.values(meshes).map(o=>o.material),get count(){return Object.values(meshes).reduce((n,o)=>n+o.count,0)},get triangles(){return Object.values(meshes).reduce((n,o)=>n+o.count*o.geometry.attributes.position.count/3,0)},update(x,z){
   if(Math.hypot(x-lastX,z-lastZ)<3)return;lastX=x;lastZ=z;
   if(z<440||z>770||Math.abs(x-roadX(z))>165){for(const mesh of Object.values(meshes)){mesh.count=0;mesh.visible=false;}cache.clear();return;}
+  if(botany&&!botanyAsked){botanyAsked=true;Promise.all([botany.prepare(),oldPhotos]).then(([pack])=>{if(pack){botany.installField(meshes.leaf,'leaf',pack);botany.installField(meshes.fern,'fern',pack);}});}
   const R=apronLimits.radius,selected={leaf:[],fern:[],verge:[]};
   for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){
    const key=i+':'+j;if(!cache.has(key))cache.set(key,apronTile(i,j,ground,pass,clear));

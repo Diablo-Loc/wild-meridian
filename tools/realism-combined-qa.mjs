@@ -34,6 +34,7 @@ try{
   // Reproduce the v45 rendering/performance milestone. New mixed species are
   // checked against exact v45 at all forest poses in montane-stand-qa.
   await p.route('**/moving-sky.mjs',r=>r.abort()); // original photographed sky for this pinned historical comparison
+  await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
   await p.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
   await p.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
   await p.route('**/humus-floor.mjs',r=>r.abort());

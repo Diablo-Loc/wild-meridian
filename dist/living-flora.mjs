@@ -115,10 +115,11 @@ export function installFloraWind(material,uniforms,{tree=false,mask=false,local=
  };
  material.customProgramCacheKey=()=>key+':living-flora-v1:'+Number(tree)+Number(mask)+Number(local)+':'+height;material.needsUpdate=true;
 }
-export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,habitat,layerBatch,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
+export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,habitat,layerBatch,botany=null,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
  if(!field)return null;
  const uniforms={time:{value:14},live:{value:0},wind:{value:0},cover:{value:0}},cache=new Map(),clear=carpetObstacles(rocks,trees,shrubs),meshes=[],wired=new WeakSet(),targets=new Set(),highKeys=new Set();
- let familyCount=[0,0,0],unified=false;let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
+ let familyCount=[0,0,0],unified=false,pack=null;
+ const activeHabitat=(t,g,c,clear,d)=>{if(habitat)t=habitat(t,g,c,clear,d);return pack?botany.rootedHabitat(t,g,c,clear,d):t;};let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),color=new T.Color();
  function track(o){
   if(!o?.isInstancedMesh||!o.material)return;
@@ -138,11 +139,11 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   if(!loadLod||midReady||midState==='loading'||midAttempts>=2||now()<midRetryAt)return;
   midAttempts++;midState='loading';
   Promise.allSettled([
-   ...modelSpecs.map(([name])=>Promise.resolve().then(()=>fetchFn(new URL(name+'.bin',lodAssets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Missing flora LOD');return r.arrayBuffer();}).then(b=>decodeLivingPlant(b,8))),
-   Promise.resolve().then(()=>loader(new URL('clumps.webp',lodAssets)))
+   ...modelSpecs.map(([name],i)=>pack&&(i>=3&&i<=4||i===7)?Promise.resolve((i===7?pack.mixedMid:pack.middle[i-3]).clone()):Promise.resolve().then(()=>fetchFn(new URL(name+'.bin',lodAssets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Missing flora LOD');return r.arrayBuffer();}).then(b=>decodeLivingPlant(b,8))),
+   pack?Promise.resolve(pack.clumps.clone()):Promise.resolve().then(()=>loader(new URL('clumps.webp',lodAssets)))
   ]).then(medium=>{
    if(medium.length===modelSpecs.length+1&&medium.every(r=>r.status==='fulfilled')){
-    const map=medium.at(-1).value;map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;
+    const map=medium.at(-1).value;map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;if(pack)map.needsUpdate=true;
     const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.24,alphaToCoverage:true,color:0xeaf1d5});
     mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;').replace('#include <opaque_fragment>',`
       float l=max(.001,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)));
@@ -166,14 +167,14 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
  }
  function load(){
   if((state!=='idle'&&state!=='fallback')||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined'))return;
-  attempts++;state='loading';Promise.allSettled([
-   ...modelSpecs.map(([name,faces])=>Promise.resolve().then(()=>fetchFn(new URL(name+'.bin',assets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Missing flora');return r.arrayBuffer();}).then(b=>decodeLivingPlant(b,faces))),
-   ...['grass','weed','fern'].flatMap(kind=>['color','normal'].map(channel=>Promise.resolve().then(()=>loader(new URL(kind+'-'+channel+'.webp',assets)))))
-   ]).then(results=>{
+  attempts++;state='loading';const loadSource=p=>{pack=p??null;return Promise.allSettled([
+   ...modelSpecs.map(([name,faces],i)=>pack&&i>=3?Promise.resolve((i<5?pack.weed[i-3]:i===7?pack.mixed:pack.nearFern[i-5]).clone()):Promise.resolve().then(()=>fetchFn(new URL(name+'.bin',assets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Missing flora');return r.arrayBuffer();}).then(b=>decodeLivingPlant(b,faces))),
+   ...['grass','weed','fern'].flatMap(kind=>['color','normal'].map(channel=>pack&&kind==='weed'?Promise.resolve((channel==='color'?pack.map:pack.normal).clone()):Promise.resolve().then(()=>loader(new URL(kind+'-'+channel+'.webp',assets)))))
+   ]);};(botany?Promise.resolve(botany.prepare()).catch(()=>null).then(loadSource):loadSource(null)).then(results=>{
    if(results.some(r=>r.status!=='fulfilled')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();state='fallback';retryAt=now()+1800;return;}
    const values=results.map(r=>r.value);loadedGeometry=values.slice(0,modelSpecs.length);const maps=values.slice(modelSpecs.length),materials=[];
    for(let i=0;i<3;i++){
-    const [map,normal]=maps.slice(i*2,i*2+2);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;normal.anisotropy=2;
+    const [map,normal]=maps.slice(i*2,i*2+2);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;normal.anisotropy=2;if(pack){map.needsUpdate=true;normal.needsUpdate=true;}
     const mat=new T.MeshStandardMaterial({map,normalMap:normal,normalScale:new T.Vector2(.45,.45),roughness:1,side:T.DoubleSide,alphaTest:i===0?.25:.31,alphaToCoverage:true,color:i===0?0xf4f7df:0xe9efd9});
     mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      // Cuticle: retain living green pigments under dawn backlight. No
@@ -187,7 +188,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
    loadedGeometry.forEach((geo,i)=>{
     const family=families[i];
     // Each species/variant gets fixed bounded batch, never one draw per leaf.
-    const mat=materials[family].clone();mat.onBeforeCompile=materials[family].onBeforeCompile;mat.customProgramCacheKey=materials[family].customProgramCacheKey;
+    const source=materials[pack&&i===7?1:family],mat=source.clone();mat.onBeforeCompile=source.onBeforeCompile;mat.customProgramCacheKey=source.customProgramCacheKey;
     installFloraWind(mat,uniforms,{local:true,height:geo.boundingBox.max.y});
     const mesh=new T.InstancedMesh(geo,mat,i===7?floraBudget.dense:limits[family]);mesh.name='Living understory '+modelSpecs[i][0];mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
    });
@@ -210,7 +211,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   lastX=x;lastZ=z;uniforms.live.value=0;uniforms.cover.value=0;count=0;familyCount.fill(0);
   if(!active){meshes.forEach(m=>{m.visible=false;m.count=0;});cache.clear();return;}
   const R=floraBudget.radius,size=6,arr=[];
-  for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){const key=i+':'+j;if(!cache.has(key))cache.set(key,localFloraTile(i,j,ground,field,clear,habitat));arr.push(...cache.get(key));}
+  for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){const key=i+':'+j;if(!cache.has(key))cache.set(key,localFloraTile(i,j,ground,field,clear,pack?activeHabitat:habitat));arr.push(...cache.get(key));}
   const selected=selectLivingPlants(arr,x,z);
   // Hard cap worst-case submitted triangles independent of patch density.
   let faces=0;const batches=meshes.map(()=>[]),accepted=[],nextHigh=new Set();

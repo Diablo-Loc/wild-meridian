@@ -1,0 +1,127 @@
+{
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "id": "moss_01",
+      "author": "Rob Tuytel",
+      "source": "https://polyhaven.com/a/moss_01"
+    },
+    {
+      "id": "shrub_03",
+      "author": "Rico Cilliers",
+      "source": "https://polyhaven.com/a/shrub_03"
+    }
+  ],
+  "sources": {
+    "moss.gltf": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moss_01/moss_01_1k.gltf",
+      "size": 18481,
+      "md5": "1baba498fd3936673609dda5ecfe960a",
+      "sha256": "36fe6cb9889abb33f4dbee402928e260a3e7dfaec043d39b80b1e3afff684f65"
+    },
+    "moss_01_diff_1k.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/moss_01/moss_01_diff_1k.jpg",
+      "size": 170297,
+      "md5": "5768f973a7d6d2846a2e76a6b0669a83",
+      "sha256": "7c8d0794dd9db0a82f668a276896818d195c644cfed35f0fbf984a3260e70e50"
+    },
+    "moss_01.bin": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/moss_01/moss_01.bin",
+      "size": 7260,
+      "md5": "cdb092878a81b3208a162d79546892fe",
+      "sha256": "440e3cadbd93ad383cdbb9b4c17c3236774924c33ff62ac409ab00b8ed622861"
+    },
+    "moss_01_alpha_1k.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/moss_01/moss_01_alpha_1k.png",
+      "size": 85174,
+      "md5": "e55f1cca390d93f23980a5fdbe1dc705",
+      "sha256": "00da5c2d0164338c2330587737ff65cefb5575de0c7019ae20bd6f60976608c0"
+    },
+    "shrub.gltf": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_03/shrub_03_1k.gltf",
+      "size": 7296,
+      "md5": "2c1ef10ff17e23f81d29c851d1409c9a",
+      "sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea"
+    },
+    "shrub_03.bin": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_03/shrub_03.bin",
+      "size": 238684,
+      "md5": "c26c6ed23b0034664eab5a0e3ee00f6a",
+      "sha256": "bf4df21e6d2a2bc5f00b4c9142f776171fe7da00cf960001825748067af542b6"
+    },
+    "shrub_03_diff_1k.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_03/shrub_03_diff_1k.jpg",
+      "size": 481841,
+      "md5": "5da9190b7c2837a9e209a3fe774dba3c",
+      "sha256": "3cadc7aba46d3aabbd7d6d2b1d04aa32e2a7da0bc87c2d38ef3cb1ee42cb03ec"
+    },
+    "shrub_03_nor_gl_1k.jpg": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_03/shrub_03_nor_gl_1k.jpg",
+      "size": 504734,
+      "md5": "38956b2171644cfefda2ef542e055100",
+      "sha256": "ff856bacfce859b8a7555dd9a3b92fbd36b2e775d486be71df485afb4235d6c9"
+    },
+    "shrub_03_alpha_1k.png": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_alpha_1k.png",
+      "size": 79069,
+      "md5": "57a2d0fd7ea02ebeb8de321652f9f58a",
+      "sha256": "daef00278879a024fd05216aaa1376067a5f25f1b911d08d9bbdc50fda4a0d66"
+    }
+  },
+  "derived_from_existing": {
+    "dist/media/living-flora-lod/clumps.webp": "4e5ca623af075867ae16fc48caae133b69b4fbc481d16bd3a6a0374ba18f0ca3",
+    "dist/media/living-flora-lod/grass2.bin": "abfaa5d9ee6d0231f004ad11194dd589c31f05cdc0a8c37319a503f4a66ce39e",
+    "dist/media/living-flora-lod/fern0.bin": "45bc339f27d088e09e434b390939ccf9f86320a2bcd2a2c414daa8150184f5d5",
+    "dist/media/living-flora/fern0.bin": "5d50ddd7718e1a3a5bacc41e954ced59f93a773fee7302b45a8ce65b6e827981",
+    "dist/media/living-flora/fern1.bin": "a01db7fe51de04a47316311c9fc3f1c3befc37611b2f0476604df42cf3e0bbb8",
+    "dist/media/living-flora/fern-color.webp": "0ac5a05f1d2b1c317017bb281183bc7c1d4399b5bec64114384f96a04bdf5f51",
+    "dist/media/living-flora/fern-normal.webp": "aac788a92bc41eddff0e8aeeb54367ee2ac1fa16dcbd33a8bc391c3049da812f"
+  },
+  "outputs": {
+    "clumps.webp": {
+      "bytes": 111046,
+      "sha256": "6c26f7e9f773c4583b3151cedf67068bdf2fe542225666b80c3c84820b375f35"
+    },
+    "fern0.bin": {
+      "bytes": 3246,
+      "sha256": "87e8f652859e431dc0c0ca6d566ca3fb94e1fb17ffe92e198d5a8337c29614c7"
+    },
+    "fern1.bin": {
+      "bytes": 3222,
+      "sha256": "c0671d6a7102449a5a93d3727f030de4cbc47d77ce9b16604c17ceca32ec0f81"
+    },
+    "grass3-middle.bin": {
+      "bytes": 284,
+      "sha256": "cff8cbecbf4ff4012f4c7b4f8422abdd637483f7ea5165cbca56b1327f712847"
+    },
+    "grass3.bin": {
+      "bytes": 7072,
+      "sha256": "86bf50b3d78cccb7fdcf4defdb865d6cd017e1187cb46acd6e95ec05e3ca99b8"
+    },
+    "weed-color.webp": {
+      "bytes": 248532,
+      "sha256": "82d8a1d0721848d15e3799ae89d99240dbcd97f9624ceedffcedc8dbb53eca16"
+    },
+    "weed-normal.webp": {
+      "bytes": 168208,
+      "sha256": "4d2a9f2e912b36ea4f41e89b9c412c86b9af390bc217629d638b4910d4a85752"
+    },
+    "weed0-middle.bin": {
+      "bytes": 284,
+      "sha256": "a84219c8e197d8f1e71176143d3a02781dd9afa617a0a69e7d09dc35e23a822f"
+    },
+    "weed0.bin": {
+      "bytes": 4496,
+      "sha256": "f7bb6e629f5ae1c601eaa0fb33d12ef0c29f65cb083dc044b54037bb2d037b96"
+    },
+    "weed1-middle.bin": {
+      "bytes": 284,
+      "sha256": "9022c2253fee5ee1424ac09fd47f163f51a34eb60d7109fc6874aa176c2c41b7"
+    },
+    "weed1.bin": {
+      "bytes": 3838,
+      "sha256": "5044855c59498f03d103e10be35fb322a46826f426cf0479a6cea32e39455d79"
+    }
+  }
+}

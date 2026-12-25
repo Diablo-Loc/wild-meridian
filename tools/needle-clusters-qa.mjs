@@ -4,6 +4,7 @@ const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'play
 let server,tmp,url;const resident=new Map();
 async function pageFor(kind,view,high,auto=false){let browser;try{browser=bin?await pw.chromium.launch({executablePath:bin,env:{...process.env,LD_LIBRARY_PATH:dirname(bin)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});const p=await browser.newPage({viewport:{width:high?640:W,height:high?360:H},deviceScaleFactor:1}),errors=[];
 await p.route('**/moving-sky.mjs',r=>r.abort()); // original photographed sky for this pinned historical comparison
+await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
 await p.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
 await p.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
 p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid|too many/i.test(m.text()))errors.push(m.text().slice(0,1300));});

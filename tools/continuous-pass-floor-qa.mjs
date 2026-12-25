@@ -20,6 +20,7 @@ try{
  for(const view of process.argv.slice(2).length?process.argv.slice(2):['pass-293','pass-ground-feedback','pass-feedback','drive']){
   console.log('Loading',view);const page=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1}),errors=[];
   await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
+  await page.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
   await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid|too many/i.test(m.text()))errors.push(m.text().slice(0,900));});
   await page.goto('http://127.0.0.1:'+server.address().port+'/?qa=1&view='+view+'&graphics='+(process.env.WM_FLOOR_PROFILE??'balanced')+'&worldTime=14',{timeout:90000,waitUntil:'domcontentloaded'});

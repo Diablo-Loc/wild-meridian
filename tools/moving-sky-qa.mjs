@@ -57,7 +57,7 @@ const server=createServer(async(req,res)=>{try{
  // Keep independent known v51 and real optional-blocked routes, and paired
  // route. Gate only the paired materials; never alter actual rendered geometry.
  const fallback=parts[1]==='fallback'||parts[1]==='fallback-plate',unmodified=parts[1]==='native';
- if(parts[1]==='fallback'&&p==='/moving-sky.mjs'||parts[1]==='fallback-plate'&&p==='/media/moving-sky/day.webp'){res.statusCode=404;res.end();return;}
+ if(p==='/woodland-botany.mjs'||parts[1]==='fallback'&&p==='/moving-sky.mjs'||parts[1]==='fallback-plate'&&p==='/media/moving-sky/day.webp'){res.statusCode=404;res.end();return;}
  if(!legacy&&!fallback&&!unmodified&&p==='/pass-skylight.mjs'){
   let s=String(data);
   const a="scene.add(probe);scene.userData.passSky='ready';";
