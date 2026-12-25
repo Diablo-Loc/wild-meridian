@@ -48,6 +48,7 @@ const easternWoodland=await import('./eastern-woodland.mjs').catch(()=>null);
 const westernFloor=await import('./western-floor.mjs').catch(()=>null);
 const passUnderstoryModule=await import('./pass-understory.mjs').catch(()=>null);
 const roadEdgeModule=await import('./road-edge-detail.mjs').catch(()=>null);
+const survey=await import('./survey-massif.mjs').catch(()=>null);
 const alpineRockModule=await import('./alpine-rock-detail.mjs').catch(()=>null);
 const meadowDriftModule=await import('./meadow-drift.mjs').catch(()=>null);
 const alderModule=await import('./alder-groves.mjs').catch(()=>null);
@@ -98,9 +99,14 @@ export function createLand(scene,{webgl2=scene.userData.nativeWebGL2!==false,mat
   c.multiplyScalar(.76+.39*k);
  });
  let uv=[],P=ground.attributes.position;for(let i=0;i<P.count;i++)uv.push(P.getX(i)/4.5,P.getZ(i)/4.5);ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2));if(meadowFloor)ground.setAttribute('meadowCover',new T.Float32BufferAttribute(meadowWeights,1));if(headwallPhoto)ground.setAttribute('headwallPhotoCover',new T.Float32BufferAttribute(headwallPhotoWeights,1));const groundMaterial=surface('forest_ground_04',{vertexColors:true,color:0xededed,relief:.66});const groundMesh=new T.Mesh(ground,groundMaterial);scene.add(groundMesh);
- const distantRidges=addRidges(scene);
- alpineRockModule?.sculptAlpineRidges(distantRidges.geometry);
- alpineRockModule?.applyAlpineRock(distantRidges.geometry,distantRidges.material,true);
+ if(survey){survey.addSurveyRidges(scene);}else{
+  addRidges(scene);
+  const oldRidges=scene.getObjectByName('Alpine ridges');
+  if(oldRidges&&alpineRockModule){
+   alpineRockModule.sculptAlpineRidges(oldRidges.geometry);
+   alpineRockModule.applyAlpineRock(oldRidges.geometry,oldRidges.material,true);
+  }
+ }
  const roadMesh=addRoad(scene),contactShadow=wagonContact();
  roadWeathering?.installRoadWeathering(roadMesh.material);
  pavementFinish?.installPavementFinish(roadMesh.material);

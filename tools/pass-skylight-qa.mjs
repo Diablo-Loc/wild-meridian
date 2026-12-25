@@ -39,6 +39,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=bin?await pw.chromium.launch({headless:true,...(bin?{executablePath:bin,env:{...process.env,LD_LIBRARY_PATH:dirname(bin)}}:{}),args:['--no-sandbox','--no-zygote','--in-process-gpu','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--ignore-gpu-blocklist','--renderer-process-limit=1']}):await pw.firefox.launch({headless:false});
 try{
  const page=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1});
+ await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/living-flora.mjs',r=>r.abort());
   // Isolate the historical feature; real source-baked middle LOD is covered
   // separately by the current mature-fir and perf-ground actual-frame gates.

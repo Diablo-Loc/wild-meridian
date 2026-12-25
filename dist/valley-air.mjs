@@ -23,7 +23,7 @@ export function createValleyAir(){
   scene.traverse(obj=>{
    if(!obj.isMesh)return;
    for(const mat of Array.isArray(obj.material)?obj.material:[obj.material]){
-    if(!mat?.isMeshStandardMaterial||patched.has(mat))continue;
+    if(!(mat?.isMeshStandardMaterial||(mat?.isMeshLambertMaterial&&mat.userData.surveyDiffuse))||patched.has(mat))continue;
     patched.add(mat);
     const previous=mat.onBeforeCompile,key=mat.customProgramCacheKey.call(mat);
     mat.onBeforeCompile=function(shader,renderer){

@@ -2,6 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import {lakeHorizonGrid,loadLakeHorizon} from './lake-horizon.mjs';
 import {HALF,WATER,LAKE_WALK_Z,terrain,lakeWalk,clamp,mix} from './world.mjs';
 
+const survey=await import('./survey-massif.mjs').catch(()=>null);
 const RANGE=48, FLOOR=-8;
 export const basinAtlas={x:-HALF,z:-HALF,spanX:2*HALF,spanZ:2*HALF,n:384};
 const shoreX=lakeWalk().at(-1).x;
@@ -41,7 +42,8 @@ export function lakeUniforms(drawnSurface) {
  // field. Keep the existing fine atlas around the walk and viewing deck.
  const main=prepareAtlas(basinAtlas,drawnSurface),shore=prepareAtlas(shoreAtlas);
  const {x,z,w,h,nx,nz,angles}=lakeHorizonGrid;
- const skyline=new T.DataTexture(loadLakeHorizon(),angles,nx*nz,T.RGBAFormat,T.UnsignedByteType);
+ const legacy=loadLakeHorizon();
+ const skyline=new T.DataTexture(survey?survey.surveyedLakeHorizon(legacy):legacy,angles,nx*nz,T.RGBAFormat,T.UnsignedByteType);
  skyline.wrapS=T.RepeatWrapping;
  skyline.minFilter=skyline.magFilter=T.LinearFilter;skyline.generateMipmaps=false;skyline.needsUpdate=true;
  return {

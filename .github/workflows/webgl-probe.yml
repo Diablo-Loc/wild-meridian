@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters]
-    # All thirty-five jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif]
+    # All thirty-six jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -110,6 +110,8 @@ jobs:
             xvfb-run -a node tools/pass-ground-realism-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = pass-skylight ]; then
             xvfb-run -a node tools/pass-skylight-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = survey-massif ]; then
+            xvfb-run -a node tools/survey-massif-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = needle-clusters ]; then
             xvfb-run -a node tools/needle-clusters-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = humus-floor ]; then

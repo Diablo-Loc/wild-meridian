@@ -39,6 +39,7 @@ try{
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status/i.test(m.text()))errors.push(m.text().slice(0,500))});
+ await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/regrowth.mjs',route=>route.abort());
  await page.route('**/limestone-ledges.mjs',route=>route.abort());
  await page.route('**/woodland-fringe.mjs',route=>route.abort());

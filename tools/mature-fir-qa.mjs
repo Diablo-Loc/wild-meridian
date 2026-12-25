@@ -116,6 +116,7 @@ try{
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  const block=route=>route.abort();
  // Compare the original v43 feature against v42, without later forest tiers.
+ await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/montane-stand.mjs',block);
  await page.route('**/descent-canopy.mjs',block);
  await page.route('**/descent-soil.mjs',block);
