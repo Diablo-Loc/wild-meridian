@@ -2,6 +2,7 @@
 import * as T from './vendor/three.module.min.js';
 import {roadX,fb,smooth} from './world.mjs';
 import {decodeMatureFir} from './mature-fir.mjs';
+const clusters=await import('./needle-clusters.mjs').catch(()=>null);
 const base=new URL('./media/montane-stand/',import.meta.url),old=new URL('../mature-fir/',base);
 const MAX=196,kinds=['fir','pine'],levels=['near','mid'];
 export const standEligible=t=>{const d=roadX(t[2])-t[0];return d>10&&d<202&&t[2]>467&&t[2]<747&&(t[5]??t[3])>=7.8;};
@@ -42,7 +43,7 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
    let timer,expired=false,t;try{t=await Promise.race([Promise.resolve().then(()=>loader(u)).then(tex=>{if(expired){tex.dispose();throw Error('stale texture');}return tex;}),new Promise((_,reject)=>timer=setTimeout(()=>{expired=true;reject(Error('texture timeout'));},60000))]);}finally{clearTimeout(timer);}
    t.colorSpace=key.endsWith('Norm')?T.NoColorSpace:T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;return [key,t];});
   Promise.allSettled(tasks).then(rows=>{if(rows.some(r=>r.status==='rejected')){for(const r of rows)if(r.status==='fulfilled')r.value[1].dispose();state='fallback';retryAt=now()+1800;return;}
-   const a=Object.fromEntries(rows.map(r=>r.value));for(const k of kinds)for(const l of levels){const tag=k+'-'+l,mat=material(a[k+'Bark'],a[k+'Trunk'],a[k+(l==='near'?'Near':'Mid')],l==='near'?a[k+'Norm']:null);const mesh=new T.InstancedMesh(a[tag+'Geom'],mat,MAX);mesh.name='Montane '+tag;if(l==='near'){mesh.userData.localShadowCaster=true;mesh.userData.localShadowReceiver=true;mesh.customDepthMaterial=cutoutStandDepth(a[k+'Bark'],a[k+'Near']);}mesh.visible=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);batches.set(tag,mesh);}state='ready';});
+   const a=Object.fromEntries(rows.map(r=>r.value));for(const k of kinds)for(const l of levels){const tag=k+'-'+l,oldGeo=a[tag+'Geom'],cohort=l==='mid'?clusters?.clusterMesh(oldGeo,k):null;const mat=cohort?clusters.clusterMaterial(a[k+'Bark'],a[k+'Trunk'],a[k+'Mid'],k):material(a[k+'Bark'],a[k+'Trunk'],a[k+(l==='near'?'Near':'Mid')],l==='near'?a[k+'Norm']:null);const mesh=new T.InstancedMesh(cohort??oldGeo,mat,MAX);if(cohort)oldGeo.dispose();mesh.name='Montane '+tag;if(l==='near'){mesh.userData.localShadowCaster=true;mesh.userData.localShadowReceiver=true;mesh.customDepthMaterial=cutoutStandDepth(a[k+'Bark'],a[k+'Near']);}mesh.visible=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);batches.set(tag,mesh);}state='ready';});
  }
  function update(x,z,near,detail){
   if(state!=='ready')return false;const next=new Set(standPicks(candidates,x,z,selected)),lists=new Map([...batches.keys()].map(k=>[k,[]]));closeTriangles=0;total=0;
