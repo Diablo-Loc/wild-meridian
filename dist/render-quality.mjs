@@ -16,15 +16,23 @@ export function chooseQuality(hardware,query,qa=false){
 const autoScales=Object.freeze([.55,.67,.8,1]);
 export function isAdaptiveQuality(query,qa=false){return query==='auto'||(!qa&&!['high','balanced','low'].includes(query));}
 export function createAdaptiveResolution(hardware){
- let level=hardware==='software'?1:3,slow=0,fast=0;
- return {get scale(){return autoScales[level]},reset(){slow=fast=0;},sample(ms){
+ let level=hardware==='software'?1:3,slow=0,fast=0,count=0,total=0,probe=0,required=150;
+ function clear(){slow=fast=count=total=0;}
+ return {get scale(){return autoScales[level]},reset(){clear();probe=0;},sample(ms){
   if(!Number.isFinite(ms)||ms<=0)return false;
-  // An exceptionally slow frame can step down immediately. For ordinary
-  // variation use hysteresis: reduce after several slow frames, recover
-  // only after sustained GPU headroom so resolution cannot oscillate.
-  slow=ms>43?slow+1:Math.max(0,slow-1);fast=ms<23?fast+1:0;
-  if(level>0&&(ms>350||slow>=5)){level--;slow=fast=0;return true;}
-  if(level<3&&fast>=150){level++;slow=fast=0;return true;}
+  // Accepted-frame wall time includes the renderer, browser and display
+  // scheduling. It is a delivery signal, not a GPU timer. Per-frame fast
+  // thresholds starve recovery at e.g. 75 Hz (13.3/26.7 ms quantization).
+  slow=ms>43?slow+1:Math.max(0,slow-1);
+  if(level>0&&(ms>350||slow>=5)){
+   if(probe)required=Math.min(2400,required*2);
+   level--;clear();probe=0;return true;
+  }
+  if(probe&&!--probe)required=150;
+  if(level===3||ms>=35){fast=count=total=0;return false;}
+  total+=ms;if(++count<15)return false;
+  fast=total<23*count?fast+count:0;total=count=0;
+  if(fast>=required){level++;clear();probe=90;return true;}
   return false;
  }};
 }
