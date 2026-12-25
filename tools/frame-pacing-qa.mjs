@@ -9,6 +9,7 @@ import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,extname,resolve,sep} from 'node:path';
 import {summarize} from './frame-pacing-replay.mjs';
+import {openNativeChromium,focusEmulationWitness,nativeGameTabLifecycle} from './native-chromium-tab.mjs';
 const pub='0eb8ca160aaf25ceb40c4ea9f9708ca10bdbd6dd',tree='6145d400200490ac235991fd9a2360e0fa8868c7';
 const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE||'playwright'),exe=process.env.WM_CHROMIUM,out=process.env.WM_PACING_OUT;
 const arg=process.argv[2]||'all',root=resolve('dist'),shots={};
@@ -57,56 +58,6 @@ async function live(k){
   await save(k+'-native-trace.json',JSON.stringify(result,null,2));console.log('Native raw / accepted',k,result.rawStats,result.acceptedStats,'scale',f.scale,f.renderer);
 
  }finally{await p.context().close();}
-}
-// Firefox's Playwright Browser.newPage makes separate browser windows
-// (see upstream v1.58.2 TargetRegistry._newPageInternal); a focused window
-// does not hide a selected tab in another window. Use the user's browser
-// family for the actual same-document lifecycle test and retain all Firefox
-// render, raw callback, pacing, and controlled event checks above.
-async function nativeTabLifecycle(){
- const {p,errors}=await page('new','live');let cdp,pageCDP,other;
- try{
-  await p.getByRole('button',{name:'Bắt đầu khám phá'}).click({timeout:120000});
-  await p.waitForFunction(()=>document.querySelector('#intro').hidden&&window.__state?.draws>0,null,{timeout:90000});
-  await p.evaluate(()=>{
-   if(document.hidden)throw Error('game must begin visible');
-   window.__lifeDocument=crypto.randomUUID();window.__lifeDraws=[];window.__life=[];
-   document.addEventListener('visibilitychange',()=>__life.push({state:document.visibilityState,ts:performance.now(),clock:__state.clock,draws:__lifeDraws.length}));
-  });
-  const marker=await p.evaluate(()=>__lifeDocument);
-  pageCDP=await p.context().newCDPSession(p);cdp=await browser.newBrowserCDPSession();
-  const {targetInfo}=await pageCDP.send('Target.getTargetInfo');
-  const game=targetInfo.targetId,context=targetInfo.browserContextId;
-  assert.ok(context,'must use the game browser context');
-  const result=await cdp.send('Target.createTarget',{url:url+'/blank',browserContextId:context,newWindow:false,background:false});
-  other=result.targetId;
-  const [g,o]=await Promise.all([game,other].map(targetId=>cdp.send('Browser.getWindowForTarget',{targetId})));
-  assert.equal(g.windowId,o.windowId,'lifecycle needs two real tabs in one browser window, not independent windows');
-  await cdp.send('Target.activateTarget',{targetId:other});
-  await p.waitForFunction(()=>document.hidden&&__life.some(e=>e.state==='hidden'),null,{polling:100,timeout:30000});
-  const frozen=await p.evaluate(()=>({clock:__state.clock,draws:__lifeDraws.length,life:__life.slice()}));
-  await new Promise(r=>setTimeout(r,1100));
-  assert.deepEqual(await p.evaluate(()=>({clock:__state.clock,draws:__lifeDraws.length})),{clock:frozen.clock,draws:frozen.draws},'hidden game must neither draw nor move');
-  await cdp.send('Target.activateTarget',{targetId:game});
-  await p.waitForFunction(()=>!document.hidden&&__life.some(e=>e.state==='visible'),null,{polling:100,timeout:30000});
-  await p.waitForFunction(n=>__lifeDraws.length>=n+2,frozen.draws,{polling:100,timeout:90000});
-  const resume=await p.evaluate(n=>({marker:__lifeDocument,life:__life.slice(),draws:__lifeDraws.slice(n,n+2)}),frozen.draws);
-  assert.equal(resume.marker,marker,'must resume the same document without reload');
-  assert.deepEqual(resume.life.map(e=>e.state),['hidden','visible']);const [hide,wake]=resume.life;
-  assert.ok(wake.ts-hide.ts>=1000,'must spend a full second hidden');
-  assert.equal(wake.draws,hide.draws);assert.equal(wake.clock,frozen.clock);
-  assert.equal(resume.draws[0].clock,frozen.clock,'first visible draw must not accrue hidden time');
-  assert.ok(resume.draws[1].clock>frozen.clock&&resume.draws[1].clock-frozen.clock<=.6000001,'next visible draw advances normally');
-  assert.deepEqual(errors,[]);
-  console.log('Actual native Chromium same-window, same-document switch',resume.life,resume.draws);
-  await save('visibility.json',JSON.stringify({kind:'same-document native tab selection',nativeWindow:g.windowId,frozen,resume}));
- }finally{
-  // Park the loop after collecting evidence, before closing the software
-  // renderer/context. No park or fake visibility during the tested period.
-  await p.evaluate(()=>window.__park=true).catch(()=>{});
-  if(other)await cdp?.send('Target.closeTarget',{targetId:other}).catch(()=>{});
-  await pageCDP?.detach().catch(()=>{});await cdp?.detach().catch(()=>{});await p.context().close();
- }
 }
 async function replay(k){
  const {p,errors}=await page(k,'replay');try{
@@ -189,15 +140,30 @@ try{
   r.setHeader('Content-Type',type[extname(path)]||'application/octet-stream');r.end(b);
  }catch{r.statusCode=404;r.end();}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));url='http://127.0.0.1:'+server.address().port;
- browser=exe?await pw.chromium.launch({executablePath:exe,env:{...process.env,LD_LIBRARY_PATH:dirname(exe)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});
+ if(!['tab-lifecycle','focus-witness','native-start'].includes(arg))browser=exe?await pw.chromium.launch({executablePath:exe,env:{...process.env,LD_LIBRARY_PATH:dirname(exe)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});
  if(arg==='all'||arg==='replay'){const a=await replay('base'),b=await replay('new');assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<.01,'equal user input/wall time must travel the same distance');}
  if(arg==='all'||arg==='still')for(const v of ['pass-293','pass-feedback']){shots[v]=await still('new',v);await save('static.json',JSON.stringify(shots,null,2));}
  if(arg==='all'||arg==='live')for(const k of process.env.WM_PACING_SIDE?[process.env.WM_PACING_SIDE]:['base','new'])await live(k);
- if(arg==='all'||arg==='tab-lifecycle'){
-  await browser.close();browser=null;
-  // The local optional Chromium headless-shell executable cannot change
-  // native tab selection. A stock Chromium with Xvfb is required here.
-  browser=await pw.chromium.launch({headless:false,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
-  await nativeTabLifecycle();
+ if(arg==='all'||arg==='tab-lifecycle'||arg==='focus-witness'||arg==='native-start'){
+  await browser?.close();browser=null;
+  // Playwright's adapter intentionally emulates focus/visible tabs. Raw
+  // isolated browser pipe is required to observe the native lifecycle.
+  // In hosted CI this is the full installed Chromium, headed under Xvfb.
+  const bin=process.env.WM_NATIVE_CHROMIUM??pw.chromium.executablePath(),shell=process.env.WM_NATIVE_HEADLESS==='1';
+  let native;
+  try{
+   native=await openNativeChromium(bin,{headless:shell,extraArgs:shell?['--no-zygote','--in-process-gpu','--renderer-process-limit=1']:[] ,env:shell?{...process.env,LD_LIBRARY_PATH:dirname(bin)}:process.env});
+   if(arg==='native-start'){
+    const pre=await nativeGameTabLifecycle(native,url,{diagnosticStartOnly:true});console.log(pre);await save('native-start-diagnostic.json',JSON.stringify({browser:native.version,...pre},null,2));
+   }else{
+    const witness=await focusEmulationWitness(native,url+'/blank');console.log('Actual focus-emulation regression witness (old harness vs native)',witness);
+    await save('focus-emulation-witness.json',JSON.stringify({browser:native.version,witness},null,2));
+   }
+   if(arg==='all'||arg==='tab-lifecycle'){
+    const life=await nativeGameTabLifecycle(native,url);console.log('Actual native Chromium same-window, same-document switch',life.resume.life,life.resume.draws);
+    await save('visibility.json',JSON.stringify(life,null,2));
+   }
+  }finally{await native?.close();}
+
  }
 }finally{await browser?.close();if(server)await new Promise(r=>server.close(r));if(tmp)await rm(tmp,{recursive:true,force:true});}

@@ -45,6 +45,12 @@ jobs:
             "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install-deps chromium
             xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"
           fi
+      - name: Prove Chromium visibility is genuine before the frame-pacing suite
+        if: matrix.phase == 'frame-pacing'
+        timeout-minutes: 5
+        run: |
+          export WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/wm-qa/node_modules/playwright"
+          xvfb-run -a node tools/frame-pacing-qa.mjs focus-witness
       - name: Start ephemeral local audio output
         if: matrix.phase == 'gameplay'
         timeout-minutes: 8
