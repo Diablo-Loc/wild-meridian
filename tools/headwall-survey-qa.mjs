@@ -11,7 +11,13 @@ const base='e113fae291b49c194ce4c7a817d44f85a2ca5b4f',tree='5e1ef75481bbfbbefe74
 const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist'),out=process.env.WM_HEADWALL_OUT,exe=process.env.WM_CHROMIUM,W=960,H=540;
 const profile=process.env.WM_HEADWALL_PROFILE==='1',side=process.env.WM_HEADWALL_SIDE;
-let temp,server,url;
+let temp,server,url,exactBase=false;
+const exactViews=new Set(['bay-east','shore']);
+const exactCapture=(kind,view)=>kind==='feature-context'||kind==='base'&&!side&&!profile&&exactViews.has(view);
+// Only the historical equality pair uses deterministic shader-hook arrival.
+// Ordinary new/old/texture-fallback, pass poses and profile/side runs retain
+// their original production asset scheduling and readiness criteria.
+const exactRoute=kind=>kind==='feature-context'||kind==='base'&&exactBase;
 const sharedThree="export * from '/base/vendor/three.module.min.js';";
 const blockCount=Math.max(3,Math.min(12,Number(process.env.WM_HEADWALL_BLOCKS)||6));
 // Supplemental browser-family CPU time isolates actual software-raster work
@@ -29,7 +35,10 @@ async function clockCPU(){
 const instrument=`
  const ridge=scene.getObjectByName('Alpine ridges');
  globalThis.__surveyState=ridge?.userData.survey??'legacy';
- const groundMesh=scene.children.find(o=>o.geometry?.attributes.position?.count===66049);
+ // createPassGround legitimately replaces the original 257×257 geometry
+ // with its joined detail mesh. The actual terrain material is unique in
+ // both pinned worlds; check the same three real textures after that swap.
+ const groundMesh=scene.children.find(o=>o.isMesh&&!o.isInstancedMesh&&o.material?.name==='natural:forest_ground_04');
  globalThis.__surveyTexturesReady=!!groundMesh&&[groundMesh.material.map,groundMesh.material.normalMap,groundMesh.material.roughnessMap].every(t=>t?.image?.width>0);
 
  if(!globalThis.__surveyWarm||globalThis.__surveySnap){
@@ -43,7 +52,8 @@ const instrument=`
    globalThis.__surveyFrame={raw:btoa(raw),png:render.domElement.toDataURL(),alpha,size:[gl.drawingBufferWidth,gl.drawingBufferHeight],native:render.capabilities.isWebGL2,
     draws:render.info.render.calls,tris:render.info.render.triangles,meshTris:ridge.geometry.index.count/3,
     camera:cam.position.toArray(),rot:cam.quaternion.toArray(),hour,mode,first,ground:game.dataset.qaGround,
-    assetState:Object.fromEntries(['qaShoreFloor','qaShorePebbles','qaBoughs','qaMidBoughs','qaWoodlandShade','qaWoodlandShadeCount','qaWoodlandShadeOrigin','qaShoulderBlend','qaPassSky','qaWestPhotoFloor','qaLocalShadow','qaEastState'].map(k=>[k,game.dataset[k]])),
+    assetState:Object.fromEntries(['qaShoreFloor','qaShorePebbles','qaBoughs','qaMidBoughs','qaWoodlandShade','qaWoodlandShadeCount','qaWoodlandShadeOrigin','qaShoulderBlend','qaPassSky','qaWestPhotoFloor','qaLocalShadow','qaEastState','qaPassGroundActive','qaPassGroundTriangles','qaPassGroundPebbles'].map(k=>[k,game.dataset[k]])),
+    groundPbr:{meshVertices:groundMesh?.geometry.attributes.position.count,material:groundMesh?.material.name,textures:[groundMesh?.material.map,groundMesh?.material.normalMap,groundMesh?.material.roughnessMap].map(t=>[t?.image?.width??0,t?.image?.height??0])},
     shadeState:globalThis.__headwallShadeState?.(),materialOrder:globalThis.__hwMaterialOrder,survey:globalThis.__surveyState,renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)};
    // Retain the actual initialized scene, not a reconstruction or copy
    // of its geometry. The historical fallback uses this same GL renderer
@@ -70,25 +80,28 @@ const instrument=`
   }
  }`;
 async function initializedCapture(p,kind,view,errors){
+  const exact=exactCapture(kind,view);
   await p.waitForFunction(({kind,pass})=>{
    const d=document.querySelector('#game')?.dataset;
    return d?.drawn==='webgl'&&d.qaPassSky==='ready'&&d.qaFarBoughs==='ready'&&d.qaShoulderBlend==='true'&&
-    (!pass||d.qaMontaneState==='ready'&&d.qaLivingFlora==='ready'&&d.qaLivingFloraMiddleState==='ready')&&
+    (!pass||d.qaMontaneState==='ready'&&d.qaLivingFlora==='ready'&&d.qaLivingFloraMiddleState==='ready'&&d.qaPassGroundActive==='true')&&
     globalThis[kind==='feature-context'?'__featureSurveyState':'__surveyState']==='ready';
   },{kind,pass:view.startsWith('pass-')},{timeout:220000});
-  await p.evaluate(async k=>{
+  await p.evaluate(async ({k,exact})=>{
    const [rd,hu]=await Promise.all([import('/'+k+'/road-surface.mjs'),import('/'+k+'/humus-floor.mjs')]);
-   const [face,meadow,descent]=await Promise.all([import('/'+k+'/headwall-photo.mjs'),import('/'+k+'/meadow-floor.mjs'),import('/'+k+'/descent-canopy.mjs')]);
-   globalThis.__surveyAssetsReady=()=>rd.roadPhotoState()==='ready'&&hu.humusState()==='ready'&&hu.__headwallHumusApplied()&&face.headwallPhotoState()==='ready'&&meadow.meadowFloorState()==='ready'&&(k==='base'||face.headwallSurveyState()===(['fallback','feature-fallback','feature-context'].includes(k)?'fallback':'ready'));
-   globalThis.__surveyDescentActive=descent.descentActive;
-  },kind);
+   const [face,meadow]=await Promise.all([import('/'+k+'/headwall-photo.mjs'),import('/'+k+'/meadow-floor.mjs')]);
+   globalThis.__surveyAssetsReady=()=>rd.roadPhotoState()==='ready'&&hu.humusState()==='ready'&&(!exact||hu.__headwallHumusApplied())&&face.headwallPhotoState()==='ready'&&meadow.meadowFloorState()==='ready'&&(k==='base'||face.headwallSurveyState()===(['fallback','feature-fallback','feature-context'].includes(k)?'fallback':'ready'));
+   if(exact)globalThis.__surveyDescentActive=(await import('/'+k+'/descent-canopy.mjs')).descentActive;
+  },{k:kind,exact});
   if(kind!=='base'){
    const enabled=await p.evaluate(async k=>(await import('/'+k+'/headwall-feature.mjs')).headwallSurveyEnabled,kind);
    assert.equal(enabled,!['feature-fallback','feature-context'].includes(kind),'feature decision must be shared before scene construction');
   }
-  await p.waitForFunction(({view,kind})=>{
+  await p.waitForFunction(({view,kind,exact})=>{
    const d=document.querySelector('#game').dataset;
-   if(!globalThis.__surveyAssetsReady()||!globalThis[kind==='feature-context'?'__featureSurveyTexturesReady':'__surveyTexturesReady']||d.qaShoreFloor!=='true')return false;
+   if(!globalThis.__surveyAssetsReady()||!globalThis[kind==='feature-context'?'__featureSurveyTexturesReady':'__surveyTexturesReady']||d.qaShoreFloor!=='true'||
+      ['shore','far-valley'].includes(view)&&!(Number(d.qaWoodlandShade)>0))return false;
+   if(!exact)return true; // All preceding readiness predicates are historical; the equality proof below is additional.
    // The first worker result can predate asynchronously loaded descent
    // casters. Wait for the actual final revision and uploaded receiver field
    // rather than assuming a wall-clock delay finishes it.
@@ -101,21 +114,24 @@ async function initializedCapture(p,kind,view,errors){
        w.applied.origin.some((x,i)=>x!==w.desired.origin[i])||w.applied.sun.some((x,i)=>x!==w.desired.sun[i]))return false;
    }
    return true;
-  },{view,kind},{timeout:200000});
+  },{view,kind,exact},{timeout:200000});
   await p.waitForTimeout(1100);await p.evaluate(k=>globalThis[k==='feature-context'?'__featureSurveySnap':'__surveySnap']=true,kind);
   await p.waitForFunction(k=>!!globalThis[k==='feature-context'?'__featureSurveyFrame':'__surveyFrame'],kind,{timeout:200000});
   const f=await p.evaluate(k=>globalThis[k==='feature-context'?'__featureSurveyFrame':'__surveyFrame'],kind);
   assert.deepEqual(errors,[]);assert.deepEqual(f.size,[W,H]);assert.equal(f.alpha,255);
   assert.equal(f.meshTris,34816);assert.ok(f.native,'native WebGL2 required');
+  assert.equal(f.groundPbr.material,'natural:forest_ground_04');assert.ok(f.groundPbr.textures.every(([width,height])=>width>0&&height>0),'actual terrain PBR textures must be decoded');
+  if(view.startsWith('pass-')){assert.equal(f.assetState.qaPassGroundActive,'true');assert.ok(f.groundPbr.meshVertices>66049,'capture the active joined-detail terrain, not transient coarse geometry');}
   const {raw,png,...meta}=f;console.log('Captured',kind,view,meta.draws,meta.tris,meta.survey,meta.hour);
   if(out){await writeFile(resolve(out,kind+'-'+view+'.png'),Buffer.from(png.split(',')[1],'base64'));await writeFile(resolve(out,kind+'-'+view+'.json'),JSON.stringify(meta,null,2));}
   return {p,meta,raw:Buffer.from(raw,'base64')};
 }
 async function capture(kind,view){
+ exactBase=kind==='base'&&exactCapture(kind,view);
  const browser=exe?await pw.chromium.launch({executablePath:exe,env:{...process.env,LD_LIBRARY_PATH:dirname(exe)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});
  try{
   const p=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1}),errors=[];
-  await p.addInitScript(()=>{
+  if(exactBase)await p.addInitScript(()=>{
    // Record the actual driver input before Three detaches/deletes shaders.
    // The identical shader source may get a fresh linked object for a
    // different ShaderMaterial ID; compare the entire source, not that ID.
@@ -248,7 +264,7 @@ try{
   if(k==='fallback'&&name==='media/headwall-survey/facets.webp'){r.statusCode=404;r.end();return;}
   let data=await readFile(path);
   if(k==='feature-context'&&name==='vendor/three.module.min.js')data=sharedThree;
-  if(name==='humus-floor.mjs'){
+  if(exactRoute(k)&&name==='humus-floor.mjs'){
    // The two real shader hooks also race the actual shoulder + shore
    // material installation. Wait for those existing, required patches,
    // THEN invoke the original humus hook with the decoded array textures.
@@ -261,7 +277,7 @@ try{
     "useHumusShader(material,...pair);__hwHumusApplied++;});";
    data="let __hwHumusApplied=0;export const __headwallHumusApplied=()=>__hwHumusApplied>0;\n"+q.replace(marker,apply);
   }
-  if(name==='woodland-shade.mjs'){
+  if(exactRoute(k)&&name==='woodland-shade.mjs'){
    // Test-server readiness/receiver byte digest. The actual production
    // shader hooks, worker, messages and numerical values remain unchanged.
    const q=String(data),marker=' return {addCasters(extra)';assert.ok(q.includes(marker));
@@ -287,7 +303,7 @@ try{
   const frames={};try{
    for(const kind of side?[side]:['base','new']){
     frames[kind]=await capture(kind,view);
-    if(kind==='base'&&!side&&['bay-east','shore'].includes(view)&&!profile)await sameProgramFallback(frames[kind],view);
+    if(kind==='base'&&exactCapture(kind,view))await sameProgramFallback(frames[kind],view);
     if(!profile)await frames[kind].browser.close();
    }
    if(!side&&view==='bay-east'&&!profile){
