@@ -61,7 +61,7 @@ const organic=`
  vec2 mn=ms.rg*2.-1.,dn=ds.rg*2.-1.;
  wmWideMicro=mix(vec2(.63*dn.x+.777*dn.y,.777*dn.x-.63*dn.y),vec2(.91*mn.x-.415*mn.y,-.415*mn.x-.91*mn.y),pockets)*.85;
 `;
-export function useHumusShader(material,a,b){
+export function useHumusShader(material,a,b,enhance){
  const prev=material.onBeforeCompile,key=material.customProgramCacheKey.call(material);
  material.onBeforeCompile=function(shader,renderer){
   prev.call(this,shader,renderer);let s=shader.fragmentShader;
@@ -72,14 +72,15 @@ export function useHumusShader(material,a,b){
   // Even the deepest needle pocket leaves at least ~0.60m of mineral verge.
   s=s.replace('smoothstep(6.7+rag,8.9+rag,d)','smoothstep(6.52+rag,7.55+rag+.21*sin(p.z*1.15+p.x*.42),d)');
   s=s.replace('uniform sampler2D wmPassApronLitter;','').replace('uniform sampler2D wmPassApronLitterNormal;','').replaceAll('texture2D(wmPassApronLitter,','wmOriginalAlbedo(').replaceAll('texture2D(wmPassApronLitterNormal,','wmOriginalNormal(');
+  if(enhance)s=enhance(s);
   shader.fragmentShader='uniform highp sampler2DArray wmHumColor,wmHumSurface;\nvec4 wmOriginalAlbedo(vec2 uv){return texture(wmHumColor,vec3(uv,0.));}\nvec4 wmOriginalNormal(vec2 uv){return texture(wmHumSurface,vec3(uv,0.));}\n'+s;
   shader.uniforms.wmHumColor={value:a};shader.uniforms.wmHumSurface={value:b};
- };material.customProgramCacheKey=()=>key+':scanned-humus-v1';material.needsUpdate=true;
+ };material.customProgramCacheKey=()=>key+':scanned-humus-v1'+(enhance?':photo-relief-v1':'');material.needsUpdate=true;
 }
-export function prepareHumus(material){
+export function prepareHumus(material,enhance){
  if(typeof document==='undefined'||typeof createImageBitmap==='undefined')return;
  if(!pending){state='loading';pending=arrays().then(pair=>{state='ready';return pair;},()=>{state='fallback';return null;});}
- pending.then(pair=>{if(pair)useHumusShader(material,...pair);});
+ pending.then(pair=>{if(pair)useHumusShader(material,...pair,enhance);});
 }
 
 // The eight authored middle-distance botanical geometries share the exact

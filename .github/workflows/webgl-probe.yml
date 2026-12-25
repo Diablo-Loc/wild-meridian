@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany]
-    # All thirty-nine jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer]
+    # All forty-one jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
     steps:
@@ -126,6 +126,9 @@ jobs:
             xvfb-run -a node tools/pass-ground-realism-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = pass-skylight ]; then
             xvfb-run -a node tools/pass-skylight-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = terrain-specializer ]; then
+            WM_TERRAIN_OUT="$RUNNER_TEMP/wm-terrain-proof" xvfb-run -a node tools/terrain-specializer-qa.mjs
+            WM_TERRAIN_FALLBACK=1 WM_TERRAIN_OUT="$RUNNER_TEMP/wm-terrain-fallback" xvfb-run -a node tools/terrain-specializer-qa.mjs pass-ground-feedback
           elif [ "$WM_BROWSER_PHASE" = woodland-botany ]; then
             prior=e31c1aa93eec11a94d4cea5c62a3c1f70584a7b4
             git fetch --no-tags --depth=1 origin "$prior"

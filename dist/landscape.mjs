@@ -40,6 +40,7 @@ const shoreFloorModule=await import('./shore-floor.mjs').catch(()=>null);
 const soilModule=await import('./descent-soil.mjs').catch(()=>null);
 const passGroundModule=await import('./pass-ground-realism.mjs').catch(()=>null);
 const humusModule=await import('./humus-floor.mjs').catch(()=>null);
+const terrainSpecializer=await import('./terrain-specializer.mjs').catch(()=>null);
 const continuousFloorModule=await import('./continuous-pass-floor.mjs').catch(()=>null);
 const boulderModule=await import('./weathered-boulders.mjs').catch(()=>null);
 const apronModule=await import('./pass-apron.mjs').catch(()=>null);
@@ -280,7 +281,10 @@ export function createLand(scene,{webgl2=scene.userData.nativeWebGL2!==false,mat
  const blades=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
  const passFloor=passUnderstoryModule?.createPassUnderstory(scene,groundSurface,groundMaterial,blades,passTrees,baseTrees,rocks,addInst)??null;
  const passField=passBiome&&meadowFloor?passBiome.passGroundField(groundSurface,trees):null;
- if(passField)passBiome.installPassFloor(groundMaterial,passField);
+ if(passField){
+  terrainSpecializer?.bakeContacts(passField,[...trees.map(rootContact),...[...rocks,...priorLedges].filter(r=>r[3]>=.55).map(stoneContact)]);
+  passBiome.installPassFloor(groundMaterial,passField);
+ }
  const westField=westernWoodland&&westStandTrees.length?westernWoodland.westCanopyField(groundSurface,[...trees,...westStandTrees]):null;
  const westPhotoField=westField&&westernFloor?westernFloor.forestFloorField(groundSurface,westField):null;
  if(westPhotoField)westernFloor.installWestForestFloor(groundMaterial,westPhotoField,{meadow:meadowFloor});
@@ -291,7 +295,7 @@ export function createLand(scene,{webgl2=scene.userData.nativeWebGL2!==false,mat
  const passApron=apronModule?.createPassApron(scene,groundSurface,passField,groundMaterial,[...rocks,...priorLedges],trees,priorShrub,woodlandBotany)??null;
  const matureSoil=matureFirModule?.installMatureForestSoil(groundMaterial,groundSurface,passField)??null;
  const organicModule=webgl2&&matureSoil&&passField&&passGroundModule&&continuousFloorModule?humusModule:null;
- if(matureSoil&&passField&&passGroundModule&&continuousFloorModule){continuousFloorModule.installContinuousPassFloor(groundMaterial);organicModule?.prepareHumus(groundMaterial);}
+ if(matureSoil&&passField&&passGroundModule&&continuousFloorModule){continuousFloorModule.installContinuousPassFloor(groundMaterial);organicModule?.prepareHumus(groundMaterial,terrainSpecializer?.enhanceHumusShader);}
  const matureLitter=matureFirModule?.createMatureLitter(scene,groundSurface,passField)??null;
  const localTufts=shorePlants?clusteredShoreTufts(shoreWalk,nearShore,groundSurface):shoreTufts(shoreWalk,nearShore);
  for(let i=0;i<4760;i++){
@@ -346,7 +350,7 @@ export function createLand(scene,{webgl2=scene.userData.nativeWebGL2!==false,mat
  const shoreFloor=shoreFloorModule?.createShoreFloor(scene,groundSurface,rocks,groundMaterial,shoreWalk)??null;
  let shoulderBlend=null,layby=null;
  const till=soilModule?.createDescentSoil(scene,groundMesh,()=>matureSoil?.state==='ready'&&!!shoulderBlend?.active,groundSurface,rocks);
- const passGround=passGroundModule?.createPassGround(scene,groundMesh,roadMesh,groundSurface,rocks,()=>matureSoil?.state==='ready'&&!!shoulderBlend?.active);
+ const passGround=passGroundModule?.createPassGround(scene,groundMesh,roadMesh,groundSurface,rocks,()=>matureSoil?.state==='ready'&&!!shoulderBlend?.active,terrainSpecializer,()=>organicModule?.humusState()==='ready');
  const livingFlora=livingFloraModule?.createLivingFlora(scene,(x,z)=>passGround?.surface(x,z,groundSurface(x,z))??groundSurface(x,z),passField,[...rocks,...priorLedges],trees,priorShrub,{habitat:organicModule?.understoryHabitat,layerBatch:organicModule?.plantBatch,botany:woodlandBotany})??null;
  // The common shoulder blends *after* the apron, always. The optional
  // module's failure leaves the already-authored apron untouched.

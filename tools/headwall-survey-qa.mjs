@@ -143,6 +143,7 @@ async function capture(kind,view){
   });
   await p.route('**/moving-sky.mjs',r=>r.abort()); // exact historical sky and reflected horizon before the optional cloud upgrade
   await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
+  await p.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
   p.on('pageerror',e=>{errors.push(e.message);console.error('native page error',e.message);});p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid/i.test(m.text()))errors.push(m.text())});
   await p.goto(url+'/'+kind+'/?qa=1&view='+view+'&graphics=balanced&worldTime=14',{waitUntil:'domcontentloaded',timeout:120000});
   return {...await initializedCapture(p,kind,view,errors),browser,errors};
@@ -271,11 +272,16 @@ try{
    // THEN invoke the original humus hook with the decoded array textures.
    // This sets a deterministic legal completion ordering in the fixture,
    // rather than rewriting or comparing a normalized GLSL string.
-   const q=String(data),marker="pending.then(pair=>{if(pair)useHumusShader(material,...pair);});";
-   assert.ok(q.includes(marker));
+   const q=String(data),legacy="pending.then(pair=>{if(pair)useHumusShader(material,...pair);});",
+    extended="pending.then(pair=>{if(pair)useHumusShader(material,...pair,enhance);});";
+   // Retain each actual release's hook arguments; the later optional
+   // specialist is independently blocked for this historical comparison.
+   const forms=[legacy,extended].filter(mark=>q.includes(mark));assert.equal(forms.length,1);
+   const marker=forms[0];assert.equal(q.split(marker).length,2);
+   const call=marker===legacy?"useHumusShader(material,...pair);":"useHumusShader(material,...pair,enhance);";
    const apply="pending.then(async pair=>{if(!pair)return;const limit=performance.now()+180000;"+
     "while(!material.customProgramCacheKey.call(material).includes(':shore-mineral-photo-v1')){if(performance.now()>limit)throw Error('Historical shore material not installed');await new Promise(r=>setTimeout(r,16));}"+
-    "useHumusShader(material,...pair);__hwHumusApplied++;});";
+    call+"__hwHumusApplied++;});";
    data="let __hwHumusApplied=0;export const __headwallHumusApplied=()=>__hwHumusApplied>0;\n"+q.replace(marker,apply);
   }
   if(exactRoute(k)&&name==='woodland-shade.mjs'){

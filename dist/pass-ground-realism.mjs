@@ -126,7 +126,7 @@ const woodSoil=`
  diffuseColor.rgb=mix(diffuseColor.rgb,washed*cavity,closeW);
  roughnessFactor=mix(roughnessFactor,mix(.985,mix(.88,.995,stoneR),gravel),closeW);
 `;
-function installMaterial(material,source,isGround,enabled){
+function installMaterial(material,source,isGround,enabled,enhance){
  const prior=material.onBeforeCompile,key=material.customProgramCacheKey.call(material);
  material.onBeforeCompile=function(shader,renderer){
   prior.call(this,shader,renderer);if(!shader.uniforms.wmShoulderPhoto)return;
@@ -156,8 +156,9 @@ function installMaterial(material,source,isGround,enabled){
    if(closeW>.001)normal=normalize(mix(normal,normalize(nonPerturbedNormal+mat3(viewMatrix)*vec3(closeN.x,0.,-closeN.y)*.85),closeW));
    #include <clearcoat_normal_fragment_begin>
   `);
+  if(enhance)shader.fragmentShader=enhance(shader.fragmentShader);
  };
- material.customProgramCacheKey=()=>key+':pass-physical-ground-1:'+Number(isGround);material.needsUpdate=true;
+ material.customProgramCacheKey=()=>key+':pass-physical-ground-1:'+Number(isGround)+(enhance?':gravel-scan-normal-v1':'');material.needsUpdate=true;
 }
 function fragments(scene,patch,rocks){
  const cap=130,geo=new T.IcosahedronGeometry(1,1),P=geo.attributes.position,N=geo.attributes.normal,C=[];
@@ -210,11 +211,27 @@ export function groundAnchorSync(scene,base,surface){
   }
  };
 }
-export function createPassGround(scene,mesh,roadMesh,ground,rocks,ready){
- const original=mesh.geometry,material=mesh.material,enabled={value:0};let active=false,patch,grit,build,failed=false,installed=false;
+export function createPassGround(scene,mesh,roadMesh,ground,rocks,ready,specializer=null,humusReady=()=>false){
+ const original=mesh.geometry,material=mesh.material,order=mesh.renderOrder,enabled={value:0};let active=false,patch,grit,build,failed=false,installed=false,split=null,attemptVersion=-1;
  const height=(x,z,base)=>{if(!active||passWeight(x,z)<.001)return base;const r=roadSection(x,z),y=patch.at(x,z);return r.ad<=r.edge?r.height:Number.isFinite(y)?y:base;};
  const syncAnchors=groundAnchorSync(scene,ground,height);
- function off(){if(active){mesh.geometry=original;grit?.hide();active=false;}enabled.value=0;}
+ function off(){if(active){mesh.geometry=original;mesh.material=material;mesh.renderOrder=order;grit?.hide();active=false;}enabled.value=0;}
+ function checkSplit(){
+  if(!specializer||!humusReady()||!active)return;
+  // Only try the once-built geometry when material dependencies have
+  // actually changed. Never repartition for a camera move or an LOD change.
+  if(!split&&attemptVersion!==material.version){
+   attemptVersion=material.version;split=specializer.createTerrainSplit(patch.joined,material);
+  }
+  if(!split)return;
+  split.sync();
+  if(mesh.geometry!==split.geo){
+   mesh.geometry=split.geo;mesh.material=split.materials;
+   // Three sorts opaque groups by material ID. Keep all three terrain
+   // draws adjacent at the original place immediately after the sky.
+   mesh.renderOrder=-10;
+  }
+ }
  return {get active(){return active;},get triangles(){return active?patch.triangles-2*patch.cells+(grit?.count??0)*80:0;},get pebbleCount(){return grit?.count??0;},
   surface:height,sync(){syncAnchors(active);},
   footing(x,z,old){
@@ -228,7 +245,7 @@ export function createPassGround(scene,mesh,roadMesh,ground,rocks,ready){
      build??=buildPass(original,region);const until=performance.now()+4;
      let v;for(let i=0;i<4;i++){v=build.next();if(v.done||performance.now()>until)break;}if(!v.done)return;patch=v.value;
     }
-    if(!installed){installMaterial(material,material,true,enabled);installMaterial(roadMesh.material,material,false,enabled);installed=true;}
+    if(!installed){installMaterial(material,material,true,enabled,specializer?.enhanceGravelShader);installMaterial(roadMesh.material,material,false,enabled,specializer?.enhanceGravelShader);installed=true;}
     if(!active){
      if(!patch.joined){
       const G=new T.BufferGeometry(),len=original.attributes.position.count;
@@ -239,7 +256,7 @@ export function createPassGround(scene,mesh,roadMesh,ground,rocks,ready){
      }
      mesh.geometry=patch.joined;enabled.value=1;active=true;
     }
-    grit??=fragments(scene,patch,rocks);grit.update(x,z);
+    checkSplit();grit??=fragments(scene,patch,rocks);grit.update(x,z);
    }catch{off();failed=true;}
   }
  };

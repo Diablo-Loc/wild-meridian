@@ -28,6 +28,7 @@ try{
  for(const view of views.length?views:['pass-ground-feedback','pass-feedback','drive']){
   const page=await browser.newPage({viewport:{width:Number(process.env.WM_GROUND_WIDTH)||864,height:Number(process.env.WM_GROUND_HEIGHT)||486},deviceScaleFactor:1});
   await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
+  await page.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
   await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
   await page.route('**/living-flora.mjs',r=>r.abort());
   // Isolate the historical feature; real source-baked middle LOD is covered

@@ -77,6 +77,7 @@ try{
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  const block=route=>route.abort();
  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
+ await page.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
  await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/pass-understory.mjs',block);
  await page.route('**/near-root-flare.mjs',block);
