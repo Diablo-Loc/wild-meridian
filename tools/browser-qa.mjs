@@ -515,7 +515,7 @@ try {
    assert.ok(src.includes(mark));
    await route.fulfill({response:res,body:src.replace(mark,'raw')});
   };
-  await page.route('**/world.mjs',withoutWestContour);
+  await page.route('**/world-core.mjs',withoutWestContour);
   await capture('bay-west');
   const syntheticWest=await readWestSlope();
   let reliefCells=0;
@@ -526,7 +526,7 @@ try {
   }
   console.log('Same-pose west contour:',reliefCells,'changed relief cells across',reliefRows.size,'rows');
   assert.ok(reliefCells>=100&&reliefRows.size>=5,'new relief does not visibly reshape the west view');
-  await page.unroute('**/world.mjs',withoutWestContour);
+  await page.unroute('**/world-core.mjs',withoutWestContour);
 
   const legacyTerrain=async route=>{
    const res=await route.fetch();
