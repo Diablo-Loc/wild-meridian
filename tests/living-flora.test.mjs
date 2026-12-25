@@ -60,3 +60,24 @@ test('transient optional flora LOD failure preserves all old high plants and ret
  layer.update(x,z);await settle();layer.update(x,z);assert.equal(layer.state,'ready');assert.equal(layer.middleState,'fallback');assert.ok(layer.count>1000&&layer.middleCount===0);const count=layer.count,faces=layer.triangles;assert.equal(calls,8);
  now=1000;layer.update(x,z);assert.equal(calls,8);now=2000;fail=false;layer.update(x,z);await settle();layer.update(x,z);assert.equal(calls,16);assert.equal(layer.middleState,'ready');assert.equal(layer.count,count);assert.ok(layer.triangles<faces-230000);
 });
+// The screenshot oracle must match the loading history, not just the final
+// ready labels. Temporary all-near residents seed the existing hysteresis;
+// the same stored roots can legitimately occupy different LOD tiers when
+// the middle models become ready before the first populated near frame.
+test('ready labels alone do not identify the settled botanical LOD cohort',async()=>{
+ const snapshot=async nearFirst=>{
+  const scene=new T.Scene();let release;const hold=new Promise(r=>release=r);
+  const layer=createLivingFlora(scene,terrain,field,[],[],[],{loadLod:true,loadTexture:async()=>new T.Texture(),fetchFn:async u=>{if(u.pathname.endsWith('/living-flora-lod/grass0.bin'))await hold;return new Response(await readFile(u));}});
+  const wait=async pred=>{for(let i=0;i<500&&!pred();i++)await new Promise(r=>setTimeout(r,2));assert.ok(pred());};
+  layer.update(x,z);await wait(()=>layer.state==='ready'&&layer.middleState==='loading');
+  if(nearFirst){layer.update(x,z);assert.ok(layer.count>1000&&layer.middleCount===0);}
+  release();await wait(()=>layer.middleState==='ready');layer.update(x,z);
+  const roots=[],m=new T.Matrix4(),v=new T.Vector3();for(const o of scene.children)for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);roots.push(v.setFromMatrixPosition(m).toArray().join('/'));}
+  return {roots:roots.sort(),count:layer.count,middle:layer.middleCount,tris:layer.triangles,state:layer.state,midState:layer.middleState};
+ };
+ const fast=await snapshot(false),near=await snapshot(true);
+ assert.deepEqual(fast.roots,near.roots,'same actual rooted plant transforms');
+ assert.equal(fast.state,near.state);assert.equal(fast.midState,near.midState);
+ assert.ok(near.tris>fast.tris&&near.middle<fast.middle,'near-first history retains the boundary cohort, even though both are ready');
+ console.log('Botanical LOD loading history:',{count:fast.count,middleFirst:[fast.middle,fast.tris],nearFirst:[near.middle,near.tris]});
+});

@@ -8,18 +8,28 @@ import {resolve,dirname,extname,sep} from 'node:path';
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
+import {stagePassFlora,textureProfileProbe,settleTextureProfile} from './settled-pass-flora.mjs';
 const base=resolve(process.env.WM_BOTANY_BASE??'../wm-v53-understory-base/dist'),root=resolve('dist'),out=resolve(process.env.WM_BOTANY_OUT??'woodland-botany-proof'),pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright'),bin=process.env.WM_CHROMIUM,W=Number(process.env.WM_BOTANY_WIDTH)||960,H=Math.round(W*9/16);
 assert.equal(execFileSync('git',['-C',dirname(base),'rev-parse','HEAD:dist'],{encoding:'utf8'}).trim(),'a888325e05c263c5de8948dc96736c385fd8afd3','exact v52 production terrain, foliage and moving sky oracle');
 assert.equal(execFileSync('git',['-C',dirname(base),'rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim(),'c0c761d33e00f85daffede9dae855f46c0f4e26b','exact delivered v52 source tree');
 const tick=1000/Number(execFileSync('getconf',['CLK_TCK'],{encoding:'utf8'}));
 async function cpu(){const ids=(await readdir('/proc')).filter(n=>/^\d+$/.test(n)),m=new Map();await Promise.all(ids.map(async id=>{try{const s=await readFile('/proc/'+id+'/stat','utf8'),a=s.slice(s.lastIndexOf(')')+2).split(' ');m.set(+id,{p:+a[1],t:+a[11]+ +a[12]});}catch{}})); const f=new Set([process.pid]);for(let i=0;i<12;i++){let n=f.size;for(const [id,v]of m)if(f.has(v.p))f.add(id);if(f.size===n)break;}return [...f].reduce((t,id)=>t+(m.get(id)?.t??0),0)*tick;}
 const pose=`
+${textureProfileProbe}
 window.__probe=(hide='',shot=true,inventory=false)=>{
  const gl=render.getContext(),tmp=new Uint8Array(4),draws=[],old=[];
  if(inventory)scene.traverse(o=>{if(o.isMesh){const prev=o.onBeforeRender;old.push([o,prev]);o.onBeforeRender=function(r,s,c,g,mat,group){const idx=g.index?.count??g.attributes.position.count,range=g.drawRange;const count=Math.max(0,Math.min(idx,range.count,group?.count??Infinity));if(c===cam)draws.push({name:o.name,visible:o.visible,count:o.isInstancedMesh?o.count:1,tris:count/3*(o.count??1),vertices:g.attributes.position.count,material:mat.name||mat.type,side:mat.side,alpha:mat.alphaTest,trans:mat.transparent});prev.call(this,r,s,c,g,mat,group);};}});
- gl.finish();const begin=performance.now();render.render(scene,cam);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,tmp);gl.finish();const ms=performance.now()-begin;
+ // Witness the actual sampler rather than trusting the texture object's
+ // CPU property. It is the last atlas draw in this settled opaque pass.
+ let middleSampler=null;const mid=inventory?scene.children.find(o=>o.name==='Living plant middle LOD botanical atlas'&&o.visible&&o.count>0):null,drawInstanced=gl.drawElementsInstanced;
+ if(mid)gl.drawElementsInstanced=function(...args){const props=render.properties.get(mid.material),program=props.currentProgram?.program;if(program&&program===gl.getParameter(gl.CURRENT_PROGRAM)){
+  const unit=gl.getUniform(program,gl.getUniformLocation(program,'map')),saved=gl.getParameter(gl.ACTIVE_TEXTURE);gl.activeTexture(gl.TEXTURE0+unit);const ext=gl.getExtension('EXT_texture_filter_anisotropic');
+  middleSampler={bound:render.properties.get(mid.material.map).__webglTexture===gl.getParameter(gl.TEXTURE_BINDING_2D),anisotropy:ext?gl.getTexParameter(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT):1,samples:gl.getParameter(gl.SAMPLES),coverage:gl.isEnabled(gl.SAMPLE_ALPHA_TO_COVERAGE)};gl.activeTexture(saved);}
+  return drawInstanced.apply(gl,args);
+ };
+ gl.finish();const begin=performance.now();render.render(scene,cam);if(mid)gl.drawElementsInstanced=drawInstanced;gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,tmp);gl.finish();const ms=performance.now()-begin;
  for(const [o,prev]of old)o.onBeforeRender=prev;
- const x=render.info.render;return {ms,draw:x.calls,tris:x.triangles,pose:cam.position.toArray(),quat:cam.quaternion.toArray(),hour,clock:worldClock(),alpha:tmp[3],links:window.__links,renderer:(()=>{const e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'WebGL2';})(),size:[canvas.width,canvas.height],data:{...game.dataset},...(inventory?{draws}:{}),png:shot?canvas.toDataURL('image/png'):null};
+ const x=render.info.render;return {ms,textureProfile:window.__wmTextureProfile(),middleSampler,draw:x.calls,tris:x.triangles,pose:cam.position.toArray(),quat:cam.quaternion.toArray(),hour,clock:worldClock(),alpha:tmp[3],links:window.__links,renderer:(()=>{const e=gl.getExtension('WEBGL_debug_renderer_info');return e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'WebGL2';})(),size:[canvas.width,canvas.height],data:{...game.dataset},...(inventory?{draws}:{}),png:shot?canvas.toDataURL('image/png'):null};
 };
 window.__scene=scene;window.__stats=stats;
 window.__botanyMotion=t=>stats.updateLivingFlora(cam.position.x,cam.position.z,t,1);
@@ -48,14 +58,14 @@ const server=createServer(async(req,res)=>{try{const q=new URL(req.url,'http://l
 await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=bin?await pw.chromium.launch({headless:true,executablePath:bin,env:{...process.env,LD_LIBRARY_PATH:dirname(bin)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});
 const errors=[],url='http://127.0.0.1:'+server.address().port;
-async function pageFor(kind,view,high=false){const p=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});await p.route('**/terrain-specializer.mjs',r=>r.abort());p.on('pageerror',e=>{errors.push(e.message);console.error('page',e.message)});p.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid|too many/i.test(m.text())){errors.push(m.text().slice(0,1000));console.error('console',m.text().slice(0,1000));}});await p.addInitScript(()=>{const old=WebGL2RenderingContext.prototype.linkProgram;window.__links=0;WebGL2RenderingContext.prototype.linkProgram=function(pr){window.__links++;return old.call(this,pr);};});p.botanyRequests=[];p.on('request',r=>{if(r.url().includes('/media/woodland-botany/'))p.botanyRequests.push(r.url());});await p.goto(url+'/'+kind+'/?qa=1&view='+view+'&graphics='+(high?'high':'balanced')+'&worldTime=14&floraTime=14',{waitUntil:'domcontentloaded',timeout:120000});return p;}
-async function ready(p,v,kind){const pass=v.startsWith('pass-')||v==='cloud-study';await p.waitForFunction(({pass})=>{const d=document.querySelector('#game')?.dataset;return d?.drawn==='webgl'&&d.qaPassSky==='ready'&&d.qaBoughs==='ready'&&d.qaFarBoughs==='ready'&&d.qaShoulderBlend==='true'&&d.qaWestStandState==='ready'&&(!pass||d.qaLivingFlora==='ready'&&d.qaLivingFloraMiddleState==='ready'&&d.qaMontaneState==='ready'&&d.qaPassGroundActive==='true')},{pass},{timeout:150000});
+async function pageFor(kind,view,high=false){const p=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1});await p.route('**/terrain-specializer.mjs',r=>r.abort());p.on('pageerror',e=>{errors.push(e.message);console.error('page',e.message)});p.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid|too many/i.test(m.text())){errors.push(m.text().slice(0,1000));console.error('console',m.text().slice(0,1000));}});await p.addInitScript(()=>{const old=WebGL2RenderingContext.prototype.linkProgram;window.__links=0;WebGL2RenderingContext.prototype.linkProgram=function(pr){window.__links++;return old.call(this,pr);};});p.settleFlora=view.startsWith('pass-')?await stagePassFlora(p):null;p.botanyRequests=[];p.botanyMissing=[];p.on('response',r=>{if((r.url().includes('/media/woodland-botany/')||r.url().endsWith('/woodland-botany.mjs'))&&r.status()===404)p.botanyMissing.push(r.url());});p.on('request',r=>{if(r.url().includes('/media/woodland-botany/'))p.botanyRequests.push(r.url());});await p.goto(url+'/'+kind+'/?qa=1&view='+view+'&graphics='+(high?'high':'balanced')+'&worldTime=14&floraTime=14',{waitUntil:'domcontentloaded',timeout:120000});return p;}
+async function ready(p,v,kind){if(p.settleFlora){p.floraWitness=await p.settleFlora();console.log('real flora load sequence',kind,v,p.floraWitness);}const pass=v.startsWith('pass-')||v==='cloud-study';await p.waitForFunction(({pass})=>{const d=document.querySelector('#game')?.dataset;return d?.drawn==='webgl'&&d.qaPassSky==='ready'&&d.qaBoughs==='ready'&&d.qaFarBoughs==='ready'&&d.qaShoulderBlend==='true'&&d.qaWestStandState==='ready'&&(!pass||d.qaLivingFlora==='ready'&&d.qaLivingFloraMiddleState==='ready'&&+d.qaLivingFloraMiddleCount>0&&d.qaRealFirState==='ready'&&d.qaRealFirMiddleState==='ready'&&d.qaMatureSoilState==='ready'&&d.qaFringeState==='ready'&&d.qaMontaneState==='ready'&&d.qaPassGroundActive==='true')},{pass},{timeout:150000});
  await p.evaluate(async()=>{const base=location.pathname;const [r,h,a,m]=await Promise.all(['road-surface.mjs','humus-floor.mjs','pass-apron.mjs','meadow-floor.mjs'].map(n=>import(base+n)));window.__assets=()=>r.roadPhotoState()==='ready'&&h.humusState()==='ready'&&a.apronPhotoState()==='ready'&&m.meadowFloorState()==='ready';});await p.waitForFunction(()=>window.__assets(),null,{timeout:90000});
  if(kind==='new'&&pass){await p.waitForFunction(async()=>{const m=await import(location.pathname+'woodland-botany.mjs');return m.botanyState()==='ready'&&window.__scene.children.filter(o=>o.userData?.woodlandBotany).length===3;},null,{timeout:120000});}
  if(kind==='fallback-asset'&&pass)await p.waitForFunction(async()=>{const m=await import(location.pathname+'woodland-botany.mjs');return m.botanyState()==='fallback'&&window.__scene.children.every(o=>!o.userData?.woodlandBotany);},null,{timeout:120000});
- if(v==='pass-293')await p.waitForFunction(()=>+document.querySelector('#game').dataset.qaWoodlandShade>0,null,{timeout:120000});await p.waitForTimeout(500);
+ if(v==='pass-293')await p.waitForFunction(()=>+document.querySelector('#game').dataset.qaWoodlandShade>0,null,{timeout:120000});p.textureWitness=await settleTextureProfile(p);console.log('settled real texture profile',kind,v,p.textureWitness);
  await p.evaluate(()=>{window.__readyFrame=false;window.__shot=true;});await p.waitForFunction(()=>window.__readyFrame,null,{timeout:120000});await p.evaluate(()=>{window.__paused=true;});await p.waitForFunction(()=>window.__stopped,null,{timeout:120000});}
-async function grab(p,label,hide='',shot=true,inv=false){const start=await cpu(),f=await p.evaluate(([h,s,i])=>window.__probe(h,s,i),[hide,shot,inv]),end=await cpu();f.cpuMS=end-start;if(shot){await writeFile(resolve(out,label+'.png'),Buffer.from(f.png.split(',')[1],'base64'));delete f.png;await writeFile(resolve(out,label+'.json'),JSON.stringify(f,null,2));}return f;}
+async function grab(p,label,hide='',shot=true,inv=false){const start=await cpu(),f=await p.evaluate(([h,s,i])=>window.__probe(h,s,i),[hide,shot,inv]),end=await cpu();f.cpuMS=end-start;f.floraWitness=p.floraWitness;f.textureWitness=p.textureWitness;if(shot){await writeFile(resolve(out,label+'.png'),Buffer.from(f.png.split(',')[1],'base64'));delete f.png;await writeFile(resolve(out,label+'.json'),JSON.stringify(f,null,2));}return f;}
 async function pixels(p,a,b,rect=null){
  const files=await Promise.all([a,b].map(async n=>'data:image/png;base64,'+(await readFile(resolve(out,n+'.png'))).toString('base64')));
  return p.evaluate(async({files,rect})=>{
@@ -75,13 +85,15 @@ try{for(const item of views){
   if(fallback&&!pass)continue;
   console.log('loading',label,kind);const p=pages[kind]=await pageFor(kind,view,high);await ready(p,view,kind);const f=refs[kind]=await grab(p,kind+'-'+label,'',true,true);
   console.log(kind,label,f.draw,f.tris,'flora',f.data.qaLivingFloraTriangles,f.data.qaLivingFloraTypes,f.renderer);
-  assert.equal(f.alpha,255);if(high){assert.equal(f.data.qaGraphics,'1.5');assert.equal(f.data.qaLocalShadow,'true');}assert.ok(f.draw>20&&f.tris>200000); // the exact v52 star view intentionally draws only 40 batches
+  assert.equal(f.alpha,255);assert.equal(f.textureProfile.pending.length,0,'all rendered textures retain settled graphics profile');assert.ok(f.textureProfile.sky.ready,'actual sky/water and light probe remain fully faded in');if(pass){assert.ok(f.middleSampler?.bound,'real middle plant atlas texture bound');assert.equal(f.middleSampler.anisotropy,f.textureProfile.expected,'actual GPU sampler uses settled profile');}if(high){assert.equal(f.data.qaGraphics,'1.5');assert.equal(f.data.qaLocalShadow,'true');}assert.ok(f.draw>20&&f.tris>200000); // the exact v52 star view intentionally draws only 40 batches
   if(kind==='new'&&pass){
    const co=await p.evaluate(()=>window.__botanyContacts());await writeFile(resolve(out,'contact-'+label+'.json'),JSON.stringify(co,null,2));
    assert.equal(co.rows.filter(r=>r.newField).length,3,'three replaced pre-existing pass batches');
    assert.ok(co.rows.every(r=>r.opaque&&r.alpha>=.24&&r.boundMap),'real cutout materials bound and depth writing');assert.ok(co.minRoad>5.48,'actual visible model vertices stay outside pavement');assert.ok(co.maxRootError<.10,'walking-near roots follow active detail terrain');assert.ok(co.nearRoots>0);if(high)assert.ok(co.rows.every(r=>r.shadow||r.name.startsWith('Pass forest grass')),'existing High receivers preserved');
    assert.ok(co.rows.some(r=>r.name.startsWith('Living understory ')&&r.count>3&&r.maxHeight-r.minHeight>.03),'actual mixed rooted source models vary in size');
   }
+  if(kind==='fallback')assert.ok(p.botanyMissing.some(u=>u.endsWith('/woodland-botany.mjs')),'actual missing botanical module request returned HTTP 404');
+  if(kind==='fallback-asset')assert.ok(p.botanyMissing.some(u=>u.endsWith('/media/woodland-botany/weed-color.webp')),'actual missing botanical photo request returned HTTP 404');
   if(!pass&&kind==='new')assert.equal(p.botanyRequests.length,0,'no botanical media outside pass');
  }
  const a=refs.base;
@@ -100,7 +112,7 @@ try{for(const item of views){
     await p.evaluate(()=>window.__botanyMotion(14));
    }
   }else{
-   assert.equal(a.draw,b.draw);assert.equal(a.tris,b.tris);assert.ok(diff.ratio<.001&&diff.mean<.5,'same native scene without botanical upgrade (allow only minute independent-raster rounding, never meaningful scene changes)');
+   assert.equal(a.draw,b.draw);assert.equal(a.tris,b.tris);for(const k of ['qaLivingFloraCount','qaLivingFloraMiddleCount','qaLivingFloraTriangles','qaLivingFloraTypes'])assert.equal(a.data[k],b.data[k],k+' exact fallback counts');assert.ok(diff.ratio<.001&&diff.mean<.5,'same native scene without botanical upgrade (allow only minute independent-raster rounding, never meaningful scene changes)');
   }
  }
  if(timing.includes(label)&&pages.new){
