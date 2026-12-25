@@ -1,19 +1,22 @@
+import {headwallSurveyEnabled} from './headwall-feature.mjs';
+const legacy=headwallSurveyEnabled?null:await import('./headwall-photo-legacy.mjs');
 import * as T from './vendor/three.module.min.js';
 import {dolomiteColorWeight,smooth} from './world.mjs';
 
 // Only exposed eastern headwall facets. No footprint can cross the lake
 // or road. The authored limestone albedo stays underneath this variation.
 export function headwallPhotoWeight(x,y,z,slope,exposure=dolomiteColorWeight(x,y,z,slope)){
+ if(!headwallSurveyEnabled)return legacy.headwallPhotoWeight(x,y,z,slope,exposure);
  return smooth(.055,.58,exposure)*smooth(95,180,y)*(.34+.66*smooth(.26,1.18,slope));
 }
-export const headwallPhotoScales=Object.freeze({fracture:[42,37]});
-const neutral=new T.DataTexture(new Uint8Array([128,128,128,128]),1,1,T.RGBAFormat);
-neutral.needsUpdate=true;
+export const headwallPhotoScales=headwallSurveyEnabled?Object.freeze({fracture:[42,37]}):legacy.headwallPhotoScales;
+const neutral=headwallSurveyEnabled?new T.DataTexture(new Uint8Array([128,128,128,128]),1,1,T.RGBAFormat):null;
+if(neutral)neutral.needsUpdate=true;
 const packed={value:neutral},ready={value:0},surveyReady={value:0};
 let state=typeof document==='undefined'?'fallback':'idle';
-export const headwallPhotoState=()=>state;
+export const headwallPhotoState=()=>headwallSurveyEnabled?state:legacy.headwallPhotoState();
 let surveyState=typeof document==='undefined'?'fallback':'idle';
-export const headwallSurveyState=()=>surveyState;
+export const headwallSurveyState=()=>headwallSurveyEnabled?surveyState:'fallback';
 function loadSurvey(){
  if(surveyState!=='idle')return;surveyState='loading';
  new T.TextureLoader().load(new URL('./media/headwall-survey/facets.webp',import.meta.url).href,tex=>{
@@ -31,10 +34,12 @@ function load(){
   if(!surveyReady.value)packed.value=tex;ready.value=1;state='ready';
  },undefined,()=>{state='fallback';});
 }
-export function photoFactor(a,b){
+export function photoFactor(a,b,c){
+ if(!headwallSurveyEnabled)return legacy.photoFactor(a,b,c);
  return Math.max(.67,Math.min(1.32,1+.56*(a-.5)+.92*(b-.5)));
 }
 export function applyHeadwallPhoto(material){
+ if(!headwallSurveyEnabled)return legacy.applyHeadwallPhoto(material);
  load();loadSurvey();
  const before=material.onBeforeCompile,key=material.customProgramCacheKey.call(material);
  material.onBeforeCompile=function(shader,renderer){

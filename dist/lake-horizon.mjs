@@ -1,3 +1,5 @@
+import {headwallSurveyEnabled} from './headwall-feature.mjs';
+const legacy=headwallSurveyEnabled?null:await import('./lake-horizon-legacy.mjs');
 import {groundX,groundZ,gridCell,gridSegments} from './ground-grid.mjs';
 import {HALF,WATER,terrain,clamp,mix} from './world.mjs';
 
@@ -7,6 +9,7 @@ const TAU=Math.PI*2, SCALE=.88;
 // slope is monotonic along each linear triangle segment, so only its edge
 // crossings can be extrema. Used only by offline horizon baking/tests.
 export function scarpRayDistances(x,z,dx,dz){
+ if(!headwallSurveyEnabled)return [];
  let lo=42,hi=3450;
  for(const [v,d,m,M] of [[x,dx,1090,2220],[z,dz,-1470,730]]){
   if(Math.abs(d)<1e-10){if(v<m||v>M)return [];}
@@ -30,6 +33,7 @@ export function scarpRayDistances(x,z,dx,dz){
  return all;
 }
 export function horizonRay(x,z,angle){
+ if(!headwallSurveyEnabled)return legacy.horizonRay(x,z,angle);
  const dx=Math.sin(angle),dz=-Math.cos(angle);
  let hor=0,distance=3250;
  for(let d=42;d<3450;d+=24+d*.095){
@@ -46,6 +50,7 @@ export function horizonRay(x,z,angle){
 }
 
 export function makeLakeHorizon(){
+ if(!headwallSurveyEnabled)return legacy.makeLakeHorizon();
  const {x,z,w,h,nx,nz,angles}=lakeHorizonGrid;
  const bytes=new Uint8Array(angles*nx*nz*4);
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)for(let a=0;a<angles;a++){
@@ -210,6 +215,7 @@ const packedHorizon =
 ;
 
 export function loadLakeHorizon(){
+ if(!headwallSurveyEnabled)return legacy.loadLakeHorizon();
  if(typeof atob!=='function')return makeLakeHorizon();
  const {nx,nz,angles}=lakeHorizonGrid, count=nx*nz*angles;
  const rg=atob(packedHorizon);

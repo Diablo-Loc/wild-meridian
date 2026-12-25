@@ -1,3 +1,4 @@
+import {headwallSurveyEnabled} from './headwall-feature.mjs';
 // Surveyed, non-traversable cirque outside the authored playable valley. This is
 // real 3-D relief with world-position parallax, not a skyline/skybox image.
 import * as T from './vendor/three.module.min.js';
@@ -54,10 +55,11 @@ export function addSurveyRidges(scene){
  return m;
 }
 import {skyline} from './media/survey-massif/reflection.mjs';
+const legacySkyline=headwallSurveyEnabled?null:(await import('./media/survey-massif/reflection-legacy.mjs')).skyline;
 // Same GPU lookup, count and precision as the old terrain-only skyline.
 // The prebuilt two-channel byte stream includes near-terrain occlusion.
 export function surveyedLakeHorizon(base){
- const s=atob(skyline);if(s.length*2!==base.length)return base;
+ const s=atob(headwallSurveyEnabled?skyline:legacySkyline);if(s.length*2!==base.length)return base;
  for(let i=0;i<s.length/2;i++){base[4*i]=s.charCodeAt(2*i);base[4*i+1]=s.charCodeAt(2*i+1);}
  return base;
 }

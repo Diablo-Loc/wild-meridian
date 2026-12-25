@@ -78,6 +78,7 @@ try{
  }
  const newCamera=await import(pathToFileURL(resolve(root,'visual-check.mjs')).href),oldCamera=baseline?await import(pathToFileURL(resolve(baseline,'visual-check.mjs')).href):null;
  // Test-only camera at ground level beside the road; same pose for both runtimes.
+ await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
  await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/visual-check.mjs',async route=>{
   const response=await route.fetch(),body=await response.text();

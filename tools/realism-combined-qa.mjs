@@ -33,6 +33,7 @@ try{
   console.log('Loading real scene',view,kind,t);const p=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1}),errors=[];
   // Reproduce the v45 rendering/performance milestone. New mixed species are
   // checked against exact v45 at all forest poses in montane-stand-qa.
+  await p.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
   await p.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
   await p.route('**/humus-floor.mjs',r=>r.abort());
   await p.route('**/montane-stand.mjs',route=>route.abort());

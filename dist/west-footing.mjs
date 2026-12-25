@@ -1,5 +1,5 @@
 import {contourBounds} from './west-contour.mjs';
-import {roadX,smooth} from './world.mjs';
+import {roadX,smooth} from './world-core.mjs';
 
 // Sample the same two triangles as the rendered rectangular ground cell.
 // The grid is dense beside the lake and coarser far from the road.

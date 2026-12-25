@@ -1,4 +1,4 @@
-import {smooth,WATER,roadX,roadHeight} from './world.mjs';
+import {smooth,WATER,roadX,roadHeight} from './world-core.mjs';
 
 // One shared bounded world-space receiving field. No render-to-shadow-map pass,
 // extra meshes, or per-fragment loop over the thousands of existing trees.

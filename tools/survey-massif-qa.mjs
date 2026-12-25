@@ -80,7 +80,7 @@ async function capture(kind,view){
   },{kind,pass:view.startsWith('pass-')},{timeout:150000});
   await p.evaluate(async k=>{
    const [rd,hu]=await Promise.all([import('/'+k+'/road-surface.mjs'),import('/'+k+'/humus-floor.mjs')]);
-   const face=await import('/'+k+'/headwall-photo.mjs');globalThis.__surveyAssetsReady=()=>rd.roadPhotoState()==='ready'&&hu.humusState()==='ready'&&(!face.headwallSurveyState||face.headwallSurveyState()==='ready');
+   globalThis.__surveyAssetsReady=()=>rd.roadPhotoState()==='ready'&&hu.humusState()==='ready';
   },kind);
   await p.waitForFunction(()=>globalThis.__surveyAssetsReady(),undefined,{timeout:60000});
   await p.waitForTimeout(1100);await p.evaluate(()=>globalThis.__surveySnap=true);
@@ -95,11 +95,8 @@ async function capture(kind,view){
 }
 function compare(a,b,view){
  const A=a.meta,B=b.meta;
- for(const k of ['camera','rot','hour','mode','first','ground','size','renderer'])assert.deepEqual(A[k],B[k],k);
- assert.equal(A.meshTris-B.meshTris,6016,'preserve the exact outer scenery triangle reduction');
- // The independent surveyed inner headwall now changes some exposed east
- // rock/plant instances. Preserve the outer mesh budget and total budget.
- assert.ok(B.tris<=A.tris+1000);assert.ok(B.draws<=A.draws+2);
+ for(const k of ['camera','rot','hour','mode','first','ground','draws','size','renderer'])assert.deepEqual(A[k],B[k],k);
+ assert.equal(A.tris-B.tris,6016,'only outer scenery triangle budget may change');
  let upper=0,lower=0,all=0;
  // gl.readPixels starts at the BOTTOM row.
  for(let i=0;i<a.raw.length;i+=4){
@@ -131,6 +128,7 @@ try{
  server=createServer(async(q,r)=>{try{
   const [,k,...parts]=new URL(q.url,'http://localhost').pathname.split('/');assert.ok(['base','new','fallback'].includes(k));
   const name=parts.join('/')||'index.html',dir=k==='base'?resolve(temp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));
+  if(name==='headwall-survey.mjs'){r.statusCode=404;r.end();return;} // isolate later optional inner mountains
   if(k==='fallback'&&name==='survey-massif.mjs'){r.statusCode=404;r.end();return;}
   let data=await readFile(path);
   if(same&&k==='new'&&name==='landscape.mjs'){
@@ -175,13 +173,9 @@ try{
    }
    if(!side&&view==='bay-east'&&!profile){
     frames.fallback=await capture('fallback',view);
-    // The inner bedrock is now independently surveyed. Falling back must
-    // restore the old OUTER triangles, not remove the newer inner rock.
-    assert.deepEqual(frames.fallback.meta.camera,frames.base.meta.camera);assert.equal(frames.fallback.meta.meshTris,40832);
-    assert.equal(frames.fallback.meta.tris-frames.new.meta.tris,6016);
-    let lower=0;for(let i=0;i<W*H*.18*4;i+=4)if(Math.max(...[0,1,2].map(k=>Math.abs(frames.fallback.raw[i+k]-frames.new.raw[i+k])))>3)lower++;
-    assert.ok(lower<750);assert.notDeepEqual(frames.fallback.raw,frames.new.raw);
-    console.log('Missing outer survey restores v48 outer geometry while preserving the independent inner relief and foreground');
+    assert.deepEqual(frames.fallback.raw,frames.base.raw,'missing optional survey must restore the exact v48 frame, including water');
+    assert.deepEqual(frames.fallback.meta.camera,frames.base.meta.camera);assert.equal(frames.fallback.meta.tris,frames.base.meta.tris);
+    console.log('Missing survey module restores exact immutable v48 native 960x540 RGBA and triangle count');
    }
    if(!side){const metrics=compare(frames.base,frames.new,view);if(out)await writeFile(resolve(out,'delta-'+view+'.json'),JSON.stringify(metrics));if(profile)await time(frames.base,frames.new,view);}
   }finally{for(const f of Object.values(frames))await f.browser.close();}

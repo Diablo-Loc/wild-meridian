@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {fb,headwallGully,noise,smooth} from './world.mjs';
-import {scarpInfluence,surveyHeight} from './headwall-survey.mjs';
+import {scarpInfluence,surveyHeight,headwallSurveyEnabled} from './headwall-feature.mjs';
 
 const scree=new T.Color(0x838369),stone=new T.Color(0xa69179);
 const exposed=new T.Color(0xcab194),darkSeam=new T.Color(0x625649);
@@ -58,5 +58,5 @@ export function applyHeadwallAlbedo(base,x,y,z,slope,weight,erodedHeadwall=true)
   measuredStone.multiplyScalar(.91+.16*patch+.045*cap-.065*shale);
   worn.lerp(measuredStone,m);
  }
- return base.lerp(worn,Math.min(.95,weight*(1.20+.42*apron)+m*.18));
+ return base.lerp(worn,headwallSurveyEnabled?Math.min(.95,weight*(1.20+.42*apron)+m*.18):Math.min(.92,weight*(1.20+.42*apron)));
 }

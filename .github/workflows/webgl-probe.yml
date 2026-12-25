@@ -129,6 +129,7 @@ jobs:
           elif [ "$WM_BROWSER_PHASE" = frame-pacing ]; then
             xvfb-run -a node tools/frame-pacing-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = headwall-survey ]; then
+            xvfb-run -a node tools/headwall-worker-qa.mjs
             node --expose-gc tools/headwall-structure-qa.mjs
             xvfb-run -a node tools/headwall-survey-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = survey-massif ]; then

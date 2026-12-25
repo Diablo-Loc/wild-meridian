@@ -25,6 +25,7 @@ try{
  const views=process.argv.slice(2);
  for(const view of views.length?views:['bay-footpath','till-runnel','pass-feedback']){
   const page=await browser.newPage({viewport:{width:Number(process.env.WM_SOIL_WIDTH)||864,height:Number(process.env.WM_SOIL_HEIGHT)||486},deviceScaleFactor:1});
+  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
   await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
   await page.route('**/montane-stand.mjs',r=>r.abort());
   await page.route('**/descent-canopy.mjs',r=>r.abort());

@@ -1,5 +1,5 @@
 import {focusAxis} from './ground-grid.mjs';
-import {scarpInfluence,scarpFootingWeight,createLocalScarpSurface} from './headwall-survey.mjs';
+import {scarpInfluence,scarpFootingWeight,createLocalScarpSurface} from './headwall-feature.mjs';
 import {createMeadowCarpet} from './meadow-carpet.mjs';
 import {meadowFloorWeight,applyMeadowFloor} from './meadow-floor.mjs';
 import {wetMeadow,wetMeadowCover,willowGeometry,wetMarginVisible,installWetMarginLOD} from './wet-meadow.mjs';

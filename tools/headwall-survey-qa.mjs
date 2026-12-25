@@ -63,8 +63,12 @@ async function capture(kind,view){
   },{kind,pass:view.startsWith('pass-')},{timeout:220000});
   await p.evaluate(async k=>{
    const [rd,hu]=await Promise.all([import('/'+k+'/road-surface.mjs'),import('/'+k+'/humus-floor.mjs')]);
-   const [face,meadow]=await Promise.all([import('/'+k+'/headwall-photo.mjs'),import('/'+k+'/meadow-floor.mjs')]);globalThis.__surveyAssetsReady=()=>rd.roadPhotoState()==='ready'&&hu.humusState()==='ready'&&face.headwallPhotoState()==='ready'&&meadow.meadowFloorState()==='ready'&&(k==='base'||face.headwallSurveyState()===(k==='fallback'?'fallback':'ready'));
+   const [face,meadow]=await Promise.all([import('/'+k+'/headwall-photo.mjs'),import('/'+k+'/meadow-floor.mjs')]);globalThis.__surveyAssetsReady=()=>rd.roadPhotoState()==='ready'&&hu.humusState()==='ready'&&face.headwallPhotoState()==='ready'&&meadow.meadowFloorState()==='ready'&&(k==='base'||face.headwallSurveyState()===(k==='fallback'||k==='feature-fallback'?'fallback':'ready'));
   },kind);
+  if(kind!=='base'){
+   const enabled=await p.evaluate(async k=>(await import('/'+k+'/headwall-feature.mjs')).headwallSurveyEnabled,kind);
+   assert.equal(enabled,kind!=='feature-fallback','feature decision must be shared before scene construction');
+  }
   await p.waitForFunction(view=>{
    const d=document.querySelector('#game').dataset;
    return globalThis.__surveyAssetsReady()&&globalThis.__surveyTexturesReady&&d.qaShoreFloor==='true'&&
@@ -117,8 +121,9 @@ try{
  temp=await mkdtemp(resolve(tmpdir(),'wm-headwall-'));execFileSync('tar',['-xf','-','-C',temp],{input:execFileSync('git',['archive',base,'dist'],{maxBuffer:32*1024*1024})});
  if(out)await mkdir(out,{recursive:true});
  server=createServer(async(q,r)=>{try{
-  const [,k,...parts]=new URL(q.url,'http://localhost').pathname.split('/');assert.ok(['base','new','fallback'].includes(k));
+  const [,k,...parts]=new URL(q.url,'http://localhost').pathname.split('/');assert.ok(['base','new','fallback','feature-fallback'].includes(k));
   const name=parts.join('/')||'index.html',dir=k==='base'?resolve(temp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));
+  if(k==='feature-fallback'&&name==='headwall-survey.mjs'){r.statusCode=404;r.end();return;}
   if(k==='fallback'&&name==='media/headwall-survey/facets.webp'){r.statusCode=404;r.end();return;}
   let data=await readFile(path);
   if(name==='game.mjs'){let s=String(data);assert.equal(s.split('render.render(scene,cam)').length,2);assert.ok(s.includes('function frame(ts){requestAnimationFrame(frame);'));data=s.replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(globalThis.__surveyPaused)return;requestAnimationFrame(frame);').replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('valleyAir.install(scene);','valleyAir.install(scene);globalThis.__surveyAir=valleyAir;').replace('render.render(scene,cam)',instrument);}
@@ -129,6 +134,14 @@ try{
   const frames={};try{
    for(const kind of side?[side]:['base','new']){
     frames[kind]=await capture(kind,view);if(!profile)await frames[kind].browser.close();
+   }
+   if(!side&&['bay-east','shore'].includes(view)&&!profile){
+    frames['feature-fallback']=await capture('feature-fallback',view);
+    const f=frames['feature-fallback'],b=frames.base;
+    for(const k of ['camera','rot','hour','mode','first','ground','size','renderer','meshTris','tris','draws','alpha'])assert.deepEqual(f.meta[k],b.meta[k],k);
+    assert.deepEqual(f.raw,b.raw,'missing production headwall module must restore exact v50 native RGBA including both reflected horizons');
+    console.log('Missing headwall module restores exact immutable v50 native frame, ' + view);
+    await f.browser.close();
    }
    if(!side&&view==='bay-east'&&!profile){
     frames.fallback=await capture('fallback',view);
