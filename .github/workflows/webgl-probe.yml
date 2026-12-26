@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone]
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries]
     # All named jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
@@ -126,6 +126,25 @@ jobs:
             xvfb-run -a node tools/pass-ground-realism-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = pass-skylight ]; then
             xvfb-run -a node tools/pass-skylight-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = alpine-sward ]; then
+            prior=e3dab16038dec2c12c0ab232a147d23bf6bdb258
+            git fetch --no-tags --depth=1 origin "$prior"
+            test "$(git rev-parse "$prior:dist")" = "1e6e65c5ba6ded37da07749feb11d314cff89b72"
+            export WM_SWARD_WIDTH=640 WM_SWARD_OUT="$RUNNER_TEMP/wm-sward-proof"
+            WM_SWARD_CAP=16 WM_SWARD_DEPTH=1 WM_SWARD_PAIRED=1 WM_SWARD_CULL=1 xvfb-run -a node tools/sward-qa.mjs user114 user003 user080 meadowwalk verge114 pass-293 bay-east
+            WM_SWARD_CAP=32 WM_SWARD_DEPTH=1 WM_SWARD_PAIRED=1 xvfb-run -a node tools/sward-qa.mjs user114 user003 user080 meadowwalk pass-293
+          elif [ "$WM_BROWSER_PHASE" = sward-boundaries ]; then
+            prior=e3dab16038dec2c12c0ab232a147d23bf6bdb258
+            git fetch --no-tags --depth=1 origin "$prior"
+            test "$(git rev-parse "$prior:dist")" = "1e6e65c5ba6ded37da07749feb11d314cff89b72"
+            export WM_SWARD_WIDTH=512 WM_SWARD_OUT="$RUNNER_TEMP/wm-sward-boundaries"
+            for case in module404 asset404 worker404 workerfault driver deferred; do
+              WM_SWARD_CAP=16 WM_SWARD_MODE="$case" WM_SWARD_DEPTH=1 xvfb-run -a node tools/sward-qa.mjs user114
+            done
+            WM_SWARD_CAP=32 WM_SWARD_MODE=driver xvfb-run -a node tools/sward-qa.mjs user114
+            WM_SWARD_LIVE=after-start xvfb-run -a node tools/east-vehicle-combined-qa.mjs --literal-only --start-only
+            WM_SWARD_LIVE=held xvfb-run -a node tools/east-vehicle-combined-qa.mjs --literal-only
+            WM_SWARD_LIVE=worker404 xvfb-run -a node tools/east-vehicle-combined-qa.mjs --literal-only --start-only
           elif [ "$WM_BROWSER_PHASE" = massif-stone ]; then
             prior=328f69951a4abe255301674a3d79eed06128e9e8
             git fetch --no-tags --depth=1 origin "$prior"
@@ -144,7 +163,7 @@ jobs:
             WM_GROWTH_CAP=16 WM_GROWTH_FALLBACK=photo xvfb-run -a node tools/old-growth-qa.mjs pass-bole-pine
           elif [ "$WM_BROWSER_PHASE" = east-apron ]; then
             WM_EAST_WIDTH=720 WM_EAST_DEPTH=1 WM_EAST_OUT="$RUNNER_TEMP/wm-east-apron-proof" xvfb-run -a node tools/east-apron-qa.mjs
-            WM_COMBINED_OUT="$RUNNER_TEMP/wm-east-combined-live" xvfb-run -a node tools/east-vehicle-combined-qa.mjs --literal-only
+            WM_SWARD_LIVE=1 WM_COMBINED_OUT="$RUNNER_TEMP/wm-east-combined-live" xvfb-run -a node tools/east-vehicle-combined-qa.mjs --literal-only
           elif [ "$WM_BROWSER_PHASE" = vehicle-hero ]; then
             WM_VEHICLE_OUT="$RUNNER_TEMP/wm-vehicle-proof" xvfb-run -a node tools/vehicle-hero-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = terrain-compatibility ]; then

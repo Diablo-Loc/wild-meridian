@@ -254,7 +254,11 @@ export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,so
   }
   if(oldRoad)roadMesh.material=roadSafe;
  }
- function recover(why){if(mode==='full'){mode='compatible';reason=why;apply();request();return true;}if(mode==='compatible'&&compact){compactFailed=true;compact=compactTill=null;mode='photo-base';reason=why;apply();return true;}if(mode==='compatible'||mode==='photo-base'){reason=why;emergency();return true;}return false;}
+ // A rejected optional array/shader must restore the original working
+ // district before reducing the whole terrain profile. Retain prior art
+ // until real linked materials succeed; a retry of untouched v59 is safe.
+ function restoreDistrict(){if(!eastArt?.rollback?.())return false;prepared.clear();return true;}
+ function recover(why){if(restoreDistrict())return true;if(mode==='full'){mode='compatible';reason=why;apply();request();return true;}if(mode==='compatible'&&compact){compactFailed=true;compact=compactTill=null;mode='photo-base';reason=why;apply();return true;}if(mode==='compatible'||mode==='photo-base'){reason=why;emergency();return true;}return false;}
  if(mode!=='full'){apply();request();}
  function inspect(m){
   const p=renderer.properties.get(m).currentProgram?.program;if(!p)return null;
@@ -270,8 +274,8 @@ export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,so
   if(mode==='compatible'&&!compact&&!compactFailed&&scans){
    const m=installCompactMaterial(fresh(),uniform);m.name='Terrain / compatible real scans';eastArt?.install(m,'compact');applyAir(m);
    const till=installCompactMaterial(fresh(),uniform,true);till.name='Terrain / compatible till scans';eastArt?.install(till,'compact-till');applyAir(till);
-   try{if(stage(m,groundMesh,cam)){compact=m;compactTill=till;apply();}else{m.dispose();till.dispose();compactFailed=true;mode='photo-base';reason='Shader ảnh đất không liên kết';apply();}}
-   catch{m.dispose();till.dispose();compactFailed=true;mode='photo-base';reason='Không biên dịch được ảnh đất';apply();}
+   try{if(stage(m,groundMesh,cam)||(restoreDistrict()&&stage(m,groundMesh,cam))){compact=m;compactTill=till;apply();}else{m.dispose();till.dispose();compactFailed=true;mode='photo-base';reason='Shader ảnh đất không liên kết';apply();}}
+   catch{m.dispose();till.dispose();if(!restoreDistrict()){compactFailed=true;mode='photo-base';reason='Không biên dịch được ảnh đất';}apply();}
   }
   if(compactTill)for(const mesh of tills.keys())if(mesh.visible&&mesh.material===compactTill&&!prepared.has(mesh)){prepared.add(mesh);try{if(!stage(compactTill,mesh,cam))recover('Shader nền bờ hồ không liên kết');}catch{recover('Không biên dịch được nền bờ hồ');}}
  }
@@ -281,6 +285,7 @@ export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,so
    if(!mesh.visible)continue;
    for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
     const r=inspect(m);if(r&&!r.within){
+     if(restoreDistrict())return; // all old programs rebind on next native frame
      if(mode==='full'){recover(r.error||'Shader nền vượt giới hạn texture');break;}
      if(compact||!baseEmergency)recover(r.error||'Shader nền không liên kết');
     }

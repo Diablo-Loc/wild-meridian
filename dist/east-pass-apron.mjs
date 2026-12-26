@@ -113,8 +113,23 @@ export function eastApronField(ground,roots,rocks){
 export function makeEastApronArt(field){
  const tex=new T.DataTexture(field.rgba,W,H,T.RGBAFormat);
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
- const b={value:new T.Vector4(...field.bounds)},fieldUniform={value:tex};
+ const b={value:new T.Vector4(...field.bounds)},fieldUniform={value:tex},targets=new Set();let swardShader='',revert=null;
+ function tag(m){
+  // Subsequent older compositors may capture the current custom cache-key
+  // string. Material defines also participate in Three's real program key.
+  // Never let a sampler2D program survive a switch to sampler2DArray.
+  if(swardShader){m.defines??={};m.defines.WM_EAST_SWARD_ARRAY=1;}
+  else if(m.defines)delete m.defines.WM_EAST_SWARD_ARRAY;
+ }
+ function upgrade(v,code,notice){
+  fieldUniform.value=v;swardShader=code;revert=notice;for(const m of targets){tag(m);m.needsUpdate=true;}
+ }
+ function rollback(){if(!swardShader)return false;
+  const failed=fieldUniform.value;fieldUniform.value=tex;swardShader='';for(const m of targets){tag(m);m.needsUpdate=true;}
+  revert?.();revert=null;failed.dispose();return true;
+ }
  function install(mat,mode='full'){
+  targets.add(mat);tag(mat);
   const old=mat.onBeforeCompile,key=mat.customProgramCacheKey.call(mat);
   mat.onBeforeCompile=function(s,r){
    old.call(this,s,r);s.uniforms.wmEastApron=fieldUniform;s.uniforms.wmEastApronBounds=b;
@@ -127,7 +142,7 @@ export function makeEastApronArt(field){
     full?`
     if(wmMeadowReady>.1){grassRGB=texture2D(wmMeadowColor,uvT).rgb*vec3(.63,.88,.51);if(wmEastNear)grassN=texture2D(wmMeadowNormal,uvT).xy*2.-1.;}
     if(wmFirSoilReady>.5){soilRGB=texture2D(wmFirEarthColor,uvD).rgb*vec3(1.04,.96,.78);if(wmEastNear)soilN=texture2D(wmFirEarthNormal,uvD).xy*2.-1.;}`:'';
-   const body=`
+   const body=swardShader||`
     vec2 ep=vWmEastApron,eu=(ep-wmEastApronBounds.xy)/wmEastApronBounds.zw;
     float wmEastMix=0.;vec2 wmEastN=vec2(0.);
     if(all(greaterThan(eu,vec2(0.)))&&all(lessThan(eu,vec2(1.)))){
@@ -160,12 +175,12 @@ export function makeEastApronArt(field){
    // Generic terrain only: the specialized western and close gravel
    // programs remove this entire insertion, retaining their old shaders.
    const target=!compact&&s.fragmentShader.includes('vec2 wmWideMicro=vec2(0.);')?'vec2 wmWideMicro=vec2(0.);':'#include <normal_fragment_begin>';
-   s.fragmentShader='uniform sampler2D wmEastApron;uniform vec4 wmEastApronBounds;varying vec2 vWmEastApron;\n'+s.fragmentShader.replace(target,body+target)
+   s.fragmentShader=(swardShader?'uniform highp sampler2DArray wmEastApron;':'uniform sampler2D wmEastApron;')+'uniform vec4 wmEastApronBounds;varying vec2 vWmEastApron;\n'+s.fragmentShader.replace(target,body+(swardShader?'\n':'')+target)
     .replace('#include <clearcoat_normal_fragment_begin>','if(wmEastMix>.001)normal=normalize(mix(normal,normalize(nonPerturbedNormal+mat3(viewMatrix)*vec3(wmEastN.x,0.,-wmEastN.y)*.76),wmEastMix));\n#include <clearcoat_normal_fragment_begin>');
   };
-  mat.customProgramCacheKey=()=>key+':east-apron-cc0-v1:'+mode;mat.needsUpdate=true;
+  mat.customProgramCacheKey=()=>key+':east-apron-cc0-v1:'+mode+(swardShader?':surveyed-sward-v1':'');mat.needsUpdate=true;
  }
- return {install};
+ return {install,field,upgrade,rollback};
 }
 export function roadsideDistricts(rows,size=384){
  const groups=new Map();
@@ -220,5 +235,5 @@ export function createEastApronPlanting(scene,plan,addInst,botany){
   plantState='ready';
  });
  const meshes=[...treeMeshes,...trunks,...plantMeshes.map(([,m])=>m)];
- return {get treeState(){return treeState;},get plantState(){return plantState;},get triangles(){return meshes.filter(m=>m.visible).reduce((n,m)=>n+m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3,0);}};
+ return {get settledMeshes(){return treeState==='ready'&&plantState==='ready'?meshes:null;},get treeState(){return treeState;},get plantState(){return plantState;},get triangles(){return meshes.filter(m=>m.visible).reduce((n,m)=>n+m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3,0);}};
 }

@@ -52,6 +52,7 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  const errors=[],missing=[];
  async function start(source='',localMode=mode){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
  await p.bringToFront();
+ await p.route('**/alpine-sward.mjs',r=>r.fulfill({status:404,body:'not found'})); // isolate v59 vs v58; live sward/controls tested separately
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|invalid_operation|too many|context lost/i.test(m.text()))errors.push(m.text().slice(0,2800));});
  if(cap===16)await p.addInitScript(()=>{let old=WebGL2RenderingContext.prototype.getParameter;WebGL2RenderingContext.prototype.getParameter=function(n){if(n===this.MAX_TEXTURE_IMAGE_UNITS)return 16;if(n===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return old.call(this,n);};});
  if(localMode==='module404'||localMode==='asset404')await p.route(localMode==='module404'?'**/massif-stone.mjs':'**/massif-stone/seekofel.webp',r=>{missing.push(r.request().url().split('/').at(-1));return r.fulfill({status:404,body:'resource not found'});});
