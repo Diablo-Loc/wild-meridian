@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth]
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone]
     # All named jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
@@ -126,6 +126,16 @@ jobs:
             xvfb-run -a node tools/pass-ground-realism-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = pass-skylight ]; then
             xvfb-run -a node tools/pass-skylight-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = massif-stone ]; then
+            prior=328f69951a4abe255301674a3d79eed06128e9e8
+            git fetch --no-tags --depth=1 origin "$prior"
+            test "$(git rev-parse "$prior^{tree}")" = "ad9f7b8a4dda7faf3350f8e896905995a0210db0"
+            node tools/massif-placement-proof.mjs
+            export WM_STONE_WIDTH=640 WM_STONE_OUT="$RUNNER_TEMP/wm-massif-proof"
+            WM_STONE_CAP=16 WM_STONE_DEPTH=1 WM_STONE_PAIRED=1 xvfb-run -a node tools/massif-stone-qa.mjs user003 user114 user080 pass-ground-feedback bay-north bay-east bay-west pass-293 shore stars
+            WM_STONE_CAP=32 WM_STONE_DEPTH=1 xvfb-run -a node tools/massif-stone-qa.mjs user003 user114 user080 east-foot far-valley
+            WM_STONE_CAP=16 WM_STONE_MODE=module404 xvfb-run -a node tools/massif-stone-qa.mjs user003
+            WM_STONE_CAP=16 WM_STONE_MODE=asset404 xvfb-run -a node tools/massif-stone-qa.mjs user003
           elif [ "$WM_BROWSER_PHASE" = old-growth ]; then
             xvfb-run -a node tools/old-growth-loading-qa.mjs
             WM_GROWTH_CAP=16 xvfb-run -a node tools/old-growth-qa.mjs pass-bole-pine pass-293 pass-feedback pass-ground-feedback

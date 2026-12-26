@@ -57,7 +57,10 @@ test('broad rock seating uses the rotated surface footprint, not just its center
  assert.equal(seatBroadRock(stone,v,()=>WATER),y);
 });
 
-test('the actual rendered landscape seats previously suspended rocks and keeps authored shoreline stones',()=>{
+test('the actual rendered landscape seats previously suspended rocks and keeps authored shoreline stones',async t=>{
+ const {openV58Terrain}=await import('../tools/massif-legacy-fixture.mjs');
+ const legacy=await openV58Terrain();t.after(legacy.close);
+ const {terrain,lakeWalk,scarpFootingWeight,createLand}=legacy;
  const scene=new T.Scene(),{groundSurface,rockCount,shoreRockCount,surveyHiddenRockCount}=createLand(scene);
  const matrix=new T.Matrix4(),point=new T.Vector3(),origin=new T.Vector3();
  const path=lakeWalk(),author=coastalStones(path),near=new Map(author.map(p=>[p[0].toFixed(3)+','+p[2].toFixed(3),p]));

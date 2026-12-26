@@ -7,7 +7,11 @@ import {terrain as legacyTerrain,WATER,LAKE_WALK_Z,mix,smooth,noise,fb,roadX} fr
 import {shapeScarp,createSurveyFooting,scarpInfluence,headwallSurveyEnabled} from './headwall-feature.mjs';
 export {legacyTerrain};
 const analyticTerrain=(x,z)=>shapeScarp(x,z,legacyTerrain(x,z));
-export const terrain=headwallSurveyEnabled?createSurveyFooting(analyticTerrain):legacyTerrain;
+const stone=headwallSurveyEnabled?await import('./massif-stone.mjs').catch(()=>null):null;
+const originalTerrain=headwallSurveyEnabled?createSurveyFooting(analyticTerrain):legacyTerrain;
+export const terrain=stone?stone.makeSpurSurface(originalTerrain):originalTerrain;
+export const massifFaciesEnabled=Boolean(stone);
+export const beforeSpur=originalTerrain,priorSpurSurface=terrain.priorAt??(()=>undefined),shiftedSpur=terrain.movedAt??(()=>false);
 export function dolomiteColorWeight(x,y,z,slope){
  const east=smooth(940,1075,x)*smooth(-1490,-1260,z)*(1-smooth(415,650,z));
  const seam=(y+z*.045+10*noise(x/160,z/210))/49;

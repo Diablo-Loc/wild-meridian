@@ -27,7 +27,7 @@ try{
   const page=await browser.newPage({viewport:{width:Number(process.env.WM_SOIL_WIDTH)||864,height:Number(process.env.WM_SOIL_HEIGHT)||486},deviceScaleFactor:1});
   await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
   await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
-  await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort());await page.route('**/old-growth.mjs',r=>r.abort()); // isolate the later optional terrain programs
+  await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort());await page.route('**/old-growth.mjs',r=>r.abort());await page.route('**/massif-stone.mjs',r=>r.abort()); // isolate the later optional terrain programs
   await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
   await page.route('**/montane-stand.mjs',r=>r.abort());
   await page.route('**/descent-canopy.mjs',r=>r.abort());

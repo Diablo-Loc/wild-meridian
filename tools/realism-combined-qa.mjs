@@ -35,7 +35,7 @@ try{
   // checked against exact v45 at all forest poses in montane-stand-qa.
   await p.route('**/moving-sky.mjs',r=>r.abort()); // original photographed sky for this pinned historical comparison
   await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
-  await p.route('**/terrain-specializer.mjs',r=>r.abort());await p.route('**/east-pass-apron.mjs',r=>r.abort());await p.route('**/old-growth.mjs',r=>r.abort()); // isolate the later optional terrain programs
+  await p.route('**/terrain-specializer.mjs',r=>r.abort());await p.route('**/east-pass-apron.mjs',r=>r.abort());await p.route('**/old-growth.mjs',r=>r.abort());await p.route('**/massif-stone.mjs',r=>r.abort()); // isolate the later optional terrain programs
   await p.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
   await p.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
   await p.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry

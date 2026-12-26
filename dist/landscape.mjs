@@ -19,7 +19,7 @@ import {fernGeometry,gradeNorthVerge,northVerge} from './north-verge.mjs';
 import {triangleSurface} from './west-footing.mjs';
 import {westSlopeWeights,westSlopePalette} from './west-slope.mjs';
 import {descentMeadowWeights,gradeDescentMeadow,descentTussocks} from './descent-meadow.mjs';
-import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,legacyTerrain,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk,dolomiteColorWeight} from './world.mjs';
+import * as T from './vendor/three.module.min.js';import {HALF,WATER,terrain,legacyTerrain,beforeSpur,priorSpurSurface,shiftedSpur,roadX,fb,noise,seedRand,clamp,smooth,stops,lakeWalk,dolomiteColorWeight} from './world.mjs';
 import {addRoad,roadGroundGrader} from './road.mjs';
 import {buildRoadFurniture} from './road-furniture.mjs';
 import {surface} from './materials.mjs';
@@ -169,7 +169,7 @@ export function createLand(scene,{renderer=scene.userData.nativeRenderer??null,w
  }
  const shoreWalk=lakeWalk(), nearShore=coastalStones(shoreWalk);
  for(let i=0;i<2700;i++){
-  const x=(rand()*2-1)*2000,z=(rand()*2-1)*2000,y=terrain(x,z);
+  const x=(rand()*2-1)*2000,z=(rand()*2-1)*2000,y=beforeSpur(x,z);
   if(y<WATER-1||Math.abs(x-roadX(z))<8)continue;
   const r=(.7+rand()**2*8)*(y<WATER+7?1.38:1),turn=rand()*6.28,sy=r*(.45+.52*rand()),tint=.68+.4*rand();
   if(!rockClearance(x,z,r,shoreWalk))continue;
@@ -181,7 +181,7 @@ export function createLand(scene,{renderer=scene.userData.nativeRenderer??null,w
  // changes. Otherwise rejecting a tree consumes fewer random values and
  // moves thousands of unrelated later trees. Re-seat only changed geology.
  const oldScarpSurface=createLocalScarpSurface(legacyTerrain);
- const plantingSurface=(x,z)=>oldScarpSurface(x,z)??groundSurface(x,z);
+ const plantingSurface=(x,z)=>oldScarpSurface(x,z)??priorSpurSurface(x,z)??groundSurface(x,z);
  const drainage=pavementFinish?.createDrainage(scene,groundSurface)??null;
  if(descentErratics)rocks=rocks.map(shapeDescentErratic);
  const stoneGeometries=Array.from({length:3},(_,i)=>stoneGeometry(i));
@@ -191,7 +191,7 @@ export function createLand(scene,{renderer=scene.userData.nativeRenderer??null,w
  if(groundedBoulders){
   for(let i=0;i<rocks.length;i++){
    const rock=rocks[i],positions=(shapeRegion(rock,i)?boulderGeometries:stoneGeometries)[i%3].attributes.position.array;
-   rock[1]=seatBroadRock(rock,positions,groundSurface);
+   rock[1]=seatBroadRock(rock,positions,groundSurface,shiftedSpur(rock[0],rock[2])?0:.25);
   }
  }
  rocks.push(...nearShore);
@@ -219,9 +219,9 @@ export function createLand(scene,{renderer=scene.userData.nativeRenderer??null,w
  // exposed rock bare. Original arrays/indices elsewhere remain immutable.
  const seatTrees=(arr)=>{
   for(let j=arr.length-1;j>=0;j--){
-   const t=arr[j],x=t[0],z=t[2];if(!scarpFootingWeight(x,z))continue;
+   const t=arr[j],x=t[0],z=t[2];const spur=shiftedSpur(x,z);if(!scarpFootingWeight(x,z)&&!spur)continue;
    const y=groundSurface(x,z),s=Math.hypot(groundSurface(x+4,z)-y,groundSurface(x,z+4)-y)/4;
-   if(exposedHeadwall(x,y,z,s)){arr.splice(j,1);continue;}
+   if(exposedHeadwall(x,y,z,s)||(spur&&(s>1.48||y>(easternWoodland?.eastTreeline(x,z)??285)+13))){arr.splice(j,1);continue;}
    const embed=Math.max(-.45,Math.min(-.015,t[1]-plantingSurface(x,z)));
    t[1]=y+embed;
   }

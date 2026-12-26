@@ -46,7 +46,7 @@ export function stoneGeometry(variant=0) {
 // Lower suspended broad-land boulders using their rotated mesh footprint.
 // Already-seated stones keep their original height. Intersect the bank a
 // little so that a single touching vertex cannot read as a floating heel.
-export function seatBroadRock(rock,positions,drawnHeight) {
+export function seatBroadRock(rock,positions,drawnHeight,airLimit=.25) {
  const [x,y,z,width,turn,height]=rock;
  const center=drawnHeight(x,z);
  if(center===undefined||center<=WATER+.18)return y;
@@ -57,7 +57,7 @@ export function seatBroadRock(rock,positions,drawnHeight) {
   const h=drawnHeight(x+c*a+s*b,z-s*a+c*b);
   if(h===undefined)return y;
   clearance=Math.min(clearance,y+height*positions[i+1]-h);
-  if(clearance<=.25)return y;
+  if(clearance<=airLimit)return y;
  }
  const overlap=Math.min(.44,Math.max(.06,height*.19));
  return y-clearance-overlap;

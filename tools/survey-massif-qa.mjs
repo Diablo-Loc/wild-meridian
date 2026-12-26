@@ -72,7 +72,7 @@ async function capture(kind,view){
   const p=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1}),errors=[];
   await p.route('**/moving-sky.mjs',r=>r.abort()); // exact historical sky and reflected horizon before the optional cloud upgrade
   await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
-  await p.route('**/terrain-specializer.mjs',r=>r.abort());await p.route('**/east-pass-apron.mjs',r=>r.abort());await p.route('**/old-growth.mjs',r=>r.abort()); // isolate the later optional terrain programs
+  await p.route('**/terrain-specializer.mjs',r=>r.abort());await p.route('**/east-pass-apron.mjs',r=>r.abort());await p.route('**/old-growth.mjs',r=>r.abort());await p.route('**/massif-stone.mjs',r=>r.abort()); // isolate the later optional terrain programs
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid/i.test(m.text()))errors.push(m.text())});
   await p.goto(url+'/'+kind+'/?qa=1&view='+view+'&graphics=balanced&worldTime=14',{waitUntil:'domcontentloaded',timeout:120000});
   await p.waitForFunction(({kind,pass})=>{

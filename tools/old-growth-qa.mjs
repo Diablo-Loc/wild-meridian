@@ -105,6 +105,7 @@ for(const spec of process.argv.slice(2).length?process.argv.slice(2):['pass-bole
   const high=quality==='high',pass=view.startsWith('pass-')||view==='cloud-study',p=await browser.newPage({viewport:{width:high?640:960,height:high?360:540},deviceScaleFactor:1}),errors=[],requests=[],settleFlora=pass?await stagePassFlora(p):null;
   if(process.env.WM_GROWTH_CAP==='16')await p.addInitScript(()=>{const proto=WebGL2RenderingContext.prototype,orig=proto.getParameter;proto.getParameter=function(v){const r=orig.call(this,v);if(v===this.MAX_TEXTURE_IMAGE_UNITS)return 16;if(v===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return r;};});
   const orderedRoad=fallback&&pass&&process.env.WM_GROWTH_CAP==='16'?await stageRoadOrder(p):null;
+  await p.route('**/massif-stone.mjs',r=>r.abort()); // isolate v58 tree contract against its real v57 predecessor
   if(kind==='fallback')await p.route(fallback==='photo'?'**/media/old-growth/fir-bark.webp':'**/old-growth.mjs',r=>r.fulfill({status:404,body:'not found'}));
   p.on('pageerror',e=>{errors.push(e.message);console.log('page',e.message);});p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid|too many/i.test(m.text())){errors.push(m.text().slice(0,1600));console.log('console',errors.at(-1));}});
   p.on('request',r=>{if(/old-growth|woodland-shadow-worker/.test(r.url()))requests.push(r.url().split('/').at(-1));});

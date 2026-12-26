@@ -5,7 +5,7 @@ let server,tmp,url;const resident=new Map();
 async function pageFor(kind,view,high,auto=false){let browser;try{browser=bin?await pw.chromium.launch({executablePath:bin,env:{...process.env,LD_LIBRARY_PATH:dirname(bin)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});const p=await browser.newPage({viewport:{width:high?640:W,height:high?360:H},deviceScaleFactor:1}),errors=[];
 await p.route('**/moving-sky.mjs',r=>r.abort()); // original photographed sky for this pinned historical comparison
 await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
-await p.route('**/terrain-specializer.mjs',r=>r.abort());await p.route('**/east-pass-apron.mjs',r=>r.abort());await p.route('**/old-growth.mjs',r=>r.abort()); // isolate the later optional terrain programs
+await p.route('**/terrain-specializer.mjs',r=>r.abort());await p.route('**/east-pass-apron.mjs',r=>r.abort());await p.route('**/old-growth.mjs',r=>r.abort());await p.route('**/massif-stone.mjs',r=>r.abort()); // isolate the later optional terrain programs
 await p.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
 await p.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
 await p.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry

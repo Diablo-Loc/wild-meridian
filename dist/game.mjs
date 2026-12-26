@@ -71,10 +71,11 @@ const forestStatusText={idle:'chưa tải tại vị trí này',loading:'đang t
 function showGraphicsInfo(){
  if(!render)return;const device=qualityControl?.state.hardware==='hardware'?'GPU':qualityControl?.state.hardware==='software'?'Kết xuất phần mềm':'WebGL';const scale=autoQuality?`Tự động · ${Math.round(quality*100)}% độ phân giải`:quality===1.5?'Chi tiết cao · bóng gần':quality<1?'Tiết kiệm':'Cân bằng';
  const d=stats?.terrainDiagnostics?.(),api=render.capabilities.isWebGL2?'WebGL2':'WebGL1',profile=d?.mode==='full'?'nền đầy đủ':d?.mode==='compatible'?'nền tương thích':'nền ảnh dự phòng';
+ const mountain=scene?.getObjectByName('Alpine ridges'),mountainState=mountain?.userData.massifStone??'v58';
  const sceneBuild=document.documentElement.dataset.sceneBuild??'không rõ',forestState=stats?.matureForestState??'disabled';lastForestStatus=forestState;
- $('renderInfo').textContent=`Cảnh: Rừng trưởng thành (${sceneBuild}) · Cây: ${forestStatusText[forestState]??forestState} · Three.js · ${api} · ${device} · ${scale} · ${profile}`+(d?` · ${d.fragmentUnits} texture · shader nền ${d.build}`:'');
+ $('renderInfo').textContent=`Cảnh: Rừng trưởng thành (${sceneBuild}) · Cây: ${forestStatusText[forestState]??forestState} · Núi: ${mountainState==='ready'?'vách Braies r1':mountainState==='survey'?'địa hình khảo sát':'vật liệu gốc'} · Three.js · ${api} · ${device} · ${scale} · ${profile}`+(d?` · ${d.fragmentUnits} texture · shader nền ${d.build}`:'');
  const el=$('terrainDiag');if(el&&d){
-  const a=mode==='drive'?car:p;el.textContent=JSON.stringify({...d,sceneBuild,terrainShaderBuild:d.build,matureForestState:forestState,htmlBuild:document.documentElement.dataset.build,assets:stats.terrainStatus?.(),position:{x:+a.x.toFixed(2),z:+a.z.toFixed(2),yaw:Math.round(freeYaw*180/Math.PI)%360,hour:+hour.toFixed(2)},scale:quality,auto:autoQuality},null,2);
+  const a=mode==='drive'?car:p;el.textContent=JSON.stringify({...d,sceneBuild,massifBuild:mountainState,terrainShaderBuild:d.build,matureForestState:forestState,htmlBuild:document.documentElement.dataset.build,assets:stats.terrainStatus?.(),position:{x:+a.x.toFixed(2),z:+a.z.toFixed(2),yaw:Math.round(freeYaw*180/Math.PI)%360,hour:+hour.toFixed(2)},scale:quality,auto:autoQuality},null,2);
  }
 }
 $('copyDiag')?.addEventListener('click',async()=>{showGraphicsInfo();const t=$('terrainDiag')?.textContent||'';try{await navigator.clipboard.writeText(t);$('copyDiag').textContent='Đã sao chép';}catch{const s=getSelection(),r=document.createRange();r.selectNodeContents($('terrainDiag'));s.removeAllRanges();s.addRange(r);$('copyDiag').textContent='Nhấn Ctrl+C';}});

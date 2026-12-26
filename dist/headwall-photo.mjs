@@ -1,4 +1,5 @@
 import {headwallSurveyEnabled} from './headwall-feature.mjs';
+const stone=await import('./massif-stone.mjs').catch(()=>null),stoneMode={value:0};
 const legacy=headwallSurveyEnabled?null:await import('./headwall-photo-legacy.mjs');
 import * as T from './vendor/three.module.min.js';
 import {dolomiteColorWeight,smooth} from './world.mjs';
@@ -22,6 +23,7 @@ function loadSurvey(){
  new T.TextureLoader().load(new URL('./media/headwall-survey/facets.webp',import.meta.url).href,tex=>{
   tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;
   tex.colorSpace=T.NoColorSpace;tex.anisotropy=2;tex.needsUpdate=true;packed.value=tex;surveyReady.value=1;surveyState='ready';
+  stone?.stoneMaps().then(pair=>{if(pair){packed.value=pair.near;stoneMode.value=1;}});
  },undefined,()=>{surveyState='fallback';});
 }
 function load(){
@@ -98,7 +100,8 @@ export function applyHeadwallPhoto(material){
     normal=normalize(normal+wmRockMix*(mat3(viewMatrix)*(tr*wmRockNormal.x+bi*wmRockNormal.y)));
    }
    #include <clearcoat_normal_fragment_begin>`);
+  stone?.configureScarp(shader,stoneMode);
  };
- material.customProgramCacheKey=()=>key+':headwall-photo-v3';
+ material.customProgramCacheKey=()=>key+(stone?':massif-facies':'')+':headwall-photo-v3';
  return material;
 }

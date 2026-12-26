@@ -4,6 +4,7 @@ import {headwallSurveyEnabled} from './headwall-feature.mjs';
 import * as T from './vendor/three.module.min.js';
 import {terrain,smooth} from './world.mjs';
 import {heights,normals} from './media/survey-massif/heights.mjs';
+const stone=await import('./massif-stone.mjs').catch(()=>null);
 export const segments=512,rows=34,rim=6200;
 export function surveyGeometry(){
  const bytes=Uint8Array.from(atob(heights),s=>s.charCodeAt(0)),values=new DataView(bytes.buffer);
@@ -44,12 +45,14 @@ export function addSurveyRidges(scene){
  // shorter optical column. Keep the same weather, solar model and fog hue.
  mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n vFogDepth*=mix(1.,.56,smoothstep(90.,850.,position.y));\n#endif');};
  mat.customProgramCacheKey=()=>'survey-height-fog-v1';
- const m=new T.Mesh(surveyGeometry(),mat);m.name='Alpine ridges';m.userData.survey='geometry';scene.add(m);
+ const mode={value:0};if(stone)stone.configureRidge(mat,mode);
+ const m=new T.Mesh(surveyGeometry(),mat);m.name='Alpine ridges';m.userData.survey='geometry';if(stone)m.userData.massifStone='survey';scene.add(m);
  if(typeof document!=='undefined'){
   const load=new T.TextureLoader(),url=n=>new URL('./media/survey-massif/'+n,import.meta.url).href;
   load.loadAsync(url('facies.webp')).then(map=>{
    map.colorSpace=T.SRGBColorSpace;map.anisotropy=1;
    mat.map=map;mat.color.set(0xffffff);mat.needsUpdate=true;m.userData.survey='ready';
+   stone?.stoneMaps().then(pair=>{if(!pair)return;mat.map=pair.far;mode.value=1;mat.needsUpdate=true;m.userData.massifStone='ready';});
   }).catch(()=>{m.userData.survey='geometry';});
  }
  return m;
@@ -59,7 +62,7 @@ const legacySkyline=headwallSurveyEnabled?null:(await import('./media/survey-mas
 // Same GPU lookup, count and precision as the old terrain-only skyline.
 // The prebuilt two-channel byte stream includes near-terrain occlusion.
 export function surveyedLakeHorizon(base){
- const s=atob(headwallSurveyEnabled?skyline:legacySkyline);if(s.length*2!==base.length)return base;
+ const s=atob(headwallSurveyEnabled?(stone?.far||skyline):legacySkyline);if(s.length*2!==base.length)return base;
  for(let i=0;i<s.length/2;i++){base[4*i]=s.charCodeAt(2*i);base[4*i+1]=s.charCodeAt(2*i+1);}
  return base;
 }

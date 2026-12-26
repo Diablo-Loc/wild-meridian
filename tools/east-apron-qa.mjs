@@ -103,7 +103,7 @@ window.__wmShot=({drop=false,legacyRoad=false}={})=>{
 };`;
 const server=createServer(async(q,r)=>{try{
  const request=new URL(q.url,'http://localhost'),[,kind,...parts]=request.pathname.split('/'),name=parts.join('/')||'index.html',dir=kind==='base'?base:root,f=resolve(dir,name);assert.ok(f.startsWith(dir+sep));
- if(name==='old-growth.mjs'||name==='vehicle-hero.mjs'||kind==='module-fallback'&&name==='east-pass-apron.mjs'||kind==='scan-fallback'&&name==='media/humus/moss-albedo.webp'||kind==='art-fallback'&&(name==='media/woodland-botany/clumps.webp'||name==='media/descent-canopy/bough-volume.webp'&&!request.search)){r.statusCode=404;r.end();return;}
+ if(name==='massif-stone.mjs'||name==='old-growth.mjs'||name==='vehicle-hero.mjs'||kind==='module-fallback'&&name==='east-pass-apron.mjs'||kind==='scan-fallback'&&name==='media/humus/moss-albedo.webp'||kind==='art-fallback'&&(name==='media/woodland-botany/clumps.webp'||name==='media/descent-canopy/bough-volume.webp'&&!request.search)){r.statusCode=404;r.end();return;}
  let data=await readFile(f);if(name==='game.mjs')data=String(data).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(window.__wmPaused){window.__wmStopped=true;return;}requestAnimationFrame(frame);')+hook;
  r.setHeader('Content-Type',({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'})[extname(f)]??'application/octet-stream');r.setHeader('Cache-Control','no-store');r.end(data);
 }catch(e){r.statusCode=404;r.end();}});

@@ -1,17 +1,17 @@
 import {headwallSurveyEnabled} from './headwall-feature.mjs';
 const legacy=headwallSurveyEnabled?null:await import('./lake-horizon-legacy.mjs');
 import {groundX,groundZ,gridCell,gridSegments} from './ground-grid.mjs';
-import {HALF,WATER,terrain,clamp,mix} from './world.mjs';
+const stone=headwallSurveyEnabled?await import('./massif-stone.mjs').catch(()=>null):null;
+import {HALF,WATER,terrain,beforeSpur,shiftedSpur,clamp,mix} from './world.mjs';
 
 export const lakeHorizonGrid=Object.freeze({x:-380,z:-1100,w:1390,h:1990,nx:6,nz:7,angles:128});
 const TAU=Math.PI*2, SCALE=.88;
 // Exact intersections with the modified bedrock triangles: the angular
 // slope is monotonic along each linear triangle segment, so only its edge
 // crossings can be extrema. Used only by offline horizon baking/tests.
-export function scarpRayDistances(x,z,dx,dz){
- if(!headwallSurveyEnabled)return [];
+function trianglesInBox(x,z,dx,dz,bounds,select=false){
  let lo=42,hi=3450;
- for(const [v,d,m,M] of [[x,dx,1090,2220],[z,dz,-1470,730]]){
+ for(const [v,d,m,M] of [[x,dx,bounds[0],bounds[1]],[z,dz,bounds[2],bounds[3]]]){
   if(Math.abs(d)<1e-10){if(v<m||v>M)return [];}
   else{const a=(m-v)/d,b=(M-v)/d;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));}
  }
@@ -21,10 +21,11 @@ export function scarpRayDistances(x,z,dx,dz){
   const t=(axis(i)-v)/d;if(t>lo&&t<hi)ts.push(t);
  }
  ts.sort((a,b)=>a-b);
- const all=ts.slice();
+ const all=select?[]:ts.slice();
  for(let k=0;k<ts.length-1;k++){
   if(ts[k+1]-ts[k]<1e-8)continue;
   const mid=(ts[k]+ts[k+1])*.5,i=gridCell(x+mid*dx,groundX),j=gridCell(z+mid*dz,groundZ);
+  if(select){if(!shiftedSpur(x+mid*dx,z+mid*dz))continue;all.push(ts[k],ts[k+1]);}
   const X=groundX(i),Z=groundZ(j),w=groundX(i+1)-X,h=groundZ(j+1)-Z,div=dx/w+dz/h;
   if(Math.abs(div)<1e-10)continue;
   const t=(1-(x-X)/w-(z-Z)/h)/div;
@@ -32,6 +33,12 @@ export function scarpRayDistances(x,z,dx,dz){
  }
  return all;
 }
+export function scarpRayDistances(x,z,dx,dz){
+ if(!headwallSurveyEnabled)return [];
+ const original=trianglesInBox(x,z,dx,dz,[1090,2220,-1470,730]);
+ return stone?original.concat(trianglesInBox(x,z,dx,dz,[335,1320,-1980,-530],true)):original;
+}
+const visibleHeight=(x,z)=>stone&&!shiftedSpur(x,z)?beforeSpur(x,z):terrain(x,z);
 export function horizonRay(x,z,angle){
  if(!headwallSurveyEnabled)return legacy.horizonRay(x,z,angle);
  const dx=Math.sin(angle),dz=-Math.cos(angle);
@@ -39,11 +46,11 @@ export function horizonRay(x,z,angle){
  for(let d=42;d<3450;d+=24+d*.095){
   const px=x+dx*d,pz=z+dz*d;
   if(Math.abs(px)>HALF||Math.abs(pz)>HALF)break;
-  const slope=(terrain(px,pz)-WATER)/d;
+  const slope=(visibleHeight(px,pz)-WATER)/d;
   if(slope>hor){hor=slope;distance=d;}
  }
  for(const d of scarpRayDistances(x,z,dx,dz)){
-  const slope=(terrain(x+dx*d,z+dz*d)-WATER)/d;
+  const slope=(visibleHeight(x+dx*d,z+dz*d)-WATER)/d;
   if(slope>hor){hor=slope;distance=d;}
  }
  return [clamp(hor,0,SCALE),distance];
@@ -218,7 +225,7 @@ export function loadLakeHorizon(){
  if(!headwallSurveyEnabled)return legacy.loadLakeHorizon();
  if(typeof atob!=='function')return makeLakeHorizon();
  const {nx,nz,angles}=lakeHorizonGrid, count=nx*nz*angles;
- const rg=atob(packedHorizon);
+ const rg=atob(stone?.near||packedHorizon);
  if(rg.length!==count*2)throw new Error('Lake skyline bake has the wrong dimensions');
  const rgba=new Uint8Array(count*4);
  for(let i=0;i<count;i++){
