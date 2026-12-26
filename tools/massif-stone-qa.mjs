@@ -51,18 +51,56 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  browser=bin?await pw.chromium.launch({executablePath:bin,headless:true,env:{...process.env,LD_LIBRARY_PATH:dirname(bin)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}):await pw.firefox.launch({headless:false});
  const errors=[],missing=[];
  async function start(source='',localMode=mode){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
+ await p.bringToFront();
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|invalid_operation|too many|context lost/i.test(m.text()))errors.push(m.text().slice(0,2800));});
  if(cap===16)await p.addInitScript(()=>{let old=WebGL2RenderingContext.prototype.getParameter;WebGL2RenderingContext.prototype.getParameter=function(n){if(n===this.MAX_TEXTURE_IMAGE_UNITS)return 16;if(n===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return old.call(this,n);};});
  if(localMode==='module404'||localMode==='asset404')await p.route(localMode==='module404'?'**/massif-stone.mjs':'**/massif-stone/seekofel.webp',r=>{missing.push(r.request().url().split('/').at(-1));return r.fulfill({status:404,body:'resource not found'});});
  await p.goto('http://127.0.0.1:'+server.address().port+'/'+source+'?qa=1&graphics=balanced&view=user003&worldTime=14&floraTime=14',{waitUntil:'domcontentloaded',timeout:150000});
- console.log('Loaded native page',cap,mode);const debug=setInterval(()=>p.evaluate(()=>({d:document.querySelector('#game')?.dataset?.qaLivingFloraMiddleState,m:window.wmMeta?.(),tick:window.wmTick})).then(q=>console.log('settling',q.d,q.m?.forest,q.m?.survey,q.m?.hero,q.tick,'errors:',errors)).catch(()=>{}),30000);debug.unref();
+ console.log('Loaded native page',cap,localMode);const debug=setInterval(()=>p.evaluate(()=>({d:document.querySelector('#game')?.dataset?.qaLivingFloraMiddleState,m:window.wmMeta?.(),tick:window.wmTick})).then(q=>console.log('settling',q.d,q.m?.forest,q.m?.survey,q.m?.hero,q.tick,'errors:',errors)).catch(()=>{}),30000);debug.unref();
  await p.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset,m=window.wmMeta?.();return m?.survey?.survey==='ready'&&m?.hero==='ready'&&m.forest==='ready'&&m.apron.every(x=>x==='ready')&&d?.qaPassSky==='ready'&&d.qaPassGroundActive==='true'&&d.qaBoughs==='ready'&&d.qaLivingFloraMiddleState==='ready'&&d.qaShoulderBlend==='true';},null,{timeout:180000});
- clearInterval(debug);console.log('Native game assets ready',mode,cap);if(localMode==='candidate')await p.waitForFunction(()=>window.wmScarpMode&&window.wmRidgeMode,null,{timeout:90000});
+ clearInterval(debug);console.log('Native game assets ready',localMode,cap);if(localMode==='candidate')await p.waitForFunction(()=>window.wmScarpMode&&window.wmRidgeMode,null,{timeout:90000});
  return p;}
- const p=await start(),basePage=process.env.WM_STONE_PAIRED==='1'?await start('release/','base'):null;
- for(const view of process.argv.slice(2).length?process.argv.slice(2):views){
-  const start=await p.evaluate(n=>{const s=wmTick;wmView(n);window.wmParked=false;return s;},view);await p.waitForFunction(n=>window.wmTick>=n+4,start,{timeout:90000});
-  if(basePage){const before=await basePage.evaluate(n=>{const s=wmTick;wmView(n);window.wmParked=false;return s;},view);await basePage.waitForFunction(n=>window.wmTick>=n+4,before,{timeout:90000});await basePage.evaluate(()=>window.wmParked=true);await p.evaluate(()=>window.wmParked=true);}
+ // Stock headed Firefox may hide the first page when the second window is
+ // opened/used. The real game's frame() deliberately returns when hidden.
+ // Foreground each page before requesting real simulation ticks, and
+ // explicitly park both only *after* that page has reached its requested
+ // pose. Never mask document.hidden or bypass the player's frame pacer.
+ async function selectView(page,view,label){
+  await page.bringToFront();
+  await page.waitForFunction(()=>document.visibilityState==='visible',null,{polling:100,timeout:15000});
+  const first=await page.evaluate(n=>{const s=wmTick;wmView(n);window.wmParked=false;return s;},view);
+  try{
+   await page.waitForFunction(n=>window.wmTick>=n+4,first,{polling:100,timeout:90000});
+  }catch(error){
+   const state=await page.evaluate(()=>({visibility:document.visibilityState,tick:window.wmTick,parked:window.wmParked,view:document.querySelector('#game')?.dataset.visualView}));
+   throw new Error(label+' '+view+' did not advance native scene: '+JSON.stringify({first,...state}),{cause:error});
+  }
+  const progress=await page.evaluate(()=>{window.wmParked=true;return {tick:wmTick,visibility:document.visibilityState};});
+  assert.ok(progress.tick>=first+4&&progress.visibility==='visible',label+' must render while foregrounded');
+  console.log('Native view ready',label,view,first,'→',progress.tick,progress.visibility);
+ }
+ const selected=process.argv.slice(2).length?process.argv.slice(2):views;
+ const paired=process.env.WM_STONE_PAIRED==='1',timing=process.env.WM_STONE_TIMING==='1';
+ const pinnedFrames=new Map();
+ // The visual CI has no interleaved timing requirement. Use one page at
+ // a time, retaining genuine native PNGs/metadata from the exact same poses.
+ // This removes background-window scheduling from the historical A/B gate
+ // instead of waiting longer for a hidden requestAnimationFrame to run.
+ if(paired&&!timing){
+  const prior=await start('release/','base');
+  try{
+   for(const view of selected){
+    await selectView(prior,view,'base');
+    pinnedFrames.set(view,await prior.evaluate(()=>wmRead('shot')));
+   }
+   assert.deepEqual(errors,[]);
+  }finally{await prior.close();}
+  console.log('Exact baseline pages closed before candidate startup',pinnedFrames.size);
+ }
+ const p=await start(),basePage=paired&&timing?await start('release/','base'):null;
+ if(basePage)await basePage.evaluate(()=>window.wmParked=true);
+ for(const view of selected){
+  await selectView(p,view,mode);
   let frames={},blocks=[],roi=null;for(const state of mode==='candidate'?(process.env.WM_STONE_ABLATE==='1'?['old','new']:['new']):[mode]){
    const f=await p.evaluate(k=>{if(k==='old'||k==='new'){wmRidgeMode(k==='new');wmScarpMode(k==='new');}return wmRead('shot');},state);
    assert.equal(f.alpha,255);assert.ok(f.list.length>=1);const group=cap===16?'Terrain / compatible real scans':'natural:forest_ground_04';for(const id of [group,'Road']){const actual=f.meta.terrain.groups[id];assert.ok(actual?.linked&&actual.samplers>0&&actual.samplers<=f.cap,group+' real linked terrain/road');}assert.ok(f.list.every(o=>o.linked&&o.units<=f.cap));if(cap===16)assert.equal(f.meta.terrain.mode,'compatible');if(mode==='module404')assert.ok(!f.meta.survey.massifStone);if(mode==='asset404')assert.equal(f.meta.survey.massifStone,'survey');if(mode==='candidate')assert.equal(f.meta.survey.massifStone,'ready');
@@ -70,11 +108,12 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
   }
   if(mode==='candidate'&&frames.old){assert.deepEqual(frames.old.meta.cam,frames.new.meta.cam);assert.deepEqual(frames.old.meta.rot,frames.new.meta.rot);assert.equal(frames.old.draws,frames.new.draws);assert.equal(frames.old.tris,frames.new.tris);
    if(process.env.WM_STONE_TIMING==='1'&&['user003','user114','user080'].includes(view)){
-    for(let k=0;k<4;k++){const order=k%2?[1,0,0,1]:[0,1,1,0];const block=[];for(const on of order){const ms=await p.evaluate(o=>{wmRidgeMode(o);wmScarpMode(o);return wmRead('time');},on);block.push({on,ms});}blocks.push(block);}
+    for(let k=0;k<4;k++){const order=k%2?[1,0,0,1]:[0,1,1,0];const block=[];for(const on of order){await p.bringToFront();const ms=await p.evaluate(o=>{wmRidgeMode(o);wmScarpMode(o);return wmRead('time');},on);block.push({on,ms});}blocks.push(block);}
    }
   }
-  if(basePage){
-   const bf=await basePage.evaluate(()=>wmRead('shot'));const {img,...rest}=bf;frames.release=rest;
+  if(basePage||pinnedFrames.has(view)){
+   if(basePage)await selectView(basePage,view,'base');
+   const bf=basePage?await basePage.evaluate(()=>wmRead('shot')):pinnedFrames.get(view);const {img,...rest}=bf;frames.release=rest;
    await writeFile(resolve(out,[cap,view,'release'].join('-')+'.png'),Buffer.from(img.split(',')[1],'base64'));
    assert.deepEqual(bf.meta.cam,frames.new.meta.cam);assert.deepEqual(bf.meta.rot,frames.new.meta.rot);assert.equal(bf.meta.hour,frames.new.meta.hour);assert.equal(bf.alpha,255);assert.ok(bf.list.every(o=>o.linked&&o.units<=bf.cap));assert.ok(!bf.meta.survey.massifStone);
    if(view.startsWith('user')){
@@ -87,13 +126,13 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
       gt5+=d>5;sum+=d;count++;}return {pixels:count,changedOver5:gt5,meanMaxChannel:sum/count};},[img,'data:image/png;base64,'+candidate.toString('base64'),view]);
     assert.ok(roi.changedOver5>Math.max(140,W*H*.0012),'material/crest must actually appear in the native mountain-region pixels');
    }
-   if(process.env.WM_STONE_TIMING==='1'){
+   if(basePage&&timing){
     // Both independently booted renderers are parked; only the measured
     // render/readPixels executes; startup and hidden-tab throttling excluded.
-    for(let k=0;k<+(process.env.WM_STONE_BLOCKS||3);k++){const order=k%2?[1,0,0,1]:[0,1,1,0],block=[];for(const on of order){block.push({on,ms:await (on?p:basePage).evaluate(()=>wmRead('time'))});}blocks.push(block);}
+    for(let k=0;k<+(process.env.WM_STONE_BLOCKS||3);k++){const order=k%2?[1,0,0,1]:[0,1,1,0],block=[];for(const on of order){const page=on?p:basePage;await page.bringToFront();block.push({on,ms:await page.evaluate(()=>wmRead('time'))});}blocks.push(block);}
    }
   }
-  let depth=null;if(process.env.WM_STONE_DEPTH==='1'&&['user003','user114','user080','pass-ground-feedback'].includes(view)){depth=await p.evaluate(()=>wmDepth());assert.ok(depth.covered>5000);assert.equal(depth.holes,0);assert.equal(depth.leaks,0);}
+  let depth=null;if(process.env.WM_STONE_DEPTH==='1'&&['user003','user114','user080','pass-ground-feedback'].includes(view)){await p.bringToFront();depth=await p.evaluate(()=>wmDepth());assert.ok(depth.covered>5000);assert.equal(depth.holes,0);assert.equal(depth.leaks,0);}
   assert.deepEqual(errors,[]);await writeFile(resolve(out,[cap,view,mode].join('-')+'.json'),JSON.stringify({frames,blocks,roi,depth,errors,missing},null,2));console.log('PASS',cap,mode,view,Object.values(frames).map(x=>[x.draws,x.tris,x.ms]));
  }
  if(mode.endsWith('404'))assert.ok(missing.length>0);await browser.close();browser=null;

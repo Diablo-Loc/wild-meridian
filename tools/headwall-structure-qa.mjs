@@ -8,11 +8,10 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import * as T from '../dist/vendor/three.module.min.js';
-import {createLand} from '../dist/landscape.mjs';
-import {terrain,roadHeight,lakeWalk,WATER,seedRand} from '../dist/world.mjs';
+import {openV58Terrain} from './massif-legacy-fixture.mjs';
 import {scarpFootingWeight} from '../dist/headwall-survey.mjs';
 const base='e113fae291b49c194ce4c7a817d44f85a2ca5b4f',tree='5e1ef75481bbfbbefe74e5cbdb032532ac29a475';
-let temp;
+let temp,historical;
 async function snapshot(build){
  const scene=new T.Scene(),stats=build(scene),placements=new Map();
  for(const o of scene.children)if(o.isInstancedMesh)for(let i=0;i<o.count;i++){
@@ -28,6 +27,13 @@ try{
  temp=await mkdtemp(join(tmpdir(),'wm-headwall-struct-'));
  execFileSync('tar',['-xf','-','-C',temp],{input:execFileSync('git',['archive',base,'dist'],{maxBuffer:48*1024*1024})});
  const old=await import(pathToFileURL(join(temp,'dist/world.mjs'))),oldScene=await import(pathToFileURL(join(temp,'dist/landscape.mjs')));
+ // This is the v50 → headwall contract. The later optional spur changes a
+ // distinct region intentionally; exercising its actual missing-module path
+ // preserves every historical equality and placement assertion unchanged.
+ // The enabled-spur contract remains enforced by massif-placement-proof.
+ historical=await openV58Terrain();
+ const {createLand,terrain,roadHeight,lakeWalk,WATER,seedRand}=historical;
+ assert.equal(historical.massifFaciesEnabled,false);
  for(let z=-2300;z<=2300;z+=.5)assert.equal(roadHeight(z),old.roadHeight(z));
  assert.deepEqual(lakeWalk(),old.lakeWalk());assert.equal(WATER,old.WATER);
  const r=seedRand(21045);let outside=0,inside=0,min=Infinity,max=0;
@@ -41,4 +47,4 @@ try{
  assert.equal(A.size,B.size,'no unrelated instance positions may appear/disappear');
  for(const [id,m] of A)assert.deepEqual(B.get(id),m,'unrelated instance matrix '+id);
  console.log('Exact v50 road/shore, terrain samples outside/inside',outside,inside,'max cliff change [m]',max,'minimum new terrain [m]',min,'unchanged instance placements',A.size);
-}finally{if(temp)await rm(temp,{recursive:true,force:true});}
+}finally{if(historical)await historical.close();if(temp)await rm(temp,{recursive:true,force:true});}

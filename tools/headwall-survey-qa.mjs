@@ -263,6 +263,10 @@ try{
   const [,k,...parts]=new URL(q.url,'http://localhost').pathname.split('/');assert.ok(['base','new','fallback','feature-fallback','feature-context'].includes(k));
   const name=parts.join('/')||'index.html',dir=k==='base'?resolve(temp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));
   if(name==='vehicle-hero.mjs'){r.statusCode=404;r.end();return;} // isolate later car upgrade
+  // Historical v50 → v51 native image and program equality contract.
+  // The unrelated later spur uses its genuine optional-module fallback here;
+  // its enabled integration is exercised independently in massif-stone-qa.
+  if(name==='massif-stone.mjs'){r.statusCode=404;r.end();return;}
   if(['feature-fallback','feature-context'].includes(k)&&name==='headwall-survey.mjs'){r.statusCode=404;r.end();return;}
   if(k==='fallback'&&name==='media/headwall-survey/facets.webp'){r.statusCode=404;r.end();return;}
   let data=await readFile(path);
