@@ -80,7 +80,7 @@ try{
  const block=route=>route.abort();
  await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
- await page.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
+ await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort()); // isolate the later optional terrain programs
  await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/alpine-rock-detail.mjs',block);
  await page.route('**/meadow-drift.mjs',block);

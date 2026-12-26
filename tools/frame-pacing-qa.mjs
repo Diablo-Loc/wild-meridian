@@ -20,7 +20,7 @@ async function page(k,mode,view){
  const context=await browser.newContext({viewport:view?{width:960,height:540}:{width:480,height:270},deviceScaleFactor:1}),p=await context.newPage(),errors=[];
  await p.route('**/moving-sky.mjs',r=>r.abort()); // isolate historical frame-pacing comparisons, not new sky art
  await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
- await p.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
+ await p.route('**/terrain-specializer.mjs',r=>r.abort());await p.route('**/east-pass-apron.mjs',r=>r.abort()); // isolate the later optional terrain programs
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid/i.test(m.text()))errors.push(m.text());});
  // Suppress only automatic game callbacks for explicit timestamp playback.
  // The real simulation, menu handlers, pacing and Auto controller still run.

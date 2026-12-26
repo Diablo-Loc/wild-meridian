@@ -191,7 +191,7 @@ function fragments(scene,patch,rocks){
 // vertical translation of known ground-based instanced details is updated.
 // When they recycle their LOD instances, a new matrix version becomes base.
 export function groundAnchorSync(scene,base,surface){
- const saved=new WeakMap(),names=/^(Pass apron .*|Pass forest grass .*|Forest floor (grasses|ferns|low leaves)|Mature forest (twig litter|mineral grains)|Local shoulder crushed stone|Local verge grass|Camera-local meadow blades|Roadside grass)$/;
+ const saved=new WeakMap(),names=/^(Pass apron .*|Pass forest grass .*|Forest floor (grasses|ferns|low leaves)|Mature forest (twig litter|mineral grains)|Local shoulder crushed stone|Local verge grass|Camera-local meadow blades|Roadside grass|East apron herb (grass|weed|fern))$/;
  return active=>{
   for(const m of scene.children){
    if(!m.isInstancedMesh||!names.test(m.name))continue;
