@@ -15,7 +15,7 @@ window.__wmState=()=>({...game.dataset,diag:stats?.terrainDiagnostics?.(),status
 window.__wmFreeze=()=>{window.__wmPaused=true;};
 window.__wmPose=(yaw,h=6.35,pitch0=.032)=>{p.yaw=freeYaw=yaw*Math.PI/180;pitch=pitch0;hour=h;cameraInit=true;cam.lookAt(new T.Vector3(cam.position.x+Math.sin(freeYaw)*Math.cos(pitch)*100,cam.position.y+Math.sin(pitch)*100,cam.position.z-Math.cos(freeYaw)*Math.cos(pitch)*100));let fog=basinMist(mist,cam.position.y,smooth(-.15,.14,Math.sin((hour-6)*Math.PI/12)));atmo(14,hour,cam,fog);cam.updateMatrixWorld();};
 window.__wmGround=()=>scene.children.find(o=>o.isMesh&&o.geometry?.attributes?.headwallPhotoCover&&o.geometry.attributes.position.count>30000);
-window.__wmShot=(drop=false)=>{
+window.__wmShot=({drop=false,legacyRoad=false}={})=>{
  const ground=window.__wmGround(),road=scene.getObjectByName('Mountain road / worn asphalt and gravel'),tills=scene.children.filter(o=>o.name.startsWith('Continuous till terraces:')&&o.visible),meshes=[ground,road,...tills],gl=render.getContext();
  if(!ground||!road)throw Error('Terrain mesh missing');const mats=meshes.map(o=>o.material);
  if(drop){if(!Array.isArray(ground.material))throw Error('base not split');ground.material[0].visible=false;}
@@ -31,21 +31,58 @@ window.__wmShot=(drop=false)=>{
  scene.background=magenta;render.setClearColor(magenta,1);
  function pixels(){render.render(scene,cam);gl.finish();const bytes=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);return bytes;}
  const actual=pixels();
- // A later cyan opaque geometry witness, offset strictly *behind* the
- // same real terrain surface, can only become visible if terrain did not
- // actually write its depth. This checks the depth buffer independently
- // of the RGB/alpha coverage oracle below, including true MSAA edges.
- const probeScene=new T.Scene(),probeMat=new T.MeshBasicMaterial({color:0x00ffff,side:T.FrontSide,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:16,fog:false,toneMapped:false});
- for(const o of meshes){const q=new T.Mesh(o.geometry,probeMat);q.matrixAutoUpdate=false;q.matrix.copy(o.matrixWorld);probeScene.add(q);}
- const oldAutoClear=render.autoClear;render.autoClear=false;render.render(probeScene,cam);gl.finish();const behind=new Uint8Array(actual.length);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,behind);render.autoClear=oldAutoClear;probeMat.dispose();
+ // The normal shared shoulder is opaque over its full mesh. The original
+ // optional-failure shoulder intentionally discards only ragged OUTER
+ // gravel fragments; the underlying terrain is the visible depth surface.
+ // Keep the original broad solid witness for every ordinary path.
+ const probeMat=new T.MeshBasicMaterial({color:0x00ffff,side:T.FrontSide,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:16,fog:false,toneMapped:false});
+ const probe=(objects,material,background=null)=>{const sc=new T.Scene();sc.background=background;for(const o of objects){const q=new T.Mesh(o.geometry,material);q.matrixAutoUpdate=false;q.matrix.copy(o.matrixWorld);sc.add(q);}return sc;};
+ function witness(sc,clear=false){const prior=render.autoClear;render.autoClear=clear;render.render(sc,cam);gl.finish();const bytes=new Uint8Array(actual.length);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);render.autoClear=prior;return bytes;}
+ const broadBehind=witness(probe(meshes,probeMat));
+ let behindGround=broadBehind,behindRoad=null,solidRoadMask=null,exactRoadMask=null,coreRoadMask=null,legacySource=false,legacyProbeSource=false;
+ if(legacyRoad){
+  const rawSource=m=>{const pr=render.properties.get(m).currentProgram?.program;if(!pr||gl.getProgramParameter(pr,gl.LINK_STATUS)!==true)throw Error('Expected real linked road program');return gl.getAttachedShaders(pr).filter(sh=>gl.getShaderParameter(sh,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER).map(sh=>gl.getShaderSource(sh)).join('');};
+  const discard='if(stone>.5 && edgeBreak>5.20+(grains.r-.5)*.38)discard;';
+  const source=road.material;legacySource=rawSource(source).includes(discard);if(!legacySource)throw Error('Legacy road must contain its actual explicit gravel discard');
+  // The original solid road probe can hover ABOVE the actual terrain
+  // where intentional gravel holes reveal it. Reclear and independently
+  // assert the terrain/till depth itself, including underneath these gaps.
+  pixels();behindGround=witness(probe([ground,...tills],probeMat));
+  // Reuse the exact actual road material, including its complete map,
+  // procedural gravel discard and vertex hooks. Override only the final
+  // output color, and offset behind the surviving surface. No hard-coded
+  // approximation to the footprint and no bypass of the depth test.
+  const roadProbe=source.clone(),before=source.onBeforeCompile,key=source.customProgramCacheKey.call(source);
+  roadProbe.depthWrite=false;roadProbe.depthTest=true;roadProbe.polygonOffset=true;roadProbe.polygonOffsetFactor=1;roadProbe.polygonOffsetUnits=16;
+  roadProbe.onBeforeCompile=function(shader,r){before.call(source,shader,r);shader.fragmentShader=shader.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\\n gl_FragColor=vec4(0.,1.,1.,1.);');};
+  roadProbe.customProgramCacheKey=()=>key+':test-only-exact-road-depth-witness';
+  pixels();behindRoad=witness(probe([road],roadProbe));legacyProbeSource=rawSource(roadProbe).includes(discard);if(!legacyProbeSource)throw Error('Road witness lost original gravel discard');
+  // Standalone, depth-disabled masks prove that EVERY old broad-witness
+  // cyan pixel lies inside the geometric road footprint but outside the
+  // actual material footprint. Also verify the paved/painted core never
+  // appears as a leak, independently encoded by original roadSurface.y.
+  roadProbe.depthTest=false;roadProbe.polygonOffset=false;exactRoadMask=witness(probe([road],roadProbe,magenta),true);
+  const solid=probeMat.clone();solid.depthTest=false;solid.polygonOffset=false;solidRoadMask=witness(probe([road],solid,magenta),true);
+  const core=solid.clone();core.onBeforeCompile=shader=>{shader.vertexShader='attribute vec2 roadSurface;varying float vWmProbeRoadKind;\\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\n vWmProbeRoadKind=roadSurface.y;');shader.fragmentShader='varying float vWmProbeRoadKind;\\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\\n if(vWmProbeRoadKind>.5&&vWmProbeRoadKind<1.5)discard;');};core.customProgramCacheKey=()=>'test-only-paved-road-core';
+  coreRoadMask=witness(probe([road],core,magenta),true);core.dispose();solid.dispose();roadProbe.dispose();
+ }
+ probeMat.dispose();
  const exact=new T.MeshBasicMaterial({color:0x000000,side:T.FrontSide,depthTest:true,depthWrite:true});
  for(const m of meshes)m.material=exact;
- const oracle=pixels();let oracleCovered=0,actualCovered=0,missing=0,alphaMin=255,excess=0,depthLeaks=0;
+ const oracle=pixels();let oracleCovered=0,actualCovered=0,missing=0,alphaMin=255,excess=0,depthLeaks=0,groundLeaks=0,roadLeaks=0,oldBroadLeaks=0,discardPixels=0,unexplainedLegacyLeaks=0,pavedCoreLeaks=0;
  function empty(a,i){return a[i]>=245&&a[i+1]<=12&&a[i+2]>=245;}
- for(let i=0;i<actual.length;i+=4){const a=empty(actual,i),b=empty(oracle,i);if(!a)actualCovered++;if(!b){oracleCovered++;if(a)missing++;}if(b&&!a)excess++;if(!b&&behind[i]<12&&behind[i+1]>245&&behind[i+2]>245&&(actual[i]>=12||actual[i+1]<=245||actual[i+2]<=245))depthLeaks++;alphaMin=Math.min(alphaMin,actual[i+3]);}
+ function cyan(a,i){return a[i]<12&&a[i+1]>245&&a[i+2]>245;}
+ for(let i=0;i<actual.length;i+=4){const a=empty(actual,i),b=empty(oracle,i);if(!a)actualCovered++;if(!b){oracleCovered++;if(a)missing++;}if(b&&!a)excess++;
+  if(!b&&!cyan(actual,i)){
+   const g=cyan(behindGround,i),r=behindRoad!==null&&cyan(behindRoad,i),old=cyan(broadBehind,i);
+   if(g)groundLeaks++;if(r)roadLeaks++;if(g||r)depthLeaks++;if(old)oldBroadLeaks++;
+   if(legacyRoad&&old){if(cyan(solidRoadMask,i)&&!cyan(exactRoadMask,i))discardPixels++;else unexplainedLegacyLeaks++;if(cyan(coreRoadMask,i))pavedCoreLeaks++;}
+  }
+  alphaMin=Math.min(alphaMin,actual[i+3]);
+ }
  for(let i=0;i<meshes.length;i++)meshes[i].material=mats[i];if(drop)ground.material[0].visible=true;exact.dispose();
  for(let i=0;i<scene.children.length;i++)scene.children[i].visible=visibility[i];scene.background=bg;render.setClearColor(clear,alpha);
- return {png,draws,tris,programs,geometry,depth:{oracleCovered,actualCovered,missing,excess,depthLeaks,alphaMin,width:canvas.width,height:canvas.height},state:window.__wmState(),mat:meshes.map(m=>Array.isArray(m.material)?m.material.map(n=>n.name):m.material.name)};
+ return {png,draws,tris,programs,geometry,depth:{oracleCovered,actualCovered,missing,excess,depthLeaks,groundLeaks,roadLeaks,oldBroadLeaks,discardPixels,unexplainedLegacyLeaks,pavedCoreLeaks,legacySource,legacyProbeSource,alphaMin,width:canvas.width,height:canvas.height},state:window.__wmState(),mat:meshes.map(m=>Array.isArray(m.material)?m.material.map(n=>n.name):m.material.name)};
 };`;
 let activeRoot='candidate';
 const server=createServer(async(q,r)=>{try{const root=roots[activeRoot],u=new URL(q.url,'http://localhost'),f=resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+sep))throw Error('outside');let data=await readFile(f);if(f.endsWith('/game.mjs'))data=String(data).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(window.__wmPaused){window.__wmStopped=true;return;}requestAnimationFrame(frame);')+hook;
@@ -74,11 +111,12 @@ const results={};const run=async(kind,force,poses,route='?graphics=balanced')=>{
  if(high&&!fixed){await p.keyboard.press('t');await p.waitForFunction(()=>{const s=window.__wmState();return s.shadow&&s.terrainShadow&&s.shadowReceiver;},null,{timeout:120000});}
  await p.evaluate(()=>window.__wmFreeze());await p.waitForFunction(()=>window.__wmStopped===true);
  for(const [yaw,pitch] of poses){
- if(!fixed)await p.evaluate(([y,pp,h])=>window.__wmPose(y,h,pp),[yaw,pitch,high?11.5:6.35]);for(const drop of kind==='base'?[false,true]:[false]){const q=await p.evaluate(drop=>window.__wmShot(drop),drop);const prefix=kind+(force?'-16':'')+(route.includes('high')?'-high':'')+(drop?'-generic-drop':'')+'-'+yaw;await writeFile(resolve(out,prefix+'.png'),Buffer.from(q.png.split(',')[1],'base64'));delete q.png;await writeFile(resolve(out,prefix+'.json'),JSON.stringify(q,null,2));results[prefix]=q;console.log(prefix,JSON.stringify({depth:q.depth,mat:q.mat,groups:q.state.diag?.groups,programs:q.programs.map(m=>m.map(p=>p&&[p.name,p.samplers,p.linked])),geometry:q.geometry,draws:q.draws,tris:q.tris}));if(!drop){assert.ok(q.depth.oracleCovered>10000);assert.ok(q.depth.missing/q.depth.oracleCovered<.0005,kind+' actual terrain failed coverage '+yaw);assert.equal(q.depth.alphaMin,255);assert.ok(q.depth.depthLeaks/q.depth.oracleCovered<.0005,'opaque real terrain also writes its actual depth');if(force)assert.ok(q.programs.flat().every(p=>p?.linked&&p.samplers<=16),'actual terrain and road program within cap');if(high){assert.ok(q.state.shadow&&q.state.terrainShadow&&q.state.shadowReceiver);assert.ok(q.programs[0][0].uniforms.some(u=>/shadowmap/i.test(u[0])),'High actually samples real local shadow map');}if(route.includes('till-runnel')||route.includes('bay-footpath'))assert.equal(q.programs[2][0].name,'Terrain / compatible till scans');}else {assert.ok(q.depth.missing/q.depth.oracleCovered>.25,'missing exact generic draw is visible as large terrain hole');assert.ok(q.depth.depthLeaks/q.depth.oracleCovered>.20,'missing draw also leaves actual depth unwritten');}}
+ if(!fixed)await p.evaluate(([y,pp,h])=>window.__wmPose(y,h,pp),[yaw,pitch,high?11.5:6.35]);for(const drop of kind==='base'?[false,true]:[false]){const legacyRoad=kind.startsWith('shoulder-');const q=await p.evaluate(args=>window.__wmShot(args),{drop,legacyRoad});const prefix=kind+(force?'-16':'')+(route.includes('high')?'-high':'')+(drop?'-generic-drop':'')+'-'+yaw;await writeFile(resolve(out,prefix+'.png'),Buffer.from(q.png.split(',')[1],'base64'));delete q.png;await writeFile(resolve(out,prefix+'.json'),JSON.stringify(q,null,2));results[prefix]=q;console.log(prefix,JSON.stringify({depth:q.depth,mat:q.mat,groups:q.state.diag?.groups,programs:q.programs.map(m=>m.map(p=>p&&[p.name,p.samplers,p.linked])),geometry:q.geometry,draws:q.draws,tris:q.tris}));if(!drop){assert.ok(q.depth.oracleCovered>10000);assert.ok(q.depth.missing/q.depth.oracleCovered<.0005,kind+' actual terrain failed coverage '+yaw);assert.equal(q.depth.alphaMin,255);assert.ok(q.depth.depthLeaks/q.depth.oracleCovered<.0005,'opaque real terrain also writes its actual depth');if(legacyRoad){assert.ok(q.depth.legacySource&&q.depth.legacyProbeSource,'actual original gravel discard retained exactly');assert.equal(q.depth.groundLeaks,0,'underlying opaque terrain writes all depth');assert.equal(q.depth.roadLeaks,0,'every surviving original road fragment writes depth');assert.equal(q.depth.pavedCoreLeaks,0,'no old broad leaks in original paved/painted core');assert.equal(q.depth.unexplainedLegacyLeaks,0,'every old broad leak is on discarded gravel only');assert.equal(q.depth.oldBroadLeaks,q.depth.discardPixels);}if(force)assert.ok(q.programs.flat().every(p=>p?.linked&&p.samplers<=16),'actual terrain and road program within cap');if(high){assert.ok(q.state.shadow&&q.state.terrainShadow&&q.state.shadowReceiver);assert.ok(q.programs[0][0].uniforms.some(u=>/shadowmap/i.test(u[0])),'High actually samples real local shadow map');}if(route.includes('till-runnel')||route.includes('bay-footpath'))assert.equal(q.programs[2][0].name,'Terrain / compatible till scans');}else {assert.ok(q.depth.missing/q.depth.oracleCovered>.25,'missing exact generic draw is visible as large terrain hole');assert.ok(q.depth.depthLeaks/q.depth.oracleCovered>.20,'missing draw also leaves actual depth unwritten');}}
  }if(kind==='bad-compact')assert.deepEqual(errors,[],'preflight failure is detected before the invalid shader can draw');else if(kind==='bad-full')assert.ok(errors.some(e=>/shader error/.test(e.toLowerCase())),'genuine native full draw GLSL link error observed');else assert.deepEqual(errors,[]);await p.close();
 };
 try{
  const part=process.env.WM_COMPAT_PART??'all';
+ if(part==='smoke')await run('base',false,poses.slice(0,1));
  if(['all','coverage','paired'].includes(part)){
   await run('candidate',true,poses);await run('base',false,poses.slice(0,4));
   for(const [yaw]of poses.slice(0,4)){const a=results['base-'+yaw],b=results['candidate-16-'+yaw];assert.deepEqual(a.geometry,b.geometry,'same complete source/refined geometry and footing');assert.equal(a.depth.oracleCovered,b.depth.oracleCovered);assert.ok(a.programs[0][0].samplers>16,'exact original generic program really exceeds 16 native samplers');}
