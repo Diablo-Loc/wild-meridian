@@ -29,7 +29,7 @@ try{
  await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
  await page.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
- await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort()); // isolate the later optional terrain programs
+ await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort());await page.route('**/old-growth.mjs',r=>r.abort()); // isolate the later optional terrain programs
  await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid/i.test(m.text()))errors.push(m.text().slice(0,900));});

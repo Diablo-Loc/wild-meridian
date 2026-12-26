@@ -80,7 +80,7 @@ try{
  // Test-only camera at ground level beside the road; same pose for both runtimes.
  await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
- await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort()); // isolate the later optional terrain programs
+ await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort());await page.route('**/old-growth.mjs',r=>r.abort()); // isolate the later optional terrain programs
  await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/visual-check.mjs',async route=>{
   const response=await route.fetch(),body=await response.text();

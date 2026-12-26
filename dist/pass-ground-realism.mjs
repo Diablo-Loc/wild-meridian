@@ -194,7 +194,7 @@ export function groundAnchorSync(scene,base,surface){
  const saved=new WeakMap(),names=/^(Pass apron .*|Pass forest grass .*|Forest floor (grasses|ferns|low leaves)|Mature forest (twig litter|mineral grains)|Local shoulder crushed stone|Local verge grass|Camera-local meadow blades|Roadside grass|East apron herb (grass|weed|fern))$/;
  return active=>{
   for(const m of scene.children){
-   if(!m.isInstancedMesh||!names.test(m.name))continue;
+   if(!m.isInstancedMesh||!(names.test(m.name)||m.userData.wmOldGrowthAnchor===true))continue;
    const attr=m.instanceMatrix,a=attr.array,old=saved.get(m);
    if(old&&old.version===attr.version&&old.active===active)continue;
    if(!active){

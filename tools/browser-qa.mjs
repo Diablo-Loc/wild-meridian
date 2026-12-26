@@ -172,7 +172,7 @@ try {
   const blockBoughs=route=>route.abort(),blockHeadwallPhoto=route=>route.abort(),blockScenicSigns=route=>route.abort(),blockWoodland=route=>route.abort(),blockLayby=route=>route.abort();
   await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
   await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
-  await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort()); // isolate the later optional terrain programs
+  await page.route('**/terrain-specializer.mjs',r=>r.abort());await page.route('**/east-pass-apron.mjs',r=>r.abort());await page.route('**/old-growth.mjs',r=>r.abort()); // isolate the later optional terrain programs
   await page.route('**/survey-massif.mjs',r=>r.abort()); // visual v13-v19 terrain and water only; gameplay remains integrated
   await page.route('**/pass-understory.mjs',route=>route.abort());
   await page.route('**/near-root-flare.mjs',route=>route.abort());

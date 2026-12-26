@@ -174,8 +174,8 @@ export function spruceLevel(distance,last=-1) {
 // that cell. Compact the two existing instanced meshes when a near cell
 // straddles the individual tree cutoff. No added geometry or asset.
 export const detailedSpruce=(distance,last=false)=>distance<(last?106:86);
-export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,midUpgrade=null,farCrowns=true,descentCanopy=null}={}) {
- const stand=montaneModule?.createMontaneStand(scene,trees)??null;
+export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midTexture=null,midUpgrade=null,farCrowns=true,descentCanopy=null,baseGround=null}={}) {
+ const stand=montaneModule?.createMontaneStand(scene,trees,{baseGround})??null;
  const specimen=matureFir?.createMatureFirTier(scene,trees,{extension:descentCanopy?.extension,stand})??null;
  const cells = new Map(), districts = new Map(),passBudget=trees.some(t=>t[7]==='pass-extra');
  for(const tree of trees){
@@ -334,5 +334,5 @@ export function buildForest(scene,trees,{boughPhotos=null,midBoughs=true,midText
    mesh.instanceColor.needsUpdate=true;
   }
  }
- return {update,get montaneCounts(){return stand?.counts??[]},get montaneState(){return stand?.state??'disabled'},get montaneTriangles(){return stand?.triangles??0},get realFirCount(){return specimen?.count??0},get realFirDetailCount(){return specimen?.detailCount??0},get realFirMiddleCount(){return specimen?.middleCount??0},get realFirMiddleState(){return specimen?.middleState??'disabled'},get realFirState(){return specimen?.state??"disabled"},get realFirTriangles(){return specimen?.triangles??0},cellCount:cells.size,get farPhotoState(){return farLod?.state??'disabled';},get farPhotoCount(){return farReady?[...districts.values()].reduce((n,d)=>n+d.mesh.count,0):0;},get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;},get midPhotoState(){return midLod?.state??'disabled';},get midPhotoCount(){return midReady?instances.reduce((n,c)=>n+(c.lod[1][0].visible?c.lod[1][0].count:0),0):0;}};
+ return {update,get matureForestState(){return stand?.growthState??'disabled'},get montaneCounts(){return stand?.counts??[]},get montaneState(){return stand?.state??'disabled'},get montaneTriangles(){return stand?.triangles??0},get realFirCount(){return specimen?.count??0},get realFirDetailCount(){return specimen?.detailCount??0},get realFirMiddleCount(){return specimen?.middleCount??0},get realFirMiddleState(){return specimen?.middleState??'disabled'},get realFirState(){return specimen?.state??"disabled"},get realFirTriangles(){return specimen?.triangles??0},cellCount:cells.size,get farPhotoState(){return farLod?.state??'disabled';},get farPhotoCount(){return farReady?[...districts.values()].reduce((n,d)=>n+d.mesh.count,0):0;},get photoCount(){return photoReady?instances.reduce((n,c)=>n+(c.lod[0][0].visible?c.lod[0][0].count:0),0):0;},get midPhotoState(){return midLod?.state??'disabled';},get midPhotoCount(){return midReady?instances.reduce((n,c)=>n+(c.lod[1][0].visible?c.lod[1][0].count:0),0):0;}};
 }

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron]
+        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth]
     # All named jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
@@ -126,6 +126,12 @@ jobs:
             xvfb-run -a node tools/pass-ground-realism-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = pass-skylight ]; then
             xvfb-run -a node tools/pass-skylight-qa.mjs
+          elif [ "$WM_BROWSER_PHASE" = old-growth ]; then
+            xvfb-run -a node tools/old-growth-loading-qa.mjs
+            WM_GROWTH_CAP=16 xvfb-run -a node tools/old-growth-qa.mjs pass-bole-pine pass-293 pass-feedback pass-ground-feedback
+            xvfb-run -a node tools/old-growth-qa.mjs pass-forest pass-293:high shore stars
+            WM_GROWTH_CAP=16 WM_GROWTH_FALLBACK=module xvfb-run -a node tools/old-growth-qa.mjs pass-293
+            WM_GROWTH_CAP=16 WM_GROWTH_FALLBACK=photo xvfb-run -a node tools/old-growth-qa.mjs pass-bole-pine
           elif [ "$WM_BROWSER_PHASE" = east-apron ]; then
             WM_EAST_WIDTH=720 WM_EAST_DEPTH=1 WM_EAST_OUT="$RUNNER_TEMP/wm-east-apron-proof" xvfb-run -a node tools/east-apron-qa.mjs
             WM_COMBINED_OUT="$RUNNER_TEMP/wm-east-combined-live" xvfb-run -a node tools/east-vehicle-combined-qa.mjs --literal-only

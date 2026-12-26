@@ -3,6 +3,11 @@ import * as T from './vendor/three.module.min.js';
 import {roadX,fb,smooth} from './world.mjs';
 import {decodeMatureFir} from './mature-fir.mjs';
 const clusters=await import('./needle-clusters.mjs').catch(()=>null);
+// Speculative import is not on the startup dependency chain. A slow or
+// missing optional module must never block Three.js, the Start button or
+// the original visible forest. The stand independently chooses its assets.
+const woodModule=import('./old-growth.mjs').catch(()=>null);
+async function optionalWoodModule(){let timer;try{return await Promise.race([woodModule,new Promise(r=>timer=setTimeout(()=>r(null),12000))]);}finally{clearTimeout(timer);}}
 const base=new URL('./media/montane-stand/',import.meta.url),old=new URL('../mature-fir/',base);
 const MAX=196,kinds=['fir','pine'],levels=['near','mid'];
 export const standEligible=t=>{const d=roadX(t[2])-t[0];return d>10&&d<202&&t[2]>467&&t[2]<747&&(t[5]??t[3])>=7.8;};
@@ -32,18 +37,42 @@ export function cutoutStandDepth(bark,needles){
   sh.fragmentShader='varying float vWmDepthPart; uniform sampler2D wmDepthNeedles;\n'+sh.fragmentShader.replace('#include <map_fragment>','if(vWmDepthPart>1.5)diffuseColor.a*=texture2D(wmDepthNeedles,vMapUv).a;');
  };depth.customProgramCacheKey=()=>'montane-leaf-cutout-depth-v1';return depth;
 }
-export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now()}={}){
+export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now(),baseGround=null,enableGrowth=typeof document!=='undefined'}={}){
  const forms=new Map(trees.filter(standEligible).map(t=>[t,standForm(t)]).filter(p=>p[1])),candidates=[...forms.keys()];
- const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),col=new T.Color(),up=new T.Vector3(0,1,0),batches=new Map();
- let selected=new Set(),state='idle',attempts=0,retryAt=0,closeTriangles=0,total=0,counts=[0,0,0,0];const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
+ const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),col=new T.Color(),up=new T.Vector3(0,1,0),leanAxis=new T.Vector3(1,0,0),leanQ=new T.Quaternion(),batches=new Map();
+ let selected=new Set(),state='idle',attempts=0,retryAt=0,closeTriangles=0,total=0,counts=[0,0,0,0],growth=false,oldGrowth=null,moduleSettled=false;const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  function load(){if(state==='ready'||state==='loading'||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined')||!candidates.length)return;
   state='loading';attempts++;const assets={};for(const k of kinds)for(const l of levels)assets[k+'-'+l+'Geom']=[k+'-'+l+'.bin',true];
   Object.assign(assets,{firBark:['bark.webp',false,old],firTrunk:['fir-trunk.webp'],firNorm:['fir-normal.webp'],pineBark:['pine-bark.webp'],pineTrunk:['trunk.webp',false,old],pineNorm:['pine-normal.webp'],firNear:['twigs.webp',false,old],firMid:['fir-mid.webp'],pineNear:['pine-near.webp'],pineMid:['pine-mid.webp']});
-  const tasks=Object.entries(assets).map(async([key,[name,isGeo,dir=base]])=>{const u=new URL(name,dir);if(isGeo){const r=await fetchFn(u,{mode:'same-origin',signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error('missing stand mesh');return [key,decodeStandMesh(await r.arrayBuffer())];}
+  const loadOne=async([key,[name,isGeo,dir=base]])=>{const u=new URL(name,dir);if(isGeo){const r=await fetchFn(u,{mode:'same-origin',signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error('missing stand mesh');return [key,decodeStandMesh(await r.arrayBuffer())];}
    let timer,expired=false,t;try{t=await Promise.race([Promise.resolve().then(()=>loader(u)).then(tex=>{if(expired){tex.dispose();throw Error('stale texture');}return tex;}),new Promise((_,reject)=>timer=setTimeout(()=>{expired=true;reject(Error('texture timeout'));},60000))]);}finally{clearTimeout(timer);}
-   t.colorSpace=key.endsWith('Norm')?T.NoColorSpace:T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;return [key,t];});
-  Promise.allSettled(tasks).then(rows=>{if(rows.some(r=>r.status==='rejected')){for(const r of rows)if(r.status==='fulfilled')r.value[1].dispose();state='fallback';retryAt=now()+1800;return;}
-   const a=Object.fromEntries(rows.map(r=>r.value));for(const k of kinds)for(const l of levels){const tag=k+'-'+l,oldGeo=a[tag+'Geom'],cohort=l==='mid'?clusters?.clusterMesh(oldGeo,k):null;const mat=cohort?clusters.clusterMaterial(a[k+'Bark'],a[k+'Trunk'],a[k+'Mid'],k):material(a[k+'Bark'],a[k+'Trunk'],a[k+(l==='near'?'Near':'Mid')],l==='near'?a[k+'Norm']:null);const mesh=new T.InstancedMesh(cohort??oldGeo,mat,MAX);if(cohort)oldGeo.dispose();mesh.name='Montane '+tag;if(l==='near'){mesh.userData.localShadowCaster=true;mesh.userData.localShadowReceiver=true;mesh.customDepthMaterial=cutoutStandDepth(a[k+'Bark'],a[k+'Near']);}mesh.visible=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);batches.set(tag,mesh);}state='ready';});
+   t.colorSpace=key.endsWith('Norm')?T.NoColorSpace:T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;return [key,t];};
+  // New wood replaces six original textures. Do not download/decode both
+  // sets on the healthy path. Start all common geometry/needle assets now;
+  // if optional wood fails, retain the old tier until its originals settle.
+  const improve=enableGrowth,entries=Object.entries(assets),deferred=improve?entries.filter(([key])=>/(Bark|Trunk|Norm)$/.test(key)):[],common=improve?entries.filter(([key])=>!/(Bark|Trunk|Norm)$/.test(key)):entries;
+  Promise.all([Promise.allSettled(common.map(loadOne)),improve?optionalWoodModule().then(m=>{oldGrowth=m;moduleSettled=true;return m?.loadOldGrowth(fetchFn,loader)??null;}).catch(()=>null):null]).then(async([rows,extra])=>{if(rows.some(r=>r.status==='rejected')){for(const r of rows)if(r.status==='fulfilled')r.value[1].dispose();oldGrowth?.disposeGrowth(extra);state='fallback';retryAt=now()+1800;return;}
+   const a=Object.fromEntries(rows.map(r=>r.value)),prepared=[];
+   for(const k of kinds)for(const l of levels){const tag=k+'-'+l,oldGeo=a[tag+'Geom'],cohort=l==='mid'?clusters?.clusterMesh(oldGeo,k):null;prepared.push({k,l,tag,oldGeo,cohort,geo:cohort??oldGeo});}
+   // Whole stand remains the previous model when ANY optional map or bole
+   // fails. No trunks disappear during connection loss or a partial load.
+   if(extra){const replacements=[];try{for(const item of prepared)replacements.push(oldGrowth.shapeMatureCrown(oldGrowth.replaceBole(item.geo,extra[item.tag],item.k),item.k));growth=true;prepared.forEach((item,i)=>{item.geo.dispose();item.geo=replacements[i];});}
+    catch{replacements.forEach(g=>g.dispose());oldGrowth.disposeGrowth(extra);extra=null;}}
+   if(!growth&&deferred.length){
+    const original=await Promise.allSettled(deferred.map(loadOne));
+    if(original.some(r=>r.status==='rejected')){
+     const dispose=new Set(Object.values(a));for(const item of prepared)dispose.add(item.geo);
+     for(const r of original)if(r.status==='fulfilled')dispose.add(r.value[1]);
+     for(const v of dispose)v.dispose?.();state='fallback';retryAt=now()+1800;return;
+    }
+    Object.assign(a,Object.fromEntries(original.map(r=>r.value)));
+   }
+   for(const {k,l,tag,oldGeo,cohort,geo} of prepared){const bark=growth?extra[k+'-wood-atlas']:a[k+'Bark'],trunk=growth?extra[k+'-bark']:a[k+'Trunk'],norm=growth?extra[k+'-normal']:a[k+'Norm'];
+    const mat=cohort?clusters.clusterMaterial(bark,trunk,a[k+'Mid'],k):material(bark,trunk,a[k+(l==='near'?'Near':'Mid')],l==='near'?norm:null);
+    const mesh=new T.InstancedMesh(geo,mat,MAX);if(cohort)oldGeo.dispose();mesh.name='Montane '+tag;if(growth){mesh.userData.wmOldGrowthAnchor=true;mesh.userData.wmBoleFaces=geo.userData.boleFaces;oldGrowth.installGrowthShape(mat,geo,MAX);}
+    if(l==='near'){mesh.userData.localShadowCaster=true;mesh.userData.localShadowReceiver=true;mesh.customDepthMaterial=cutoutStandDepth(bark,a[k+'Near']);if(growth)oldGrowth.installGrowthShape(mesh.customDepthMaterial,geo,MAX);}
+    mesh.visible=false;mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);batches.set(tag,mesh);}
+   state='ready';});
  }
  function update(x,z,near,detail){
   if(state!=='ready')return false;const next=new Set(standPicks(candidates,x,z,selected)),lists=new Map([...batches.keys()].map(k=>[k,[]]));closeTriangles=0;total=0;
@@ -51,7 +80,7 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
   for(const t of next){const k=forms.get(t).kind+'-'+(detail.has(t)?'near':'mid');lists.get(k).push(t);const n=batches.get(k).geometry.index.count/3;if(near.has(t))closeTriangles+=n;total+=n;}
   let changed=next.size!==selected.size||[...next].some(t=>!selected.has(t));selected=next;counts=[];
   for(const [key,arr]of lists){const mesh=batches.get(key);counts.push(arr.length);if(mesh.count!==arr.length)changed=true;mesh.count=arr.length;mesh.visible=!!arr.length;
-   for(let i=0;i<arr.length;i++){const t=arr[i],[x,y,z,w,a,h=w,tint=1]=t,form=forms.get(t),width=w*form.width;q.setFromAxisAngle(up,a);mesh.setMatrixAt(i,m.compose(p.set(x,y-.045,z),q,s.set(width,h*form.height,width)));const c=tint*form.tint;mesh.setColorAt(i,col.setRGB(c,c,c));}
-   if(arr.length){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();}}
+   for(let i=0;i<arr.length;i++){const t=arr[i],[x,y,z,w,a,h=w,tint=1]=t,form=forms.get(t),d=growth?(form.matureDimensions??=oldGrowth.growthDimensions(t,form)):{width:w*form.width,height:h*form.height,lean:0},ground=growth&&baseGround?(form.originalGround??=baseGround(x,z)):y;q.setFromAxisAngle(up,a);if(growth){q.multiply(leanQ.setFromAxisAngle(leanAxis,d.lean));mesh.geometry.getAttribute('wmStemScale').setX(i,d.stem);}mesh.setMatrixAt(i,m.compose(p.set(x,Number.isFinite(ground)?ground-.045:y-.045,z),q,s.set(d.width,d.height,d.width)));const c=tint*form.tint;mesh.setColorAt(i,col.setRGB(c,c,c));}
+   if(arr.length){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;if(growth)mesh.geometry.getAttribute('wmStemScale').needsUpdate=true;mesh.computeBoundingSphere();}}
   return changed;}
- return {load,update,get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}
+ return {load,update,get growthState(){return !enableGrowth||moduleSettled&&!oldGrowth?'disabled':state==='ready'?(growth?'ready':'fallback'):state},get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}

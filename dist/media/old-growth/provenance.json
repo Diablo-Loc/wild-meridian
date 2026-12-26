@@ -1,0 +1,429 @@
+{
+  "license": "CC0 1.0 Universal",
+  "sources": {
+    "fir": {
+      "geometry": "https://polyhaven.com/a/fir_tree_01",
+      "mesh": "fir_tree_01_c_LOD2",
+      "bark": "https://ambientcg.com/a/Bark014",
+      "bark_license": "https://docs.ambientcg.com/license/",
+      "physical_texture_m": 1.2
+    },
+    "pine": {
+      "geometry": "https://polyhaven.com/a/pine_tree_01",
+      "mesh": "pine_tree_01_b_LOD2",
+      "bark": "https://polyhaven.com/a/knotted_pine_bark",
+      "bark_license": "https://polyhaven.com/license",
+      "physical_texture_m": 1.7
+    }
+  },
+  "inputHashes": {
+    "dist/media/mature-fir/bark.webp": "c44a0c700389b34baecd588bdf714f55f8bcf853f61ff7b95d57585d1ecaf33a",
+    "dist/media/montane-stand/fir-trunk.webp": "f26ac7ca213a64dbbad5211976fd1195cd111a7c87d146b68ec839ef58772b56",
+    "Bark014_1K-JPG_Color.jpg": "da297aff93460d294a6a7b2976fbf1029de27127a66ba56a3cf0ef21ac77c493",
+    "Bark014_1K-JPG_NormalGL.jpg": "04c449835e79c8829190ea07af41efec46655e347da4048c49b3b0f0d8538a2e",
+    "dist/media/montane-stand/pine-bark.webp": "945fa7dbfea89c563ce58ca1d241614769ea8d1f2859663284d3a28655af1a49",
+    "dist/media/mature-fir/trunk.webp": "ef0604f9e34d48396f7710a92c8584035e127107fc83c245cfe030b6b96f8f25",
+    "pine-Diffuse.jpg": "e90289609b11ddb4741c8879e2eed96bb31889e238412ba0053ca3b8935be377",
+    "pine-nor_gl.jpg": "f1689951fc97fe3f7aee781d6692c5aa81084cc851655450782ea34991887608",
+    "Bark014_1K-JPG.zip": "c73728c32d6f0f3610f9db204448eff7e3acc74da0f8c1878920419772397670"
+  },
+  "outputs": {
+    "fir-wood-atlas.webp": {
+      "bytes": 225038,
+      "sha256": "3fb4c9fe8d2f10f71b3c0439f5622934a295d98b07a6ff0aee0c51b0528a6ffd"
+    },
+    "fir-bark.webp": {
+      "bytes": 200536,
+      "sha256": "20aeeefff47602a98a5f75febac8084d4c05c9b48c9cdae442687209b909ab06"
+    },
+    "fir-normal.webp": {
+      "bytes": 145280,
+      "sha256": "b6df851e2e8f4d134c8528ed060d1b3a753a350e7cd7720fb1a93fa99be87f46"
+    },
+    "pine-wood-atlas.webp": {
+      "bytes": 112452,
+      "sha256": "17c29503c73427ccbb605b04b0e2c31fc542326761933ae0922db4b71f3028f1"
+    },
+    "pine-bark.webp": {
+      "bytes": 155850,
+      "sha256": "45ab20dce476f1fb4cb2bf8f1bb676588f90c5aaca7e15be6f09527400a7c821"
+    },
+    "pine-normal.webp": {
+      "bytes": 311742,
+      "sha256": "6b303b145ac6a61f8a1c9a3a010f8548944c6408ef2948800a5ac05f6b2a163a"
+    },
+    "fir-near.bin": {
+      "bytes": 149160,
+      "sha256": "6b27919066d83bfb9fe9c53510f13f9ea1cc8bae0e808b8fbba31f0ccd5566e2"
+    },
+    "fir-mid.bin": {
+      "bytes": 3852,
+      "sha256": "ef9f0574c8f787be7273c8f3c1d1be70615430a779203c2798eadb13871bf563"
+    },
+    "pine-near.bin": {
+      "bytes": 70174,
+      "sha256": "a79a2ba38cd7190ec1ef9b491c68aef0f3a22937a0b82353de25cf878b7fb758"
+    },
+    "pine-mid.bin": {
+      "bytes": 3852,
+      "sha256": "7cea6563e4db7f4ae52388994ff81d237a499f3dc0ef291c27122ee475371091"
+    }
+  },
+  "profiles": {
+    "fir": {
+      "atlas": {
+        "dimensions": [
+          1344,
+          800
+        ],
+        "branchUV": [
+          0.011904761904761904,
+          0.34,
+          0.38095238095238093,
+          0.64
+        ],
+        "rootUV": [
+          0.4166666666666667,
+          0.02,
+          0.5714285714285714,
+          0.96
+        ]
+      },
+      "sampledCrossSections": [
+        {
+          "h": 0.012,
+          "source_diameters": [
+            0.024832320165006142,
+            0.03162920088288366,
+            0.06987256883667527
+          ],
+          "grown_diameters": [
+            0.025399916054492,
+            0.032352154045921,
+            0.0714696561243707
+          ],
+          "center": [
+            0.00804615769400269,
+            -0.017614042383939845
+          ]
+        },
+        {
+          "h": 0.049,
+          "source_diameters": [
+            0.016403337279955348,
+            0.017634669776390575,
+            0.01943193912436719
+          ],
+          "grown_diameters": [
+            0.028738646914481768,
+            0.030895941448236288,
+            0.03404475734589132
+          ],
+          "center": [
+            0.00793973217637083,
+            -0.01802954404111732
+          ]
+        },
+        {
+          "h": 0.065,
+          "source_diameters": [
+            0.015434181923025701,
+            0.016348811887933915,
+            0.017449992561479645
+          ],
+          "grown_diameters": [
+            0.031485731122972434,
+            0.033351576251385184,
+            0.035597984825418476
+          ],
+          "center": [
+            0.007967487059788194,
+            -0.018375038059347662
+          ]
+        },
+        {
+          "h": 0.125,
+          "source_diameters": [
+            0.013994262955644052,
+            0.014792347442045745,
+            0.015485303074177031
+          ],
+          "grown_diameters": [
+            0.027284572077761766,
+            0.02884059498246131,
+            0.03019164847856213
+          ],
+          "center": [
+            0.008177953314698116,
+            -0.019662829764507155
+          ]
+        },
+        {
+          "h": 0.29,
+          "source_diameters": [
+            0.012654929624775038,
+            0.013208880573161802,
+            0.013606173031406245
+          ],
+          "grown_diameters": [
+            0.0225142702506225,
+            0.02349979934697968,
+            0.02420661874769275
+          ],
+          "center": [
+            0.009963885657255566,
+            -0.015998285608698253
+          ]
+        },
+        {
+          "h": 0.49,
+          "source_diameters": [
+            0.00873668898209069,
+            0.00974924005718621,
+            0.010812942166582296
+          ],
+          "grown_diameters": [
+            0.01363717725659065,
+            0.015217677434717022,
+            0.016878019727292547
+          ],
+          "center": [
+            0.01867022558254112,
+            -0.0077160933815897375
+          ]
+        },
+        {
+          "h": 0.69,
+          "source_diameters": [
+            0.005874560811461403,
+            0.00635713953918232,
+            0.006816851172087897
+          ],
+          "grown_diameters": [
+            0.007177645209640114,
+            0.007767268673328215,
+            0.008328952704805576
+          ],
+          "center": [
+            0.028311426115559566,
+            -0.013814987518780625
+          ]
+        }
+      ],
+      "near": {
+        "faces": 2000,
+        "vertices": 3117,
+        "size": 149160,
+        "sha256": "6b27919066d83bfb9fe9c53510f13f9ea1cc8bae0e808b8fbba31f0ccd5566e2"
+      },
+      "mid": {
+        "faces": 112,
+        "vertices": 72,
+        "size": 3852,
+        "sha256": "ef9f0574c8f787be7273c8f3c1d1be70615430a779203c2798eadb13871bf563"
+      },
+      "sourceBinarySha256": "6d2bdc584b94fab62063dc153dd3d18f4ff100d328bbdd8dd40f52694b7a0099"
+    },
+    "pine": {
+      "atlas": {
+        "dimensions": [
+          1088,
+          544
+        ],
+        "branchUV": [
+          0.014705882352941176,
+          0.029411764705882353,
+          0.47058823529411764,
+          0.9411764705882353
+        ],
+        "rootUV": [
+          0.5147058823529411,
+          0.029411764705882353,
+          0.47058823529411764,
+          0.9411764705882353
+        ]
+      },
+      "sampledCrossSections": [
+        {
+          "h": 0.012,
+          "source_diameters": [
+            0.021447693427356782,
+            0.03180035445804187,
+            0.05848464212011048
+          ],
+          "grown_diameters": [
+            0.02193792641998208,
+            0.032527219702797115,
+            0.059821433939998725
+          ],
+          "center": [
+            -0.009449038709660431,
+            -0.020217068829113925
+          ]
+        },
+        {
+          "h": 0.049,
+          "source_diameters": [
+            0.016830191649108633,
+            0.01813353810632934,
+            0.0206421466854758
+          ],
+          "grown_diameters": [
+            0.029486495769238324,
+            0.031769958762289004,
+            0.036165040992953604
+          ],
+          "center": [
+            -0.00984984615182112,
+            -0.01694675155787187
+          ]
+        },
+        {
+          "h": 0.065,
+          "source_diameters": [
+            0.01443965986231652,
+            0.016249460669885377,
+            0.01750264112753403
+          ],
+          "grown_diameters": [
+            0.029456906119125704,
+            0.03314889976656617,
+            0.03570538790016942
+          ],
+          "center": [
+            -0.00954947991521262,
+            -0.01611622651231958
+          ]
+        },
+        {
+          "h": 0.125,
+          "source_diameters": [
+            0.014205630220367148,
+            0.014779312469962873,
+            0.015187272700677396
+          ],
+          "grown_diameters": [
+            0.027696674193285524,
+            0.028815180736891252,
+            0.029610579562472233
+          ],
+          "center": [
+            -0.008515823670725535,
+            -0.01691220411613806
+          ]
+        },
+        {
+          "h": 0.29,
+          "source_diameters": [
+            0.011906459681974313,
+            0.012528488257061881,
+            0.013360160215520755
+          ],
+          "grown_diameters": [
+            0.02118267417965794,
+            0.022289319562791003,
+            0.023768939583431018
+          ],
+          "center": [
+            -0.007230028124119614,
+            -0.014576370409412643
+          ]
+        },
+        {
+          "h": 0.49,
+          "source_diameters": [
+            0.008048854244985366,
+            0.008651390916416351,
+            0.009249282665662092
+          ],
+          "grown_diameters": [
+            0.012563529762399887,
+            0.013504034730442614,
+            0.01443728939721983
+          ],
+          "center": [
+            0.00044078619160728167,
+            -0.01175951296799463
+          ]
+        },
+        {
+          "h": 0.69,
+          "source_diameters": [
+            0.0050708276778385596,
+            0.005511656976107079,
+            0.005899074228441814
+          ],
+          "grown_diameters": [
+            0.0061956294536500214,
+            0.006734242705352648,
+            0.00720759614820527
+          ],
+          "center": [
+            -0.00270226151957543,
+            -0.013548258355578541
+          ]
+        }
+      ],
+      "near": {
+        "faces": 1999,
+        "vertices": 1322,
+        "size": 70174,
+        "sha256": "a79a2ba38cd7190ec1ef9b491c68aef0f3a22937a0b82353de25cf878b7fb758"
+      },
+      "mid": {
+        "faces": 112,
+        "vertices": 72,
+        "size": 3852,
+        "sha256": "7cea6563e4db7f4ae52388994ff81d237a499f3dc0ef291c27122ee475371091"
+      },
+      "sourceBinarySha256": "ab0d3a686ddc5e352dfed06eff76966594c34906526da9e764cc7baa30b421e7"
+    }
+  },
+  "sourceDownloads": {
+    "fir": {
+      "url": "https://ambientcg.com/get?file=Bark014_1K-JPG.zip",
+      "api": "https://ambientcg.com/api/v2/full_json?id=Bark014&include=downloadData",
+      "bytes": 8700607,
+      "sha256": "c73728c32d6f0f3610f9db204448eff7e3acc74da0f8c1878920419772397670",
+      "zipCRCValidated": true
+    },
+    "pine": {
+      "pine-Diffuse.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/knotted_pine_bark/knotted_pine_bark_diff_1k.jpg",
+        "bytes": 835164,
+        "md5": "17c1ed021dd1363b0dd0f9dbc0655063",
+        "sha256": "e90289609b11ddb4741c8879e2eed96bb31889e238412ba0053ca3b8935be377"
+      },
+      "pine-nor_gl.jpg": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/knotted_pine_bark/knotted_pine_bark_nor_gl_1k.jpg",
+        "bytes": 1374619,
+        "md5": "3ef7e8efda7ff66a50224d9ef0f86649",
+        "sha256": "f1689951fc97fe3f7aee781d6692c5aa81084cc851655450782ea34991887608"
+      }
+    }
+  },
+  "rootApronTreatment": {
+    "rule": "sink low exterior non-woody scanned soil pad; all source-derived bole triangles preserved, central shaft and raised buttresses unchanged; coarse roots use continuous bark mapping to avoid sampling unrelated original UV islands",
+    "radialStart": 0.018,
+    "radialFull": 0.047,
+    "heightFull": 0.006,
+    "heightNone": 0.034,
+    "maxNormalizedSink": 0.083
+  },
+  "rootBarkTransition": {
+    "fir": {
+      "edgeVertexCount": 21,
+      "blendedTexels": 3158,
+      "paddingTexels": 15780,
+      "controlledBand": 0.017,
+      "priorEdgeMeanRgbError": 15.873
+    },
+    "pine": {
+      "edgeVertexCount": 22,
+      "blendedTexels": 25402,
+      "paddingTexels": 5347,
+      "controlledBand": 0.017,
+      "priorEdgeMeanRgbError": 13.397
+    }
+  }
+}
