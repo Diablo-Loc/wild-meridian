@@ -20,7 +20,7 @@ const server=createServer(async(q,r)=>{try{const requested=new URL(q.url,'http:/
  if(n==='terrain-compatibility.mjs')data=String(data).replace('pendingErrors.set(p,String(',`console.error('shader error via real driver:',g.getShaderInfoLog(f),g.getShaderInfoLog(v));pendingErrors.set(p,String(`);
  if(n==='visual-check.mjs'){let s=String(data);s=s.replace('const names=[',"const names=['verge114','meadowwalk','user003','user080','user114',").replace("if(name==='drive'){","if(name==='verge114'){stop=0;time=0;z=635;x=roadX(z)+7.3;yaw=114*Math.PI/180;pitch=.02;hour=6+21/60;}else if(name==='meadowwalk'){stop=0;time=0;z=642;x=roadX(z)+20;yaw=1.41;pitch=-.23;hour=6+21/60;}else if(name.startsWith('user')){stop=0;time=0;({x,z}=spawn(stop));yaw=Number(name.slice(4))*Math.PI/180;pitch=name==='user114'?.02:.026;hour=name==='user003'?6+22/60:6+21/60;}else if(name==='drive'){");data=s;}
  if(n==='game.mjs'){let s=String(data);assert.ok(s.includes(marker));s=s.replace(marker,`window.wmView=(id)=>{fixedView=visualCheck('?view='+id);const {x,z,yaw,pitch:pt,hour:h,clock:c,stop,time}=fixedView;Object.assign(p,{x,z,yaw});const parked=spawn(stop);car.x=roadX(parked.z+3)+1;car.z=parked.z+3;car.yaw=Math.atan((roadX(car.z-5)-roadX(car.z))/5);freeYaw=yaw;pitch=pt;hour=h;clock=c;timeIdx=time;game.dataset.visualView=id;};\n`+marker);
- const bridge=textureProfileProbe+`\nwindow.wmSampleCull=(off)=>{window.wmForceVisible=off;stats.terrainBefore(cam);return wmRead('shot');};\nif(!window.wmHasFrame||window.wmShots===true){render.render(scene,cam);window.wmHasFrame=true;}window.wmTick=(window.wmTick||0)+1;
+ const bridge=textureProfileProbe+`\nwindow.wmSampleCull=(off)=>{window.wmForceVisible=off;stats.terrainBefore(cam);return wmRead('shot');};\n${mode==='driver'?"const gap=stats.swardState==='fallback'&&!window.wmRecoveryGap;if(gap)window.wmRecoveryGap=true;":'const gap=false;'}if(!window.wmHasFrame||window.wmShots===true&&!gap){render.render(scene,cam);window.wmHasFrame=true;if(window.wmRecoveryGap)window.wmReboundFrames=(window.wmReboundFrames||0)+1;}window.wmTick=(window.wmTick||0)+1;
  window.wmDepth=()=>{
   const ground=scene.children.find(o=>o.isMesh&&o.geometry?.attributes?.headwallPhotoCover&&o.geometry.attributes.position.count>30000),mesh=[ground,...scene.children.filter(o=>o.name.startsWith('Continuous till terraces:')&&o.visible)],gl=render.getContext();
   if(!ground)throw Error('no actual terrain');const visible=scene.children.map(o=>o.visible),background=scene.background;
@@ -140,7 +140,13 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  console.log('Loaded native page',cap,localMode);await settle();const debug=setInterval(()=>p.evaluate(()=>({d:Object.fromEntries(['qaPassSky','qaPassGroundActive','qaBoughs','qaLivingFloraMiddleState','qaShoulderBlend'].map(k=>[k,document.querySelector('#game')?.dataset[k]])),m:window.wmMeta?.(),tick:window.wmTick})).then(q=>console.log('settling',q.d,q.m?.forest,q.m?.survey,q.m?.hero,q.m?.apron,q.tick,'errors:',errors)).catch(()=>{}),30000);debug.unref();
  await p.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset,m=window.wmMeta?.();return m?.survey?.survey==='ready'&&m?.hero==='ready'&&m.forest==='ready'&&m.apron.every(x=>x==='ready')&&d?.qaPassSky==='ready'&&d.qaPassGroundActive==='true'&&d.qaBoughs==='ready'&&d.qaLivingFloraMiddleState==='ready'&&d.qaShoulderBlend==='true';},null,{timeout:180000});
  clearInterval(debug);console.log('Native game assets ready',localMode,cap);if(localMode==='candidate')await p.waitForFunction(()=>wmMeta().sward==='ready',null,{timeout:90000});if(localMode==='driver')await p.evaluate(()=>{window.wmShots=true;});if(!holdFailure&&(localMode.endsWith('404')||localMode==='driver'||localMode==='workerfault'))await p.waitForFunction(()=>wmMeta().sward==='fallback',null,{timeout:90000});
- if(localMode==='driver')await p.evaluate(()=>{window.wmShots=false;});await settleTextureProfile(p);
+ if(localMode==='driver'){
+  // Reproduce the adverse schedule: one after-hook can see the previous
+  // binding while the restored material is still dirty. Then let the game
+  // draw and validate restored native programs before parking it.
+  await p.waitForFunction(()=>window.wmRecoveryGap&&window.wmReboundFrames>=2,null,{polling:100,timeout:90000});
+  await p.evaluate(()=>{window.wmShots=false;});
+ }await settleTextureProfile(p);
  if(holdFailure){
   await selectView(p,'user114','fallback: original real game before optional import');
   const originalFull=await fullCost(p,'worker-error',await p.evaluate(()=>wmRead('shot')));await p.evaluate(()=>wmRange(true));let a=await p.evaluate(()=>wmRead('shot')),steady=0,preFrames=1;
@@ -273,6 +279,17 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
   let depth=null;if(process.env.WM_SWARD_DEPTH==='1'&&['user003','user114','user080','meadowwalk','pass-ground-feedback'].includes(view)){await p.bringToFront();depth=await p.evaluate(()=>wmDepth());assert.ok(depth.covered>5000);assert.equal(depth.holes,0);assert.equal(depth.leaks,0);}
   let cull=null;if(process.env.WM_SWARD_CULL==='1'&&mode==='candidate'){
    const angles=view==='user114'?[0,.19,-.33]:[0];const physical=await p.evaluate(as=>as.map((a,i)=>wmAperture(a,i?.35:0)),angles);for(const pair of physical)for(const q of pair){assert.equal(q.changed,0,'retain every native foreground or partially-covered vegetation pixel');assert.ok(q.cells[1]<=q.all[1]);}await writeFile(resolve(out,view+'-physical-cells.json'),JSON.stringify(physical));
+   if(view==='bay-east'){
+    // This lakeshore camera is outside the district. Do not clip it to the
+    // pass-only 1100 m enclosure: use the untouched camera and the entire
+    // real framebuffer as the comparison oracle, as well as the aperture above.
+    const [reference,culled]=await p.evaluate(()=>[wmSampleCull(true),wmSampleCull(false)]);
+    for(const q of [reference,culled]){assert.ok(q.meta.counts.submission.eligible.length>0&&q.meta.counts.submission.eligible.every(n=>n===0),'bay has no distance-eligible new vegetation or erratics');assert.equal(q.alpha,255);}
+    assert.equal(physical[0][0].touched,0,'no district mesh contributes even one native sample in this bay view');
+    for(const [key,q] of [['all',reference],['cells',culled]])await writeFile(resolve(out,view+'-full-'+key+'.png'),Buffer.from(q.img.split(',')[1],'base64'));
+    assert.ok(reference.img===culled.img,'bay: every RGBA pixel in the unclipped native scene must match');
+    cull={fullOriginalPngIdentical:true,submitted:[reference.draws,culled.draws],triangles:[reference.tris,culled.tris],eligible:culled.meta.counts.submission.eligible};
+   }else{
    const fullOn=await fullCost(p,view,await p.evaluate(()=>wmSampleCull(true)));await p.evaluate(()=>wmRange(true));let prep=await p.evaluate(()=>wmSampleCull(true)),matches=0,frames=1;
    while(frames<10&&matches<2){const z=await p.evaluate(()=>wmSampleCull(true));frames++;matches=z.img===prep.img?matches+1:0;if(frames===2||frames===10){await writeFile(resolve(out,view+'-nocull-probe-'+(frames-1)+'.png'),Buffer.from(prep.img.split(',')[1],'base64'));await writeFile(resolve(out,view+'-nocull-probe-'+frames+'.png'),Buffer.from(z.img.split(',')[1],'base64'));}prep=z;}
    assert.equal(matches,2,view+': true reference image must stabilize before testing frustum culling');
@@ -280,6 +297,7 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
    if(recull.img!==uncull.img){await writeFile(resolve(out,view+'-uncull-failure.png'),Buffer.from(uncull.img.split(',')[1],'base64'));await writeFile(resolve(out,view+'-recull-failure.png'),Buffer.from(recull.img.split(',')[1],'base64'));}
    assert.ok(recull.img===uncull.img,view+': do not cull even one visible pixel');assert.equal(recull.alpha,255);
    await p.evaluate(()=>wmRange(false));const fullOff=await fullCost(p,view,await p.evaluate(()=>wmSampleCull(false))),original=await verifyActual(p,fullOn,fullOff,view+'-cull');cull={submitted:[fullOn.frame.draws,fullOff.frame.draws],triangles:[fullOn.frame.tris,fullOff.frame.tris],boundedEntirePngIdentical:true,original};if(view==='pass-293'){assert.ok(fullOff.frame.draws<fullOn.frame.draws&&fullOff.frame.tris+20000<fullOn.frame.tris,JSON.stringify(cull));}
+   }
   }
   if(mode==='driver')assert.ok(errors.some(msg=>msg.includes('wmDriverFailureWitness')),'real driver rejected only enhanced meadow');else assert.deepEqual(errors,[]);await writeFile(resolve(out,[cap,view,mode].join('-')+'.json'),JSON.stringify({frames,blocks,roi,depth,cull,anchors,errors,missing},null,2));console.log('PASS',cap,mode,view,Object.values(frames).map(x=>[x.draws,x.tris,x.ms]));
  }

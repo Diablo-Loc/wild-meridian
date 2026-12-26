@@ -3,7 +3,7 @@ import * as T from'../dist/vendor/three.module.min.js';
 import {applyGroundDetail} from'../dist/ground-detail.mjs';
 import * as pureShoulder from'../dist/shoulder-strip.mjs';
 import * as optionalShoulder from'../dist/shoulder-blend.mjs';
-import{terrainBuild,minimumFullSamplers,chooseTerrainProfile,inspectProgram,installCompactMaterial}from'../dist/terrain-compatibility.mjs';
+import{terrainBuild,minimumFullSamplers,chooseTerrainProfile,inspectProgram,installCompactMaterial,createTerrainCompatibility}from'../dist/terrain-compatibility.mjs';
 test('only real WebGL2 adapters with at least the complete v54 sampler budget choose full terrain',()=>{
  assert.equal(minimumFullSamplers,32);assert.match(terrainBuild,/^v54-terrain16-/);
  for(const cap of [0,8,16,24,28,30,31])assert.equal(chooseTerrainProfile({isWebGL2:true,maxTextures:cap}),'compatible');
@@ -49,4 +49,25 @@ test('the pure packed road/terrain sampler is independent of the optional should
  assert.match(compat,/from '\.\/shoulder-strip\.mjs'/);
  assert.doesNotMatch(compat,/from '\.\/shoulder-blend\.mjs'/);
  const pure=readFileSync(new URL('../dist/shoulder-strip.mjs',import.meta.url),'utf8');assert.doesNotMatch(pure,/shoulder-blend\.mjs'|TextureLoader|fetch\(/);
+});
+
+
+test('rollback ignores an unbound material version but a genuine failure of the restored binding still lowers the terrain profile',()=>{
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute([-2400,0,-2400,2400,0,-2400,-2400,0,2400,2400,0,2400],3));
+ geometry.setAttribute('color',new T.Float32BufferAttribute(Array(12).fill(.3),3));
+ const source=new T.MeshStandardMaterial(),ground=new T.Mesh(geometry,source),road=new T.Mesh(geometry,new T.MeshStandardMaterial());
+ const gl={LINK_STATUS:1,ACTIVE_UNIFORMS:2,getProgramParameter:(p,k)=>k===1?p.good:0,getProgramInfoLog:()=>'native link failed'};
+ const binding={currentProgram:{program:{good:false}},__version:source.version};
+ const renderer={getContext:()=>gl,capabilities:{isWebGL2:true,maxTextures:32},properties:{get:m=>m===source?binding:{}},debug:{}};
+ let restored=false;const art={install(){},rollback(){if(restored)return false;restored=true;source.needsUpdate=true;return true;}};
+ const compat=createTerrainCompatibility(renderer,new T.Scene(),ground,road,source,road.material,new T.MeshStandardMaterial(),null,geometry,null,false,art);
+ compat.after();assert.ok(restored);assert.equal(compat.mode,'full');
+ // No terrain draw in this frame. Three still points at the failed old
+ // program; it has not considered the new material version.
+ compat.after();assert.equal(compat.mode,'full');assert.notEqual(binding.__version,source.version);
+ // A new program actually bound for the restored material also fails. This
+ // is not stale and must exercise the pre-existing whole-terrain fallback.
+ binding.__version=source.version;binding.currentProgram={program:{good:false}};
+ compat.after();assert.equal(compat.mode,'compatible');
 });

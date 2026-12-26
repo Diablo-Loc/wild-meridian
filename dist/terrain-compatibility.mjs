@@ -260,8 +260,14 @@ export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,so
  function restoreDistrict(){if(!eastArt?.rollback?.())return false;prepared.clear();return true;}
  function recover(why){if(restoreDistrict())return true;if(mode==='full'){mode='compatible';reason=why;apply();request();return true;}if(mode==='compatible'&&compact){compactFailed=true;compact=compactTill=null;mode='photo-base';reason=why;apply();return true;}if(mode==='compatible'||mode==='photo-base'){reason=why;emergency();return true;}return false;}
  if(mode!=='full'){apply();request();}
- function inspect(m){
-  const p=renderer.properties.get(m).currentProgram?.program;if(!p)return null;
+ function inspect(m,drawn=false){
+  const props=renderer.properties.get(m),p=props.currentProgram?.program;
+  // Three keeps the previous program on a dirty material until setProgram
+  // actually binds its new version. A culled mesh (or an interrupted draw)
+  // can retain the rejected array program after the original 2D art returns.
+  // Never downgrade the restored terrain on that stale native link result.
+  // Explicit compile/stage probes below must still check their own program.
+  if(!p||(drawn&&props.__version!==m.version))return null;
   if(!inspected.has(p))inspected.set(p,inspectProgram(gl,p,cap));
   const v=inspected.get(p);records.set(m.name||'Road',v);return v;
  }
@@ -284,7 +290,7 @@ export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,so
   for(const mesh of [groundMesh,...tills.keys()]){
    if(!mesh.visible)continue;
    for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
-    const r=inspect(m);if(r&&!r.within){
+    const r=inspect(m,true);if(r&&!r.within){
      if(restoreDistrict())return; // all old programs rebind on next native frame
      if(mode==='full'){recover(r.error||'Shader nền vượt giới hạn texture');break;}
      if(compact||!baseEmergency)recover(r.error||'Shader nền không liên kết');
