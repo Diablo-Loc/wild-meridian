@@ -5,13 +5,13 @@
 // telemetry. This module uses only the existing, licensed local scan assets.
 import * as T from './vendor/three.module.min.js';
 import {HALF,roadX,lakeWalk,WATER} from './world.mjs';
-import {groundColorSampler,makeShoulderStrip} from './shoulder-blend.mjs';
+import {groundColorSampler,makeShoulderStrip} from './shoulder-strip.mjs';
 import {roadFinish} from './road-surface.mjs';
 import {applyGroundDetail} from './ground-detail.mjs';
 import {applyGroundContact} from './ground-contact.mjs';
 import {applyHeadwallPhoto} from './headwall-photo.mjs';
 
-export const terrainBuild='v54-terrain16-r1';
+export const terrainBuild='v54-terrain16-r2';
 export const minimumFullSamplers=32;
 export const chooseTerrainProfile=c=>c?.isWebGL2&&Number(c.maxTextures)>=minimumFullSamplers?'full':'compatible';
 const dim=768,root=new URL('./media/',import.meta.url);

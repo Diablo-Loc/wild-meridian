@@ -1,6 +1,8 @@
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{createHash}from'node:crypto';
 import * as T from'../dist/vendor/three.module.min.js';
 import {applyGroundDetail} from'../dist/ground-detail.mjs';
+import * as pureShoulder from'../dist/shoulder-strip.mjs';
+import * as optionalShoulder from'../dist/shoulder-blend.mjs';
 import{terrainBuild,minimumFullSamplers,chooseTerrainProfile,inspectProgram,installCompactMaterial}from'../dist/terrain-compatibility.mjs';
 test('only real WebGL2 adapters with at least the complete v54 sampler budget choose full terrain',()=>{
  assert.equal(minimumFullSamplers,32);assert.match(terrainBuild,/^v54-terrain16-/);
@@ -38,4 +40,13 @@ test('all compatible photographic scan inputs already exist locally and exactly 
   const source=readFileSync(new URL(folder+'/provenance.json',root),'utf8');assert.match(source,/CC0/i);
   for(const file of files){const b=readFileSync(new URL(folder+'/'+file,root)),hex=createHash('sha256').update(b).digest('hex');assert.ok(source.includes(hex),folder+'/'+file+' matches declared source asset');}
  }
+});
+
+test('the pure packed road/terrain sampler is independent of the optional shoulder material',()=>{
+ for(const name of ['groundColorSampler','makeShoulderStrip','shoulderAxisAt'])assert.equal(pureShoulder[name],optionalShoulder[name],name+' is the exact same pure implementation');
+ assert.equal(pureShoulder.columns,921);assert.equal(pureShoulder.step,5);
+ const compat=readFileSync(new URL('../dist/terrain-compatibility.mjs',import.meta.url),'utf8');
+ assert.match(compat,/from '\.\/shoulder-strip\.mjs'/);
+ assert.doesNotMatch(compat,/from '\.\/shoulder-blend\.mjs'/);
+ const pure=readFileSync(new URL('../dist/shoulder-strip.mjs',import.meta.url),'utf8');assert.doesNotMatch(pure,/shoulder-blend\.mjs'|TextureLoader|fetch\(/);
 });

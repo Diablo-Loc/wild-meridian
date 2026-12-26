@@ -8,7 +8,7 @@ const temp=await mkdtemp(resolve(tmpdir(),'wm-compat16-')),root=resolve('dist'),
 if(process.env.GITHUB_ACTIONS==='true')execFileSync('git',['fetch','--no-tags','--depth=1','origin',pin],{timeout:45000});
 assert.equal(execFileSync('git',['rev-parse',pin+'^{tree}'],{encoding:'utf8'}).trim(),tree);
 execFileSync('tar',['-xf','-','-C',temp],{input:execFileSync('git',['archive',pin,'dist'],{maxBuffer:80*1024*1024})});
-const roots={candidate:root,base,full:root,'bad-compact':root,'bad-full':root,'asset-fallback':root};
+const roots={candidate:root,base,full:root,'bad-compact':root,'bad-full':root,'asset-fallback':root,'shoulder-fallback':root,'shoulder-full-fallback':root};
 await mkdir(out,{recursive:true});
 const hook=`
 window.__wmState=()=>({...game.dataset,diag:stats?.terrainDiagnostics?.(),status:stats?.terrainStatus?.(),active:stats?.passGroundActive,tri:stats?.passGroundTriangles,foot:walkerGround(p.x,p.z),camera:cam?.position.toArray(),x:p.x,z:p.z,nativeCap:window.__nativeTextureLimit,shadow:qualityControl?.state.shadow,terrainShadow:window.__wmGround()?.receiveShadow,till:stats?.tillRegion,shadowReceiver:window.__wmGround()?.material?.customProgramCacheKey?.().includes('local-real-shadow-weight-v1')});
@@ -51,6 +51,7 @@ let activeRoot='candidate';
 const server=createServer(async(q,r)=>{try{const root=roots[activeRoot],u=new URL(q.url,'http://localhost'),f=resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+sep))throw Error('outside');let data=await readFile(f);if(f.endsWith('/game.mjs'))data=String(data).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(window.__wmPaused){window.__wmStopped=true;return;}requestAnimationFrame(frame);')+hook;
 if(activeRoot==='bad-compact'&&f.endsWith('/terrain-compatibility.mjs'))data=String(data).replace("\n };\n mat.customProgramCacheKey=()=>key+':wm-compatible-terrain-16-v1:'","\n s.fragmentShader+='\\n WM_NATIVE_FORCED_SHADER_LINK_FAILURE';\n };\n mat.customProgramCacheKey=()=>key+':wm-compatible-terrain-16-v1:'");
 if(activeRoot==='bad-full'&&f.endsWith('/landscape.mjs'))data=String(data).replace('applyGroundDetail(groundMaterial);',"applyGroundDetail(groundMaterial);const priorFail=groundMaterial.onBeforeCompile,priorFailKey=groundMaterial.customProgramCacheKey.call(groundMaterial);groundMaterial.onBeforeCompile=function(s,r){priorFail.call(this,s,r);s.fragmentShader+='\\n WM_NATIVE_FORCED_SHADER_LINK_FAILURE';};groundMaterial.customProgramCacheKey=()=>priorFailKey+':test-only-link-failure';");
+if((activeRoot==='shoulder-fallback'||activeRoot==='shoulder-full-fallback')&&f.endsWith('/shoulder-blend.mjs')){r.statusCode=404;r.end();return;}
 if(activeRoot==='asset-fallback'&&f.endsWith('/humus/moss-albedo.webp')){r.statusCode=404;r.end();return;}
 r.setHeader('Content-Type',({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'})[extname(f)]??'application/octet-stream');r.setHeader('Cache-Control','no-store');r.end(data);}catch(e){r.statusCode=404;r.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await pw.firefox.launch({headless:false});
@@ -62,11 +63,13 @@ const results={};const run=async(kind,force,poses,route='?graphics=balanced')=>{
  await p.goto('http://127.0.0.1:'+server.address().port+'/'+route,{waitUntil:'domcontentloaded',timeout:150000});if(!fixed)await p.getByRole('button',{name:'Bắt đầu khám phá'}).click({timeout:150000});
  let ready=false;for(let i=0;i<45;i++){await p.waitForTimeout(1200);const s=await p.evaluate(()=>({...window.__wmState(),materials:Array.isArray(window.__wmGround()?.material)?window.__wmGround().material.length:1}));console.log(kind,'state',i,JSON.stringify(s));let ok=false;
  if(kind==='bad-compact')ok=s.diag?.mode==='photo-base'&&s.diag?.scan==='fallback'&&s.diag?.groups?.['Terrain / compatible real scans']?.linked===false&&s.diag?.groups?.['Terrain / compatible real scans']?.error.includes('WM_NATIVE_FORCED_SHADER_LINK_FAILURE')&&s.diag?.groups?.['Terrain / base CC0 scans']?.linked===true;
+ else if(kind==='shoulder-fallback')ok=s.diag?.mode==='compatible'&&s.diag?.scan==='ready'&&s.status?.shore==='fallback'&&s.diag?.gravel===false&&s.diag?.groups?.['Terrain / compatible real scans']?.linked===true;
+ else if(kind==='shoulder-full-fallback')ok=s.diag?.mode==='full'&&s.status?.shore==='fallback'&&s.diag?.gravel===false&&s.diag?.groups?.['natural:forest_ground_04']?.linked===true&&!s.active;
  else if(kind==='asset-fallback')ok=s.diag?.scan==='fallback'&&s.diag?.groups?.['Terrain / base CC0 scans']?.linked===true;
  else if(kind==='bad-full')ok=s.diag?.mode==='compatible'&&s.diag?.scan==='ready'&&s.diag?.groups?.['natural:forest_ground_04']?.linked===false&&s.diag?.groups?.['natural:forest_ground_04']?.error.includes('WM_NATIVE_FORCED_SHADER_LINK_FAILURE');
  else if(force)ok=s.diag?.scan==='ready'&&s.diag?.groups?.['Terrain / compatible real scans']?.linked===true;
  else ok=s.materials===3;
- if(ok&&(fixed?(route.includes('till-runnel')?s.till==='descent':route.includes('bay-footpath')?s.till==='bay':true):s.active)){ready=true;break;}}
+ if(ok&&(kind==='shoulder-full-fallback'?true:fixed?(route.includes('till-runnel')?s.till==='descent':route.includes('bay-footpath')?s.till==='bay':true):s.active)){ready=true;break;}}
  assert.ok(ready,kind+' terrain not ready');
  if(high&&!fixed){await p.keyboard.press('t');await p.waitForFunction(()=>{const s=window.__wmState();return s.shadow&&s.terrainShadow&&s.shadowReceiver;},null,{timeout:120000});}
  await p.evaluate(()=>window.__wmFreeze());await p.waitForFunction(()=>window.__wmStopped===true);
@@ -83,6 +86,7 @@ try{
  if(['all','recovery'].includes(part)){
   await run('bad-compact',true,poses.slice(0,1));await run('bad-full',false,poses.slice(1,2));await run('asset-fallback',true,poses.slice(0,1));
  }
+ if(['all','shoulder-fallback'].includes(part)){await run('shoulder-fallback',true,poses.slice(0,1));await run('shoulder-full-fallback',false,poses.slice(1,2));}
  if(['all','high'].includes(part))await run('candidate',true,[[293,-.23]],'?graphics=high');
  if(['all','routes'].includes(part))for(const v of ['till-runnel','bay-footpath','shore','stars'])await run('candidate',true,[[v,0]],'?qa=1&view='+v+'&graphics=balanced');
  if(['all','full','paired'].includes(part)){
