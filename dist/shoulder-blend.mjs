@@ -110,15 +110,15 @@ function install(material,strip,photo,ground){
  material.needsUpdate=true;
 }
 export function createShoulderBlend(geometry,groundMaterial,roadMaterial,{loadTexture,onPhoto}={}){
- let active=false;
- if(!loadTexture&&typeof document==='undefined')return {get active(){return false}};
- const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
+ let active=false,state='idle';
+ if(!loadTexture&&typeof document==='undefined')return {get active(){return false},get state(){return 'disabled'}};
+ const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));state='loading';
  Promise.resolve().then(()=>loader(new URL('./media/layby/gravel-photo.png',import.meta.url))).then(photo=>{
   photo.colorSpace=T.NoColorSpace;photo.wrapS=photo.wrapT=T.RepeatWrapping;photo.anisotropy=4;
   photo.minFilter=T.LinearMipmapLinearFilter;photo.magFilter=T.LinearFilter;photo.needsUpdate=true;
   const strip=new T.DataTexture(makeShoulderStrip(groundColorSampler(geometry)),columns,3,T.RGBAFormat,T.UnsignedByteType);
   strip.minFilter=strip.magFilter=T.LinearFilter;strip.generateMipmaps=false;strip.needsUpdate=true;
-  install(groundMaterial,strip,photo,true);install(roadMaterial,strip,photo,false);active=true;onPhoto?.();
- }).catch(()=>{});
- return {get active(){return active}};
+  install(groundMaterial,strip,photo,true);install(roadMaterial,strip,photo,false);active=true;state='ready';onPhoto?.({strip,photo});
+ }).catch(()=>{state='fallback';});
+ return {get active(){return active},get state(){return state}};
 }

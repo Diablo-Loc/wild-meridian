@@ -84,7 +84,7 @@ export function createRenderQuality(renderer,scene,{quality=1,enabled=true,shado
   for(const [o,old] of casterSet)o.castShadow=old;for(const [o,old] of receiverSet)o.receiveShadow=old;casterSet.clear();receiverSet.clear();renderer.shadowMap.enabled=false;
  }
  function select(){
-  scene.traverse(o=>{if(!o.isMesh)return;if(isNearCaster(o)&&!casterSet.has(o)){casterSet.set(o,o.castShadow);o.castShadow=true;}if(isReceiver(o)&&!receiverSet.has(o)){receiverSet.set(o,o.receiveShadow);o.receiveShadow=true;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if((m?.isMeshStandardMaterial||m?.isMeshLambertMaterial)&&!softened.has(m)){softened.add(m);softenLocalShadow(m,weight);}}});
+  scene.traverse(o=>{if(!o.isMesh)return;if(isNearCaster(o)&&!casterSet.has(o)){casterSet.set(o,o.castShadow);o.castShadow=true;}if(isReceiver(o)&&(!receiverSet.has(o)||o.userData?.compatTerrain===true)){if(!receiverSet.has(o)){receiverSet.set(o,o.receiveShadow);o.receiveShadow=true;}for(const m of (Array.isArray(o.material)?o.material:[o.material]))if((m?.isMeshStandardMaterial||m?.isMeshLambertMaterial)&&!softened.has(m)){softened.add(m);softenLocalShadow(m,weight);}}});
  }
  function update(x,y,z,t){
   if(!enabled)return;

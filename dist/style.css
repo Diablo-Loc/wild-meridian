@@ -6,3 +6,5 @@
 .detail-status{position:absolute;right:5vw;top:clamp(130px,15vh,200px);z-index:4;background:rgba(15,24,23,.78);padding:7px 12px;border-radius:8px;color:#f2efd9;font:600 .72rem/1.4 system-ui,sans-serif;max-width:60vw;pointer-events:none}.quiet .detail-status{display:none}
 
 #start:disabled{cursor:wait;opacity:.72}#game[data-renderer=unsupported] #start:disabled{cursor:not-allowed}
+
+.gpu-diagnostics{margin-top:.55rem;font-size:12px;opacity:.85}.gpu-diagnostics summary{cursor:pointer}.gpu-diagnostics pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto;background:#102321;padding:9px;color:#d5e9d9;border-radius:6px;font-size:11px}.gpu-diagnostics button{margin-top:7px;font-size:11px;padding:6px 9px}

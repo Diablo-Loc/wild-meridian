@@ -222,7 +222,7 @@ function makeBayHerbs(scene,patch,rocks){
  plants.forEach(([x,y,z,w,h,a,t],i)=>{m.setMatrixAt(i,M.compose(v.set(x,y,z),q.setFromAxisAngle(u,a),S.set(w,h,w)));m.setColorAt(i,c.setRGB(t*.96,t,t*.81));});
  m.computeBoundingSphere();m.visible=false;scene.add(m);return m;
 }
-export function createDescentSoil(scene,sourceMesh,ready,ground,rocks=[]){
+export function createDescentSoil(scene,sourceMesh,ready,ground,rocks=[],compatibility=()=>null){
  const original=sourceMesh.geometry,parentMat=sourceMesh.material;
  let active=null,version=-1,failed=false,stones=null,herbs=null;
  const cache=new Map(),jobs=new Map(),mat=soilMaterial(parentMat);
@@ -247,14 +247,14 @@ export function createDescentSoil(scene,sourceMesh,ready,ground,rocks=[]){
       if(!step.done)return;
       const patch=step.value,mesh=new T.Mesh(patch.geo,mat);jobs.delete(zone);
       mesh.name='Continuous till terraces: '+zone.id;mesh.visible=false;mesh.renderOrder=sourceMesh.renderOrder;
-      scene.add(mesh);cache.set(zone,{zone,patch,mesh});
+      scene.add(mesh);compatibility()?.registerTill(mesh,mat);cache.set(zone,{zone,patch,mesh});
      }
      active=cache.get(zone);sourceMesh.geometry=active.patch.base;active.mesh.visible=true;
     }catch{restore();failed=true;}
    }
    if(active?.zone.id==='bay'){herbs??=makeBayHerbs(scene,active.patch,rocks);herbs.visible=Math.hypot(x+290,z+84)<58;}
    if(active?.zone.id==='descent'){stones??=makeTillStones(scene,rocks);stones.update(x,z,active.patch);}
-   if(active&&version!==parentMat.version){mat.needsUpdate=true;version=parentMat.version;}
+   if(active&&version!==parentMat.version){mat.needsUpdate=true;version=parentMat.version;}if(active)compatibility()?.updateTill(active.mesh,mat);
   },
   footing(x,z,base){
    if(!active)return base;

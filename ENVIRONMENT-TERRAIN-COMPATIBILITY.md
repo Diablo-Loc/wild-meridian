@@ -1,0 +1,29 @@
+# Opaque terrain on 16-sampler WebGL2 adapters
+
+**Fix target:** the v54 material specialization assumes more fragment samplers than WebGL2's guaranteed minimum (16). The existing generic terrain group genuinely links with 28 active sampler units in the pinned v54 scene, while its full-cover humus and close shaders link with 4 and 14. If only the generic group cannot render, the road and brown forest patches remain, but broad jagged pale/blue gaps expose background/water and make anchored boulders appear suspended. This is not a missing height grid or a hosting-only failure.
+
+The game now selects a compatible opaque Standard/PBR terrain material whenever WebGL2 reports fewer than 32 available fragment texture units; quality mode is independent. At startup and on any genuine shader-link failure it retains the already-authored vertex palette with its calibrated photographic albedo, GL normal, roughness, and existing headwall/contact receiver. The complete lower-sampler scan material is installed only after native shader precompilation reports successful linking and counts active sampler arrays within budget. If a scan cannot load, or the compact candidate cannot link, the calibrated real photo base remains. An actual failure on the full-cap path is detected after rendering and triggers the same recovery; the diagnostic records the native program link/error details. The old road shader is maintained whenever it can link, with a local textured compatibility path if it cannot.
+
+The compact material uses two 5-layer texture arrays (768² RGBA, one sRGB albedo array and one linear data array); scans are the existing checked-in moss, duff, earth, pine litter, and leafy turf. It retains the existing shared gravel/shoulder strip, ecological field, full-cover forest mask, close irregular mineral edge, actual survey-headwall reflectance/normal map, and till geometry. Its existing photos retain calibrated metre scales and natural pigment variation; normal and roughness information are used in the actual PBR material. No new height, geometry, invisible plane, shader discard, transparent overlay, remote asset, telemetry, or change to player footing or traversal is introduced. The full shader and static partition remain the authoritative path for adapters reporting at least 32 units.
+
+Asset provenance and checksums are already included in the distribution: [humus](dist/media/humus/provenance.json), [earth and needles](dist/media/mature-fir/provenance.json), [meadow](dist/media/meadow/provenance.json), [base forest scan](dist/media/materials/provenance.json), [photographic gravel](dist/media/layby/provenance.json), [headwall](dist/media/headwall/provenance.json), and [survey material](dist/media/headwall-survey/SOURCE.md). The fourteen existing scan/gravel inputs used by the compatible/base layers match their declared SHA-256 checksums. Photos and DEM source data retain their original documented CC0 terms.
+
+## Actual native QA
+
+The pinned baseline is the public v54 commit `47a2c3f28b28433cfd9b22fef2c42b80e1f9f91c`, source tree `1b40dc5e62e508952e3721ca9b353afc3bfdbef1`. A true native Firefox WebGL2 implementation with 32 fragment units is routed through the 16-unit profile by a test-only capability wrapper. Program LINK_STATUS and actual active uniform sampler sizes are measured on that same real implementation. This is a compatibility test, not an Intel driver/hardware FPS benchmark.
+
+| Heading | Exact v54 generic group removed: absent terrain pixels | Compatible terrain: absent pixels | Compatible behind-surface depth leaks |
+|---|---:|---:|---:|
+| 015° | 219,249 | 0 | 0 |
+| 265° | 204,145 | 0 | 0 |
+| 080° | 194,101 | 0 | 0 |
+| 104° | 182,996 | 0 | 0 |
+| 249° | — | 0 | 0 |
+| 293° | — | 0 | 0 |
+| 311° | — | 0 | 0 |
+
+The color-coverage oracle draws the same actual ground and road geometry with an opaque reference material against a sentinel background. The independent depth witness draws slightly *behind* the same surface without clearing the real depth buffer: the cyan witness cannot appear where terrain has written depth. All 1200×675 compatible captures retained complete reference coverage and framebuffer alpha 255. The original v54 group intentionally omitted only in the test creates the same jagged missing-ground shape and simultaneously permits the depth witness to be visible. The new profile uses 10 active terrain samplers and 9 road samplers in Balanced; real High local-shadow variants linked at 11. On the real full-capability path, the pinned v54 and new generic, humus, close and road programs have identical actual GLSL source hashes and active uniforms at 015° and 265°, with matching full terrain geometry hashes and player footing. The no-QA literal Auto entrypoint exercises actual Start, walking, car entry, acceleration, braking, car exit, camera, map and Auto→Balanced walking. Additional native checks cover genuine bad compact and bad full GLSL links, actual missing moss photo HTTP 404, High daytime shadows, descent, bay, shoreline and stars.
+
+Run `npm test`; the independent new browser gate is `xvfb-run -a node tools/terrain-compatibility-qa.mjs` and `xvfb-run -a node tools/terrain-compat-controls-qa.mjs` with Playwright installed. Earlier historical gates remain unchanged. The game exposes the actual runtime build marker `v54-terrain16-r1` and GPU details locally through **Bản đồ (M) → Chẩn đoán đồ họa → Sao chép chẩn đoán**. A precompiled failed group can have `linked:false` and an actual native info log even before any draw-time shader-error callback occurs. Normal successful terrain remains visible throughout initial loading and the status no longer hides while the detailed near-pass geometry is still building.
+
+This resolves the missing opaque terrain rendering mechanism. It does not establish final forest or vehicle art fidelity, nor guarantee a frame rate on a specific laptop.

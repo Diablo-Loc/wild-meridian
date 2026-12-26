@@ -59,5 +59,5 @@ uniform vec3 wmAirSun;
   });
  }
  function update(dir,mist,hour){sun.value.copy(dir);density.value=valleyAirStrength(hour,mist);}
- return {install,update};
+ return {install,update,installMaterial:mat=>install({traverse:fn=>fn({isMesh:true,material:mat})})};
 }
