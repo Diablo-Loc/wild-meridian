@@ -100,7 +100,7 @@ try{
  server=createServer(async(q,r)=>{try{
   const pathname=new URL(q.url,'http://localhost').pathname;if(pathname==='/blank'){r.setHeader('Content-Type','text/html');r.end('<title>Lifecycle control</title>');return;}
   const [,mode,k,...parts]=pathname.split('/');assert.ok(['still','live','replay'].includes(mode)&&['base','new'].includes(k));
-  const name=parts.join('/')||'index.html',dir=k==='base'?resolve(tmp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));let b=await readFile(path);
+  const name=parts.join('/')||'index.html';if(name==='vehicle-hero.mjs'){r.statusCode=404;r.end();return;}const dir=k==='base'?resolve(tmp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));let b=await readFile(path);
   if(name==='game.mjs'){
    let s=String(b);assert.equal(s.split('render.render(scene,cam)').length,2);assert.ok(s.includes('function frame(ts){requestAnimationFrame(frame);'));
    if(mode!=='still')s=s.replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(globalThis.__park)return;requestAnimationFrame(frame);globalThis.__raw?.push(ts);');

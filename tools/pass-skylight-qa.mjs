@@ -40,6 +40,7 @@ const browser=bin?await pw.chromium.launch({headless:true,...(bin?{executablePat
 try{
  const page=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1});
  await page.route('**/moving-sky.mjs',r=>r.abort()); // original photographed sky for this pinned historical comparison
+ await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
  await page.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
  await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry

@@ -9,6 +9,7 @@ try{tmp=await mkdtemp(resolve(tmpdir(),'wm-stand-'));if(process.env.GITHUB_ACTIO
  await page.route('**/moving-sky.mjs',r=>r.abort()); // original photographed sky for this pinned historical comparison
  await page.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
  await page.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
+ await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
  await page.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
  await page.route('**/humus-floor.mjs',r=>r.abort());

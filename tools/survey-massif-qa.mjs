@@ -131,6 +131,7 @@ try{
  server=createServer(async(q,r)=>{try{
   const [,k,...parts]=new URL(q.url,'http://localhost').pathname.split('/');assert.ok(['base','new','fallback'].includes(k));
   const name=parts.join('/')||'index.html',dir=k==='base'?resolve(temp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));
+  if(name==='vehicle-hero.mjs'){r.statusCode=404;r.end();return;} // isolate later car upgrade
   if(name==='headwall-survey.mjs'){r.statusCode=404;r.end();return;} // isolate later optional inner mountains
   if(k==='fallback'&&name==='survey-massif.mjs'){r.statusCode=404;r.end();return;}
   let data=await readFile(path);

@@ -26,6 +26,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));if(out)await mkdir(out,{rec
 const browser=await chromium.launch({headless:true,...(bin?{executablePath:bin}:{}),args:['--no-sandbox','--no-zygote','--in-process-gpu','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--ignore-gpu-blocklist','--renderer-process-limit=1']});
 try{
  const page=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)},deviceScaleFactor:1}),errors=[];
+ await page.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
  await page.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
  await page.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
  await page.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs

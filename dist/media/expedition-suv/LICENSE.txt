@@ -1,0 +1,6 @@
+“Luxury SUV” by vinish.dev — Creative Commons Attribution 4.0 International (CC BY 4.0).
+Creator: https://vinish.dev/free-3d-models/realistic-cars
+Source GLB: https://models.vinish.dev/realistic-cars/luxury-suv.glb
+License: https://creativecommons.org/licenses/by/4.0/
+Source SHA256: 40990c9f7c06e5407d8f52186ec2a393322e339acfaf88cd8a50e382daa5f8b8
+Wild Meridian adaptation: geometry simplification; material batching; color and normal atlas; slate body recoloring; scale, placement, reduced windshield tint, wheel pivot animation, first-person camera integration. Original creator is not affiliated with this game. Offline conversion uses Meshoptimizer (MIT, Arseny Kapoulkine); no Meshoptimizer runtime dependency.

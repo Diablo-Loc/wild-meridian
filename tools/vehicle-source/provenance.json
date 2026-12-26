@@ -1,0 +1,71 @@
+{
+  "acquired_utc": "2026-12-26T01:33:30.496425+00:00",
+  "official_page": "https://vinish.dev/free-3d-models/realistic-cars",
+  "method": "Official creator page public Download GLB control, browser download success; no login or purchase.",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "files": [
+    {
+      "path": "vinish-source/luxury-suv.glb",
+      "sha256": "40990c9f7c06e5407d8f52186ec2a393322e339acfaf88cd8a50e382daa5f8b8",
+      "bytes": 4459420,
+      "source": "https://models.vinish.dev/realistic-cars/luxury-suv.glb",
+      "asset": {
+        "generator": "glTF-Transform v4.5.1",
+        "version": "2.0",
+        "copyright": "\"Luxury SUV\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+        "extras": {
+          "title": "Luxury SUV",
+          "author": "vinish.dev",
+          "license": "CC BY 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "source": "https://vinish.dev/free-3d-models/",
+          "credit": "\"Luxury SUV\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0"
+        }
+      }
+    }
+  ],
+  "conversion": {
+    "meshoptimizer": "1.3.0",
+    "pillow": "13.0.0",
+    "numpy": "2.3.5",
+    "near_triangles": 37155,
+    "far_triangles": 11792,
+    "draws_each": 8,
+    "source_triangles": 157159,
+    "source_draw_slots": 95,
+    "albedo_atlas": [
+      2048,
+      2048
+    ],
+    "normal_atlas": [
+      1024,
+      1024
+    ],
+    "adaptations": [
+      "body recoloring to slate blue-grey",
+      "reduced windshield and rear glass opacity for driver visibility",
+      "surface simplification with retained UVs and normals",
+      "batched materials with texture tiles and independently pivoted wheels",
+      "near/far LOD, wheelbase normalization and physical cockpit camera",
+      "visual terrain footing fit across actual tyre contact positions"
+    ]
+  },
+  "generated": [
+    {
+      "path": "dist/media/expedition-suv/albedo.webp",
+      "bytes": 783530,
+      "sha256": "865e26be77e7f24095cbd284ddefb8944900d43b49a7f7d2766ea015422887b5"
+    },
+    {
+      "path": "dist/media/expedition-suv/normal.webp",
+      "bytes": 722278,
+      "sha256": "99b80b46a8ac5ff346f3c9b5a5664ab52ef4fe30b268910cd10b562034b14c27"
+    },
+    {
+      "path": "dist/media/expedition-suv/vehicle.bin",
+      "bytes": 2001964,
+      "sha256": "9de0c824631188ff7ff4dd7386926899b096def9abb28d8f5e66d4f5e98935bc"
+    }
+  ]
+}

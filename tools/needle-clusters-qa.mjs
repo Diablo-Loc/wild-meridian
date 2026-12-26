@@ -6,6 +6,7 @@ async function pageFor(kind,view,high,auto=false){let browser;try{browser=bin?aw
 await p.route('**/moving-sky.mjs',r=>r.abort()); // original photographed sky for this pinned historical comparison
 await p.route('**/woodland-botany.mjs',r=>r.abort()); // isolate the later optional botanical replacement
 await p.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
+await p.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
 await p.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
 await p.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
 p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid|too many/i.test(m.text()))errors.push(m.text().slice(0,1300));});

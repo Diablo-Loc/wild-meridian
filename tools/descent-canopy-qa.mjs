@@ -35,6 +35,7 @@ try{
  const out=process.env.WM_CANOPY_CAPTURES;if(out)await mkdir(out,{recursive:true});
  async function capture(view,kind){
   const p=await browser.newPage({viewport:{width:Number(process.env.WM_CANOPY_WIDTH)||864,height:Math.round((Number(process.env.WM_CANOPY_WIDTH)||864)*9/16)},deviceScaleFactor:1});
+  await p.route('**/vehicle-hero.mjs',r=>r.abort()); // isolate the later optional hero-vehicle upgrade
   await p.route('**/headwall-survey.mjs',r=>r.abort()); // isolate the later optional inner bedrock
   await p.route('**/terrain-specializer.mjs',r=>r.abort()); // isolate the later optional terrain programs
   await p.route('**/survey-massif.mjs',r=>r.abort()); // isolate this historical feature from later mountain geometry
