@@ -53,3 +53,23 @@ test('historical East pin and original West thresholds remain; healthy native V6
  assert.match(s,/replyHistoricalEastColony\(r,kind,name/);
  for(const n of ['woodland-colonies-native-qa','roadside-submission-qa','integrated-v62-qa'])assert.doesNotMatch(await read(n),/replyHistoricalEastColony|east-apron-v65-isolation/);
 });
+
+test('forest-edge sibling extracts the same actual East hook and injects syntactically valid native game JS',async()=>{
+ const {textureProfileProbe}=await import('../tools/settled-pass-flora.mjs');
+ const {spawnSync}=await import('node:child_process');
+ const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
+ const src=await read('tools/east-apron-qa.mjs'),sibling=await read('tools/forest-edge-visual-qa.mjs');
+ // Exact extraction used by the sibling native runner; its boundary and
+ // compile contract are required, not an independently invented mock hook.
+ assert.ok(sibling.includes("src.slice(src.indexOf('const hook=')+11,src.indexOf('\\nconst server=createServer'))"));
+ const code=src.slice(src.indexOf('const hook=')+11,src.indexOf('\nconst server=createServer'));
+ assert.ok(code.startsWith('`')&&code.endsWith('`;'));
+ const hook=Function('textureProfileProbe','return '+code)(textureProfileProbe);
+ assert.ok(hook.includes('window.__wmShot=')&&hook.includes('depthLeaks'));
+ const poseStart=sibling.indexOf('const setPose=')+'const setPose='.length;
+ const poseEnd=sibling.indexOf('`;',poseStart)+2;
+ const setPose=Function('return '+sibling.slice(poseStart,poseEnd))();
+ // Same textual edits as the sibling applies to the actual shipped game.
+ const game=(await read('dist/game.mjs')).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){requestAnimationFrame(frame);if(window.wmEdgePause)return;').replace('render.render(scene,cam)','if(!window.wmEdgePrimed){render.render(scene,cam);window.wmEdgePrimed=true;}')+hook+setPose;
+ const parsed=spawnSync(process.execPath,['--check','--input-type=module'],{input:game,encoding:'utf8'});assert.equal(parsed.status,0,parsed.stderr);
+});

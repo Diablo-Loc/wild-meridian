@@ -17,6 +17,7 @@ assert.equal(execFileSync('git',['rev-parse',pin+'^{tree}'],{encoding:'utf8'}).t
 assert.equal(execFileSync('git',['rev-parse',pin+':dist'],{encoding:'utf8'}).trim(),'25e4e01dd383962025fa6f05c4b6b5bb2b51a327');
 execFileSync('tar',['-xf','-','-C',temp],{input:execFileSync('git',['archive',pin,'dist'],{maxBuffer:90*1024*1024})});
 await mkdir(out,{recursive:true});
+const colonyReceipts=[];
 const hook=`
 ${textureProfileProbe}
 window.__wmState=()=>({...game.dataset,diag:stats?.terrainDiagnostics?.(),status:stats?.terrainStatus?.(),active:stats?.passGroundActive,tri:stats?.passGroundTriangles,foot:walkerGround(p.x,p.z),camera:cam?.position.toArray(),x:p.x,z:p.z,nativeCap:window.__nativeTextureLimit,trees:stats?.eastApronTrees,herbs:stats?.eastApronHerbs,treeState:stats?.eastApronTreeState,plantState:stats?.eastApronPlantState,apronTris:stats?.eastApronTriangles,districts:stats?.roadsideDistricts,shadow:qualityControl?.state.shadow,terrainShadow:window.__wmGround()?.receiveShadow,till:stats?.tillRegion,measuredSky:!!scene?.userData.measuredSkyAir,shadowReceiver:window.__wmGround()?.material?.customProgramCacheKey?.().includes('local-real-shadow-weight-v1'),westColonyBatches:scene?.children.filter(o=>o.userData.wmColony===true).length??0});
@@ -106,7 +107,6 @@ window.__wmShot=({drop=false,legacyRoad=false}={})=>{
  for(let i=0;i<scene.children.length;i++)scene.children[i].visible=visibility[i];scene.background=bg;render.setClearColor(clear,alpha);
  return {png,draws,tris,programs,geometry,depth:{oracleCovered,actualCovered,missing,excess,depthLeaks,groundLeaks,roadLeaks,oldBroadLeaks,discardPixels,unexplainedLegacyLeaks,pavedCoreLeaks,legacySource,legacyProbeSource,alphaMin,width:canvas.width,height:canvas.height},state:window.__wmState(),mat:meshes.map(m=>Array.isArray(m.material)?m.material.map(n=>n.name):m.material.name)};
 };`;
-const colonyReceipts=[];
 const server=createServer(async(q,r)=>{try{
  const request=new URL(q.url,'http://localhost'),[,kind,...parts]=request.pathname.split('/'),name=parts.join('/')||'index.html',dir=kind==='base'?base:root,f=resolve(dir,name);assert.ok(f.startsWith(dir+sep));
  // This gate compared v55 against east-only changes before v62. Pedon
