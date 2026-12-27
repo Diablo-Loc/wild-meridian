@@ -20,7 +20,14 @@ export function carpetObstacles(rocks=[],trees=[],shrubs=[]){
  for(const [x,,z,s] of rocks)add(x,z,Math.max(.42,s*.89+.19));
  for(const [x,,z,h=8] of trees)add(x,z,Math.max(.30,Math.min(.90,h*.067)));
  for(const [x,,z,w] of shrubs)add(x,z,.48*w);
- return (x,z)=>!(bins.get(Math.floor(x/size)+':'+Math.floor(z/size))??[]).some(([a,b,r])=>(x-a)**2+(z-b)**2<r*r);
+ const point=(x,z)=>!(bins.get(Math.floor(x/size)+':'+Math.floor(z/size))??[]).some(([a,b,r])=>(x-a)**2+(z-b)**2<r*r);
+ // Optional finite-footprint query for multi-root plant beds. The old
+ // centre-point queries and bin contents are unchanged.
+ point.disk=(x,z,radius)=>{
+  for(let j=Math.floor((z-radius)/size);j<=Math.floor((z+radius)/size);j++)for(let i=Math.floor((x-radius)/size);i<=Math.floor((x+radius)/size);i++){
+   const near=bins.get(i+':'+j);if(near&&near.some(([a,b,r])=>(x-a)**2+(z-b)**2<(r+radius)**2))return false;
+  }return true;
+ };return point;
 }
 // The world grid is fixed, not randomized around the camera. Adjacent tiles
 // never reuse their points; returning to the same place yields the same turf.

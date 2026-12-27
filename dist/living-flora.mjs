@@ -25,7 +25,7 @@ export function decodeLivingPlant(data,max=900){
  if(g.boundingBox.max.y<.04||g.boundingBox.max.y>.60||g.boundingBox.min.y<-.06){g.dispose();throw Error('Invalid plant bounds');}
  return g;
 }
-export function localFloraTile(tx,tz,sample,field,clear,habitat){
+export function localFloraTile(tx,tz,sample,field,clear,habitat,colony=null){
  const n=25,size=6,out=[],spacing=size/n;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const gx=tx*n+i,gz=tz*n+j,r=seedRand((Math.imul(gx,73856093)^Math.imul(gz,19349663)^0x54a887)>>>0);
@@ -34,7 +34,7 @@ export function localFloraTile(tx,tz,sample,field,clear,habitat){
   // Avoid three refined-height queries there, especially while driving.
   if(d<6.73||d>145||z<490||z>725||!clear(x,z))continue;
   const y=sample(x,z);if(!Number.isFinite(y)||y<WATER+3)continue;
-  const slope=Math.hypot(sample(x+.65,z)-y,sample(x,z+.65)-y)/.65;
+  const dx=sample(x+.65,z)-y,dz=sample(x,z+.65)-y,slope=Math.hypot(dx,dz)/.65;
   if(!Number.isFinite(slope)||slope>.83)continue;
   const [zone,grass,canopy]=field.coverAt(x,z,y,slope),patch=fb(x*.43+9,z*.46-20),moist=fb(x*.85-14,z*.79+12),fine=fb(x*1.65-3,z*1.46+30);
   const mask=smooth(6.73,8.70,d)*(1-smooth(.52,.83,slope));
@@ -56,9 +56,9 @@ export function localFloraTile(tx,tz,sample,field,clear,habitat){
   if(model===null)continue;
   const spread=model===7?.31:model>4?.34:model>2?.21:.15;
   if(d<6.52+sx*spread||!clear(x+spread*.35,z)||!clear(x-spread*.35,z))continue;
-  const row=[x,y-.013,z,sx,rot,sy,tint,model];out.push(habitat?habitat(row,grass,canopy,clear,d):row);
+  const row=[x,y-.013,z,sx,rot,sy,tint,model];const actual=habitat?habitat(row,grass,canopy,clear,d,dx/.65,dz/.65):row;if(!colony||actual[3]>0)out.push(actual);
  }
- return out;
+ return colony?colony.selectLocalBed(out):out;
 }
 export function selectLivingPlants(cache,x,z){
  const out=[[],[],[]],radius=floraBudget.radius;
@@ -122,8 +122,8 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
  if(!field)return null;
  let crownBreeze=null;breezeModule.then(lib=>{if(lib)crownBreeze=lib.createCrownBreeze(scene);});
  const uniforms={time:{value:14},live:{value:0},wind:{value:0},cover:{value:0}},cache=new Map(),clear=carpetObstacles(rocks,trees,shrubs),meshes=[],wired=new WeakSet(),targets=new Set(),highKeys=new Set();
- let familyCount=[0,0,0],unified=false,pack=null;
- const activeHabitat=(t,g,c,clear,d)=>{if(habitat)t=habitat(t,g,c,clear,d);return pack?botany.rootedHabitat(t,g,c,clear,d):t;};let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
+ let familyCount=[0,0,0],unified=false,pack=null,colony=null;
+ const activeHabitat=(t,g,c,clear,d,gx,gz)=>{if(habitat)t=habitat(t,g,c,clear,d);if(pack)t=botany.rootedHabitat(t,g,c,clear,d);return colony?colony.habitat(t,clear,d,gx,gz):t;};let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),color=new T.Color();
  function track(o){
   if(!o?.isInstancedMesh||!o.material)return;
@@ -174,7 +174,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   attempts++;state='loading';const loadSource=p=>{pack=p??null;return Promise.allSettled([
    ...modelSpecs.map(([name,faces],i)=>pack&&i>=3?Promise.resolve((i<5?pack.weed[i-3]:i===7?pack.mixed:pack.nearFern[i-5]).clone()):Promise.resolve().then(()=>fetchFn(new URL(name+'.bin',assets),{mode:'same-origin',signal:AbortSignal.timeout(60000)})).then(r=>{if(!r.ok)throw Error('Missing flora');return r.arrayBuffer();}).then(b=>decodeLivingPlant(b,faces))),
    ...['grass','weed','fern'].flatMap(kind=>['color','normal'].map(channel=>pack&&kind==='weed'?Promise.resolve((channel==='color'?pack.map:pack.normal).clone()):Promise.resolve().then(()=>loader(new URL(kind+'-'+channel+'.webp',assets)))))
-   ]);};(botany?Promise.resolve(botany.prepare()).catch(()=>null).then(loadSource):loadSource(null)).then(results=>{
+   ]);};(botany?.prepareWest?Promise.resolve(botany.prepareWest()).catch(()=>({pack:null,art:null})).then(v=>{colony=v.art;return loadSource(v.pack)}):botany?Promise.resolve(botany.prepare()).catch(()=>null).then(loadSource):loadSource(null)).then(results=>{
    if(results.some(r=>r.status!=='fulfilled')){for(const r of results)if(r.status==='fulfilled')r.value.dispose();state='fallback';retryAt=now()+1800;return;}
    const values=results.map(r=>r.value);loadedGeometry=values.slice(0,modelSpecs.length);const maps=values.slice(modelSpecs.length),materials=[];
    for(let i=0;i<3;i++){
@@ -194,7 +194,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
     // Each species/variant gets fixed bounded batch, never one draw per leaf.
     const source=materials[pack&&i===7?1:family],mat=source.clone();mat.onBeforeCompile=source.onBeforeCompile;mat.customProgramCacheKey=source.customProgramCacheKey;
     installFloraWind(mat,uniforms,{local:true,height:geo.boundingBox.max.y});
-    const mesh=new T.InstancedMesh(geo,mat,i===7?floraBudget.dense:limits[family]);mesh.name='Living understory '+modelSpecs[i][0];mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
+    const mesh=new T.InstancedMesh(geo,mat,i===7?floraBudget.dense:limits[family]);mesh.name='Living understory '+modelSpecs[i][0];if(pack?.colonies&&[3,4,7].includes(i))mesh.userData.wmColony=true;mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
    });
    state='ready';lastX=Infinity;wireTargets();loadMedium();
   });
@@ -216,7 +216,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   lastX=x;lastZ=z;uniforms.live.value=0;uniforms.cover.value=0;count=0;familyCount.fill(0);
   if(!active){meshes.forEach(m=>{m.visible=false;m.count=0;});cache.clear();return;}
   const R=floraBudget.radius,size=6,arr=[];
-  for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){const key=i+':'+j;if(!cache.has(key))cache.set(key,localFloraTile(i,j,ground,field,clear,pack?activeHabitat:habitat));arr.push(...cache.get(key));}
+  for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){const key=i+':'+j;if(!cache.has(key))cache.set(key,localFloraTile(i,j,ground,field,clear,pack?activeHabitat:habitat,colony));arr.push(...cache.get(key));}
   const selected=selectLivingPlants(arr,x,z);
   // Hard cap worst-case submitted triangles independent of patch density.
   let faces=0;const batches=meshes.map(()=>[]),accepted=[],nextHigh=new Set();
@@ -229,7 +229,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
    mesh.count=batches[k].length;count+=mesh.count;mesh.visible=mesh.count>0;
    for(let i=0;i<mesh.count;i++){
     if(unified&&k===modelSpecs.length)mesh.geometry.attributes.wmPlantKind.setX(i,batches[k][i][7]);
-    const [x,y,z,w,a,h,t]=batches[k][i];p.set(x,y,z);m.compose(p,q.setFromAxisAngle(up,a),s.set(w,h,w));mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setRGB(t*(.93+.07*Math.sin(a)),t,t*.94));
+    const [x,y,z,w,a,h,t]=batches[k][i];p.set(x,y,z);m.compose(p,q.setFromAxisAngle(up,a),s.set(w,h,w));if(colony)colony.seat(m,batches[k][i],ground);mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setRGB(t*(.93+.07*Math.sin(a)),t,t*.94));
    }
    if(unified&&k===modelSpecs.length)mesh.geometry.attributes.wmPlantKind.needsUpdate=true;
    mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.boundingSphere.center.set(x,ground(x,z),z);mesh.boundingSphere.radius=R+3;

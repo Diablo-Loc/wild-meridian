@@ -1,0 +1,124 @@
+{
+  "license": "CC0-1.0",
+  "asset_sources": {
+    "Weed Plant 02": "https://polyhaven.com/a/weed_plant_02",
+    "Shrub 03": "https://polyhaven.com/a/shrub_03",
+    "Moss 01": "https://polyhaven.com/a/moss_01",
+    "Fern 02": "https://polyhaven.com/a/fern_02"
+  },
+  "provenance_inputs": {
+    "dist/media/woodland-botany/weed0.bin": "f7bb6e629f5ae1c601eaa0fb33d12ef0c29f65cb083dc044b54037bb2d037b96",
+    "dist/media/woodland-botany/weed1.bin": "5044855c59498f03d103e10be35fb322a46826f426cf0479a6cea32e39455d79",
+    "dist/media/woodland-botany/fern0.bin": "87e8f652859e431dc0c0ca6d566ca3fb94e1fb17ffe92e198d5a8337c29614c7",
+    "dist/media/woodland-botany/fern1.bin": "c0671d6a7102449a5a93d3727f030de4cbc47d77ce9b16604c17ceca32ec0f81",
+    "dist/media/woodland-botany/weed-color.webp": "82d8a1d0721848d15e3799ae89d99240dbcd97f9624ceedffcedc8dbb53eca16",
+    "dist/media/woodland-botany/weed-normal.webp": "4d2a9f2e912b36ea4f41e89b9c412c86b9af390bc217629d638b4910d4a85752",
+    "dist/media/woodland-botany/clumps.webp": "6c26f7e9f773c4583b3151cedf67068bdf2fe542225666b80c3c84820b375f35",
+    "dist/media/woodland-botany/provenance.json": "d5c230aa134113e8af95d61269252e54886c0e55953582d749baf43c49fbadcb",
+    "dist/media/living-flora/weed0.bin": "fe749e54fa3928c35e7f6df2c2c0240ae2b2ebbd5e082d7a0f92c8f98d6cf8ac",
+    "dist/media/living-flora/weed1.bin": "bebfbf0231a9a0bd9b1d0fc42dd39ae95a0951e02be3936b43368e29c10f293e",
+    "dist/media/living-flora/weed-color.webp": "cbc7f1ce8a1d1d6a15c0e0f6c90c291ffa364da709e8f83c042c019c53eb09a7",
+    "dist/media/living-flora/weed-normal.webp": "53d81862967fb8a373959943db585468a664daefaf00eb58d098517cb4a3334c",
+    "dist/media/living-flora/provenance.json": "4d0ceff81f8b5bb18aaf6ff7488636ff780a7c2a2c16cdd6a01f2c21a09d3383"
+  },
+  "morphology": {
+    "weed0": {
+      "cohort_roots": [
+        [
+          -0.075,
+          0.025
+        ],
+        [
+          0.035,
+          -0.038
+        ],
+        [
+          0.064,
+          0.057
+        ]
+      ],
+      "near_triangles": 188,
+      "old_near_triangles": 192,
+      "middle_triangles": 8,
+      "extent_m": [
+        0.3545,
+        0.2598,
+        0.5447
+      ],
+      "bound_radius_m": 0.3087
+    },
+    "weed1": {
+      "cohort_roots": [
+        [
+          0.045,
+          0.06
+        ],
+        [
+          -0.081,
+          -0.058
+        ],
+        [
+          -0.115,
+          0.035
+        ],
+        [
+          0.1,
+          -0.045
+        ]
+      ],
+      "near_triangles": 151,
+      "old_near_triangles": 164,
+      "middle_triangles": 8,
+      "extent_m": [
+        0.3005,
+        0.184,
+        0.4204
+      ],
+      "bound_radius_m": 0.244
+    },
+    "grass3": {
+      "cohort_roots": [
+        [
+          -0.095,
+          0.035
+        ],
+        [
+          0.126,
+          0.018
+        ],
+        [
+          0.062,
+          -0.098
+        ],
+        [
+          0.048,
+          -0.09
+        ],
+        [
+          0.14,
+          0.11
+        ]
+      ],
+      "near_triangles": 333,
+      "old_near_triangles": 360,
+      "middle_triangles": 8,
+      "extent_m": [
+        0.6808,
+        0.3761,
+        0.5348
+      ],
+      "bound_radius_m": 0.3747
+    }
+  },
+  "packed_sha256": {
+    "beds-color.webp": "bcd0021063774f9224a09432a628214be4e0316572aa33a8a8b9eebec53e1019",
+    "beds-normal.webp": "c5a0948f1a6e3d174e189102d0213e3439730412c4859df5e44f34a84feb7de4",
+    "clumps.webp": "53cfa44ac5144024439d563dfdccd623957cfe836fe067e2b664379288138bd3",
+    "grass3-middle.bin": "57ee02641e4a7525d2ad263f393665a841d4acf8296968f192aa8460fd4b6f83",
+    "grass3.bin": "776d59313fbfc89a98e35ab7c9baa39b7a716d9a3b26c8e563de2813f2d981c5",
+    "weed0-middle.bin": "3f3570d3e8780229d4312a9f1baeaf4ca7364dd19bd37cad6680ad5c09e4fcb8",
+    "weed0.bin": "ceff89c11716206ac6451f3e5cd866a74e1423c34342fbec5bd6f93d4b1858ad",
+    "weed1-middle.bin": "6906f1999165348255ace354d28009a1276c38458864d4eef2d69cc394404fbf",
+    "weed1.bin": "24b154efc170ce0f5dd2d4d710b21dde104ef0e0dca4f0b45863b5e76f9956ea"
+  }
+}

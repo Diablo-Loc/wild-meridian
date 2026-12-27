@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual-landscape, visual-release-detail, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior, forest-edge-r3, v63-strata, v63-breeze, v63-relics, v63-static, v63-compare-16, v63-compare-32, v64-verge-16, v64-verge-32, v64-car-16, v64-car-32, v64-air-16, v64-air-32, v64-compare-16, v64-compare-32, integrated-v62]
+        phase: [visual-landscape, visual-release-detail, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior, forest-edge-r3, v63-strata, v63-breeze, v63-relics, v63-static, v63-compare-16, v63-compare-32, v64-verge-16, v64-verge-32, v64-car-16, v64-car-32, v64-air-16, v64-air-32, v64-compare-16, v64-compare-32, v65-grass-16, v65-grass-32, v65-colonies-16, v65-colonies-32, integrated-v62]
     # All named jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
@@ -155,6 +155,22 @@ jobs:
             WM_STONE_CAP=32 WM_STONE_DEPTH=1 xvfb-run -a node tools/massif-stone-qa.mjs user003 user114 user080 east-foot far-valley
             WM_STONE_CAP=16 WM_STONE_MODE=module404 xvfb-run -a node tools/massif-stone-qa.mjs user003
             WM_STONE_CAP=16 WM_STONE_MODE=asset404 xvfb-run -a node tools/massif-stone-qa.mjs user003
+          elif [[ "$WM_BROWSER_PHASE" == v65-* ]]; then
+            out="$RUNNER_TEMP/wm-v65-evidence"
+            mkdir -p "$out"
+            cap="${WM_BROWSER_PHASE##*-}"
+            case "$WM_BROWSER_PHASE" in
+              v65-grass-*) WM_ROADSIDE_CAP="$cap" WM_ROADSIDE_OUT="$out" xvfb-run -a node tools/roadside-submission-qa.mjs ;;
+              v65-colonies-*)
+                prior=55c31d5d4f58ae3a1f85d0d9891f5b3983ac0d4a
+                git fetch --no-tags --depth=1 origin "$prior"
+                test "$(git rev-parse "$prior^{tree}")" = a84b149fc39059fd2dc9aa2e8f294995b8f5b881
+                test "$(git rev-parse "$prior:dist")" = ce1fd45686cc22b103e421b0b63913d1d3a9ed9d
+                git worktree add --detach "$RUNNER_TEMP/wm-pinned-v64r4" "$prior"
+                WM_COLONY_BASE_DIST="$RUNNER_TEMP/wm-pinned-v64r4/dist" WM_COLONY_RUN_NATIVE=yes WM_COLONY_CAP="$cap" WM_COLONY_OUT="$out" xvfb-run -a node tools/woodland-colonies-native-qa.mjs ;;
+              *) exit 1 ;;
+            esac
+            test -n "$(find "$out" -type f -name '*.png' -size +1024c -print -quit)"
           elif [[ "$WM_BROWSER_PHASE" == v64-* ]]; then
             out="$RUNNER_TEMP/wm-v64-evidence"
             mkdir -p "$out" "$RUNNER_TEMP/wm-pinned-v63r2"
@@ -296,5 +312,13 @@ jobs:
         with:
           name: native-massif-stone-${{ github.run_attempt }}
           path: ${{ runner.temp }}/wm-massif-proof
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save V65 native pairs, color/depth and camera receipts
+        if: ${{ !cancelled() && startsWith(matrix.phase, 'v65-') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.phase }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wm-v65-evidence
           if-no-files-found: error
           retention-days: 7

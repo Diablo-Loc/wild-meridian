@@ -142,13 +142,13 @@ export function installApronSurface(material,field){
 }
 export const apronLimits=Object.freeze({leaf:950,fern:180,verge:760,radius:34});
 const size=8;
-export function apronTile(tx,tz,ground,pass,clear=()=>true){
+export function apronTile(tx,tz,ground,pass,clear=()=>true,colony=null,drawnSurface=null){
  const out={leaf:[],fern:[],verge:[]},n=13;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const gx=tx*n+i,gz=tz*n+j,r=seedRand((Math.imul(gx,73856093)^Math.imul(gz,19349663)^0x4a79f831)>>>0);
   const x=(gx+.12+.76*r())*size/n,z=(gz+.12+.76*r())*size/n,d=roadX(z)-x,y=ground(x,z);
   if(d<6.5||d>120||z<485||z>730||!Number.isFinite(y)||!clear(x,z))continue;
-  const slope=Math.hypot(ground(x+.65,z)-y,ground(x,z+.65)-y)/.65;
+  const dx=ground(x+.65,z)-y,dz=ground(x,z+.65)-y,slope=Math.hypot(dx,dz)/.65;
   const [zone,turf,moss]=apronCover(x,z,y,slope,pass);
   if(zone<.09||r()>zone||slope>.72)continue;
   const patch=fb(x*.35+51,z*.38-19),choose=r();
@@ -162,11 +162,17 @@ export function apronTile(tx,tz,ground,pass,clear=()=>true){
   const scale=kind==='fern'?.54+.82*r():kind==='leaf'?.48+.77*r():.7+.66*r();
   const h=kind==='fern'?.62+.70*r():kind==='leaf'?.34+.40*r():.46+.48*r();
   if(d<5.88+scale*.62)continue;
-  out[kind].push([x,y-.014,z,scale,r()*Math.PI*2,h,.79+.27*r()]);
+  const row=[x,y-.014,z,scale,r()*Math.PI*2,h,.79+.27*r()];
+  if(colony&&kind!=='verge'){
+   let gx=dx/.65,gz=dz/.65;if(drawnSurface){const h=drawnSurface(x,z,y);gx=(drawnSurface(x+.65,z,y+dx)-h)/.65;gz=(drawnSurface(x,z+.65,y+dz)-h)/.65;if(!Number.isFinite(h+gx+gz)||Math.hypot(gx,gz)>.72)continue;row[1]=h-.014;}
+   row[7]=kind==='leaf'?3:5;row[11]=colony.projectedArea(kind,scale,h,false);row[12]=colony.alphaArea(kind,scale,h,false);colony.habitat(row,clear,d,gx,gz,true);
+  }
+  out[kind].push(row);
  }
+ if(colony)for(const k of ['leaf','fern'])out[k]=colony.selectApronBed(out[k],k);
  return out;
 }
-export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs,botany=null){
+export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs,botany=null,drawn=null){
  if(!pass)return null;
  installApronSurface(material,makeApronField(ground,pass));
  const clear=carpetObstacles(rocks,trees,shrubs),cache=new Map(),meshes={};
@@ -197,15 +203,16 @@ export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs,bo
   fern.material.needsUpdate=true;old.dispose();
  });
  const p=new T.Vector3(),q=new T.Quaternion(),sz=new T.Vector3(),up=new T.Vector3(0,1,0),m=new T.Matrix4(),c=new T.Color();
- let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0],botanyAsked=false;
+ let lastX=Infinity,lastZ=Infinity,replacement=[Infinity,Infinity,0],botanyAsked=false,colony=null,revision=null;
  const concealed=a=>replacement[2]>4&&a[2]>488&&a[2]<728&&roadX(a[2])-a[0]>5.45&&Math.hypot(a[0]-replacement[0],a[2]-replacement[1])<replacement[2]-3.9;
  return {setReplacementCoverage(x,z,r){if(x===replacement[0]&&z===replacement[1]&&r===replacement[2])return;replacement=[x,z,r];lastX=Infinity;},materials:Object.values(meshes).map(o=>o.material),get count(){return Object.values(meshes).reduce((n,o)=>n+o.count,0)},get triangles(){return Object.values(meshes).reduce((n,o)=>n+o.count*o.geometry.attributes.position.count/3,0)},update(x,z){
+  const rev=colony&&drawn?drawn.revision():false;if(rev!==revision){revision=rev;cache.clear();lastX=Infinity;}
   if(Math.hypot(x-lastX,z-lastZ)<3)return;lastX=x;lastZ=z;
   if(z<440||z>770||Math.abs(x-roadX(z))>165){for(const mesh of Object.values(meshes)){mesh.count=0;mesh.visible=false;}cache.clear();return;}
-  if(botany&&!botanyAsked){botanyAsked=true;Promise.all([botany.prepare(),oldPhotos]).then(([pack])=>{if(pack){botany.installField(meshes.leaf,'leaf',pack);botany.installField(meshes.fern,'fern',pack);}});}
+  if(botany&&!botanyAsked){botanyAsked=true;Promise.all([botany.prepareWest?botany.prepareWest():botany.prepare().then(pack=>({pack,art:null})),oldPhotos]).then(([{pack,art}])=>{if(pack){botany.installField(meshes.leaf,'leaf',pack);botany.installField(meshes.fern,'fern',pack);if(art){colony=art;cache.clear();lastX=Infinity;}}});}
   const R=apronLimits.radius,selected={leaf:[],fern:[],verge:[]};
   for(let j=Math.floor((z-R)/size);j<=Math.floor((z+R)/size);j++)for(let i=Math.floor((x-R)/size);i<=Math.floor((x+R)/size);i++){
-   const key=i+':'+j;if(!cache.has(key))cache.set(key,apronTile(i,j,ground,pass,clear));
+   const key=i+':'+j;if(!cache.has(key))cache.set(key,apronTile(i,j,ground,pass,clear,colony,revision?drawn.surface:null));
    for(const kind of Object.keys(meshes))for(const a of cache.get(key)[kind]){
     const d=Math.hypot(a[0]-x,a[2]-z);if(d<R)selected[kind].push([d,a]);
    }
@@ -213,7 +220,7 @@ export function createPassApron(scene,ground,pass,material,rocks,trees,shrubs,bo
   for(const [kind,mesh] of Object.entries(meshes)){
    const arr=selected[kind];arr.sort((a,b)=>a[0]-b[0]);const kept=arr.slice(0,apronLimits[kind]).filter(([,a])=>!concealed(a));mesh.count=kept.length;mesh.visible=mesh.count>0;
    for(let i=0;i<mesh.count;i++){
-    const [X,Y,Z,S,A,H,t]=kept[i][1];mesh.setMatrixAt(i,m.compose(p.set(X,Y,Z),q.setFromAxisAngle(up,A),sz.set(S,H,S)));mesh.setColorAt(i,c.setRGB(t,t,t*.97));
+    const [X,Y,Z,S,A,H,t]=kept[i][1];m.compose(p.set(X,Y,Z),q.setFromAxisAngle(up,A),sz.set(S,H,S));if(colony)colony.seat(m,kept[i][1],revision?drawn.surface:ground,kind==='leaf'?2.05:1.19);mesh.setMatrixAt(i,m);mesh.setColorAt(i,c.setRGB(t,t,t*.97));
    }
    mesh.boundingSphere.center.set(x,ground(x,z),z);mesh.boundingSphere.radius=R*1.8;
    mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;

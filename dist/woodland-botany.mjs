@@ -57,7 +57,7 @@ export function installField(mesh,kind,pack){
  const g=source.toNonIndexed(),scale=kind==='grass'?[2.90,2.65,2.90]:kind==='fern'?[1.19,1.42,1.19]:[2.05,1.82,2.05];
  g.scale(...scale);g.computeBoundingBox();g.computeBoundingSphere();
  const old=mesh.geometry,mat=mesh.material,previous=mat.onBeforeCompile,key=mat.customProgramCacheKey.call(mat);
- mesh.geometry=g;mesh.userData.woodlandBotany=kind;
+ mesh.geometry=g;mesh.userData.woodlandBotany=kind;if(pack.colonies&&kind==='leaf')mesh.userData.wmColony=true;
  mat.vertexColors=false;mat.map=pack.clumps;mat.alphaTest=.32;mat.alphaToCoverage=true;mat.color.setRGB(1.04,1.06,1.02);
  mat.onBeforeCompile=function(shader,renderer){previous.call(this,shader,renderer);
   // Diffuse photographic leaves, not shiny paper; same lighting sources.
@@ -68,4 +68,15 @@ export function installField(mesh,kind,pack){
    outgoingLight=mix(outgoingLight,diffuseColor.rgb*wmPlantG,.65);
    #include <opaque_fragment>`);
  };mat.customProgramCacheKey=()=>key+':woodland-physical-field:'+kind;mat.needsUpdate=true;old.dispose();return true;
+}
+
+// Only the western living-flora and apron batches call this. Other users of
+// prepare(), especially the east glade/LOD, retain their original assets.
+let west;
+export function prepareWest(){
+ if(!west)west=prepare().then(async pack=>{
+  if(!pack)return {pack,art:null};
+  try{const art=await import('./woodland-colonies.mjs'),p=await art.prepare(pack);return {pack:p,art:p.colonies?art:null};}
+  catch{return {pack,art:null};}
+ });return west;
 }

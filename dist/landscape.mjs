@@ -294,7 +294,7 @@ export function createLand(scene,{renderer=scene.userData.nativeRenderer??null,w
  if(eastStandTrees.length)easternWoodland.installEastForestFloor(groundMaterial,easternWoodland.eastCanopyField(groundSurface,[...trees,...eastStandTrees]));
  const westGrass=westPhotoField?westernFloor.createWestFloorGrass(scene,groundSurface,westPhotoField,[...trees,...westStandTrees],rocks):null;
  const passGrass=passField?passBiome.createPassGrass(scene,groundSurface,passField,trees,[...rocks,...priorLedges],priorShrub,woodlandBotany):null;
- const passApron=apronModule?.createPassApron(scene,groundSurface,passField,groundMaterial,[...rocks,...priorLedges],trees,priorShrub,woodlandBotany)??null;
+ const passApron=apronModule?.createPassApron(scene,groundSurface,passField,groundMaterial,[...rocks,...priorLedges],trees,priorShrub,woodlandBotany,{revision:()=>!!passGround?.active,surface:(x,z,base=groundSurface(x,z))=>passGround?.surface(x,z,base)??base})??null;
  const matureSoil=matureFirModule?.installMatureForestSoil(groundMaterial,groundSurface,passField)??null;
  const organicModule=webgl2&&matureSoil&&passField&&passGroundModule&&continuousFloorModule?humusModule:null;
  if(matureSoil&&passField&&passGroundModule&&continuousFloorModule){continuousFloorModule.installContinuousPassFloor(groundMaterial);organicModule?.prepareHumus(groundMaterial,terrainSpecializer?.enhanceHumusShader);}

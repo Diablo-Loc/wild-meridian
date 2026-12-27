@@ -23,6 +23,7 @@ const server=createServer(async(req,res)=>{try{
  // This old geometry-only toggle predates the V64 mineral scan and aerial
  // receiver compositor. Both are independently exercised with genuine 200/
  // 404 in the current release gate. Pin their real unavailable paths here.
+ if(p==='/woodland-colonies.mjs'){res.writeHead(404);res.end('Later TIN-seated herbs absent from original terrain-only toggle');return;}
  if(['/verge-ecotone.mjs','/layered-aerial.mjs'].includes(p)){res.writeHead(404,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.once('finish',()=>console.log('Historical ground V64 optional',p,res.statusCode));res.end('Later optional surface unavailable');return;}
 
  let data=await readFile(f);
