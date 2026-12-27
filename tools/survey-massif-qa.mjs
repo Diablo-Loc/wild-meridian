@@ -133,6 +133,8 @@ try{
   const name=parts.join('/')||'index.html',dir=k==='base'?resolve(temp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));
   if(name==='vehicle-hero.mjs'){r.statusCode=404;r.end();return;} // isolate later car upgrade
   // The pinned mountain comparison predates Pedon; test its real module fallback.
+  // This historical pinned comparison predates all three optional v63 visual layers.
+  if(['stand-strata.mjs','crown-breeze.mjs','forest-relics.mjs'].includes(name)){r.statusCode=404;r.end();return;}
   if(name==='pedon-floor.mjs'){r.statusCode=404;r.end();return;}
   if(name==='headwall-survey.mjs'){r.statusCode=404;r.end();return;} // isolate later optional inner mountains
   if(k==='fallback'&&name==='survey-massif.mjs'){r.statusCode=404;r.end();return;}

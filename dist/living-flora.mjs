@@ -3,6 +3,9 @@
 import * as T from './vendor/three.module.min.js';
 import {WATER,roadX,seedRand,smooth,fb} from './world.mjs';
 import {carpetObstacles} from './meadow-carpet.mjs';
+// Optional and nonblocking: a missing crown module leaves the established
+// ground, plants, wind, geometry, controls and render program intact.
+const breezeModule=import('./crown-breeze.mjs').catch(()=>null);
 const assets=new URL('./media/living-flora/',import.meta.url),lodAssets=new URL('./media/living-flora-lod/',import.meta.url),TAU=2*Math.PI;
 export const floraBudget=Object.freeze({grass:1500,weed:190,fern:65,dense:148,radius:17.5,oldRadius:14.1,triangles:575000,detailRadius:6.8,denseDetailRadius:8.1,herbDetailRadius:8.1});
 const modelSpecs=[['grass0',121],['grass1',164],['grass2',283],['weed0',361],['weed1',303],['fern0',784],['fern1',816],['grass3',890]];
@@ -117,6 +120,7 @@ export function installFloraWind(material,uniforms,{tree=false,mask=false,local=
 }
 export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,habitat,layerBatch,botany=null,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
  if(!field)return null;
+ let crownBreeze=null;breezeModule.then(lib=>{if(lib)crownBreeze=lib.createCrownBreeze(scene);});
  const uniforms={time:{value:14},live:{value:0},wind:{value:0},cover:{value:0}},cache=new Map(),clear=carpetObstacles(rocks,trees,shrubs),meshes=[],wired=new WeakSet(),targets=new Set(),highKeys=new Set();
  let familyCount=[0,0,0],unified=false,pack=null;
  const activeHabitat=(t,g,c,clear,d)=>{if(habitat)t=habitat(t,g,c,clear,d);return pack?botany.rootedHabitat(t,g,c,clear,d):t;};let state='idle',lastX=Infinity,lastZ=Infinity,loadedGeometry=[],count=0,attempts=0,retryAt=0,midReady=false,midState='idle',midAttempts=0,midRetryAt=0;const loader=loadTexture??(url=>new T.TextureLoader().loadAsync(url.href));
@@ -200,6 +204,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
   // A replacement terrain may become ready while the player stands still.
   // Never retain old stored root heights after its triangulated surface swap.
   if(revision!==groundRevision){groundRevision=revision;cache.clear();lastX=Infinity;}
+  crownBreeze?.update(x,z,time,strength);
   const active=activeAt(x,z);
   uniforms.time.value=time;uniforms.wind.value=state==='ready'&&active?strength:0;
   if(active&&(state==='idle'||state==='fallback'))load();

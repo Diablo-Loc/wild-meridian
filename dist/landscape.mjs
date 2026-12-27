@@ -379,16 +379,30 @@ export function createLand(scene,{renderer=scene.userData.nativeRenderer??null,w
   shoulderBlend=createShoulderBlend(ground,groundMaterial,roadSource,{onPhoto:pair=>{terrainCompat?.shoulder(pair);shoreFloor?.activate();}});
  }).catch(()=>{shoulderLoad='fallback';});
 
+ // Optional, atomically loaded woody relics on the actual refined TIN.
+ // Never hold up the start button or place on an unfinished coarse floor.
+ const relicMaterial=new T.MeshLambertMaterial({color:0xffffff});
+ let relicLib=null,relicModule=null,relicMesh=null,relicPending=false;
+ function ensureRelics(x,z){
+  const local=!!(passGround?.active&&Math.abs(z-635)<=45&&Math.abs(x-roadX(z))<=48&&webgl2);
+  if(relicMesh){relicMesh.visible=local;return;}if(!local)return;
+  if(!relicPending){relicPending=true;import('./forest-relics.mjs').then(async mod=>{relicModule=mod;relicLib=await mod.fetchRelics();}).catch(()=>{});}
+  if(relicLib){const bundle=relicLib;relicLib=null;
+   const readySurface=(a,b)=>{if(!passGround.active)throw Error('defer relics until refined TIN is back');return passGround.surface(a,b,groundSurface(a,b));};
+   relicModule.mountRelics(scene,relicMaterial,bundle,[...trees,...westStandTrees],rocks,readySurface)
+    .then(m=>{relicMesh=m;if(m)m.visible=false;}).catch(e=>{if(e.message==='defer relics until refined TIN is back')relicLib=bundle;else bundle.bitmap.close();});
+  }
+ }
  // The optional receiver code leaves the previous world exactly intact if
  // unavailable. Existing seven authored crowns retain their local shading.
  import('./woodland-shade.mjs').then(({createWoodlandShade})=>{
-  if(shadeDisposed)return;woodlandShade=createWoodlandShade([...trees,...alderTrees],ground.attributes.position.array,[groundMaterial,roadSource,blades,meadowMat,wetBlades,...(carpet?[carpet.mesh.material]:[]),...(roadEdge?.materials??[]),...(meadowDrifts?.materials??[]),...(alders?.materials??[]),...(regrowth?.materials??[]),...(deadwood?.materials??[]),...(drainage?.material?[drainage.material]:[]),...(passGrass?.materials??[]),...(passApron?.materials??[]),...(westGrass?.materials??[])],{westernTrees:[...(westernFloor?westStandTrees:[]),...eastStandTrees,...(eastApronPlan?.trees??[])]});
+  if(shadeDisposed)return;woodlandShade=createWoodlandShade([...trees,...alderTrees],ground.attributes.position.array,[relicMaterial,groundMaterial,roadSource,blades,meadowMat,wetBlades,...(carpet?[carpet.mesh.material]:[]),...(roadEdge?.materials??[]),...(meadowDrifts?.materials??[]),...(alders?.materials??[]),...(regrowth?.materials??[]),...(deadwood?.materials??[]),...(drainage?.material?[drainage.material]:[]),...(passGrass?.materials??[]),...(passApron?.materials??[]),...(westGrass?.materials??[])],{westernTrees:[...(westernFloor?westStandTrees:[]),...eastStandTrees,...(eastApronPlan?.trees??[])]});
  }).catch(()=>{});
  let wetVisible=true,descentShadeReady=false;
  const updateForest=(x,z)=>{
   swardObserver.x=x;swardObserver.z=z;
   if(z>558){till?.update(x,z);passGround?.update(x,z);}else{passGround?.update(x,z);till?.update(x,z);}sward?.activate(x,z);forest.update(x,z);westStands?.update(x,z);eastStands?.update(x,z);
-  passFloor?.update(x,z);passGrass?.update(x,z);passApron?.update(x,z);matureLitter?.update(x,z);westGrass?.update(x,z);
+  ensureRelics(x,z);passFloor?.update(x,z);passGrass?.update(x,z);passApron?.update(x,z);matureLitter?.update(x,z);westGrass?.update(x,z);
   if(!descentShadeReady&&woodlandShade&&descentCanopy?.state==='ready'){woodlandShade.addCasters(descentPlan.all);descentShadeReady=true;}
   if(shadeSun)woodlandShade?.update(x,z,shadeSun,shadeMist);
   furniture?.update();shoreFloor?.update(x,z,till?.shoreLift);

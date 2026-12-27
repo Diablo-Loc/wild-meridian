@@ -113,7 +113,7 @@ for(const spec of process.argv.slice(2).length?process.argv.slice(2):['pass-bole
   // Use their actual module-unavailable paths, leaving the original moving
   // sky, ground, tree and old-growth assets available. integrated-v62 tests
   // these new features together through healthy and genuine 404 routes.
-  for(const module of ['pedon-floor','sky-transport','specimen-pine','forest-edge-ecology'])
+  for(const module of ['pedon-floor','sky-transport','specimen-pine','forest-edge-ecology','stand-strata','crown-breeze','forest-relics'])
    await p.route('**/'+module+'.mjs',r=>r.fulfill({status:404,body:'not found'}));
   if(kind==='fallback')await p.route(fallback==='photo'?'**/media/old-growth/fir-bark.webp':'**/old-growth.mjs',r=>r.fulfill({status:404,body:'not found'}));
   p.on('pageerror',e=>{errors.push(e.message);console.log('page',e.message);});p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid|too many/i.test(m.text())){errors.push(m.text().slice(0,1600));console.log('console',errors.at(-1));}});

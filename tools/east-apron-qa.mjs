@@ -112,7 +112,9 @@ const server=createServer(async(q,r)=>{try{
  // hemispheres, and specimen-pine is already unable to commit when the
  // historical old-growth module is absent. Use each real fallback here,
  // never replace the current east planner or the rest of the current world.
- if(name==='alpine-sward.mjs'||name==='massif-stone.mjs'||name==='old-growth.mjs'||name==='vehicle-hero.mjs'||name==='pedon-floor.mjs'||name==='sky-transport.mjs'||name==='specimen-pine.mjs'||kind==='module-fallback'&&name==='east-pass-apron.mjs'||kind==='scan-fallback'&&name==='media/humus/moss-albedo.webp'||kind==='art-fallback'&&(name==='media/woodland-botany/clumps.webp'||name==='media/descent-canopy/bough-volume.webp'&&!request.search)){r.statusCode=404;r.end();return;}
+ // This historical pinned comparison predates all three optional v63 visual layers.
+  if(['stand-strata.mjs','crown-breeze.mjs','forest-relics.mjs'].includes(name)){r.statusCode=404;r.end();return;}
+  if(name==='alpine-sward.mjs'||name==='massif-stone.mjs'||name==='old-growth.mjs'||name==='vehicle-hero.mjs'||name==='pedon-floor.mjs'||name==='sky-transport.mjs'||name==='specimen-pine.mjs'||kind==='module-fallback'&&name==='east-pass-apron.mjs'||kind==='scan-fallback'&&name==='media/humus/moss-albedo.webp'||kind==='art-fallback'&&(name==='media/woodland-botany/clumps.webp'||name==='media/descent-canopy/bough-volume.webp'&&!request.search)){r.statusCode=404;r.end();return;}
  let data=await readFile(f);if(name==='game.mjs')data=String(data).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(window.__wmPaused){window.__wmStopped=true;return;}requestAnimationFrame(frame);')+hook;
  r.setHeader('Content-Type',({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'})[extname(f)]??'application/octet-stream');r.setHeader('Cache-Control','no-store');r.end(data);
 }catch(e){r.statusCode=404;r.end();}});

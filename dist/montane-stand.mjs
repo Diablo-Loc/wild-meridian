@@ -39,9 +39,11 @@ export function cutoutStandDepth(bark,needles){
   sh.fragmentShader='varying float vWmDepthPart; uniform sampler2D wmDepthNeedles;\n'+sh.fragmentShader.replace('#include <map_fragment>','if(vWmDepthPart>1.5)diffuseColor.a*=texture2D(wmDepthNeedles,vMapUv).a;');
  };depth.customProgramCacheKey=()=>'montane-leaf-cutout-depth-v1';return depth;
 }
-export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now(),baseGround=null,enableBough=typeof document!=='undefined',enableGrowth=typeof document!=='undefined',enableSpecimen=typeof document!=='undefined'}={}){
+export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now(),baseGround=null,enableBough=typeof document!=='undefined',enableGrowth=typeof document!=='undefined',enableSpecimen=typeof document!=='undefined',enableStrata=typeof document!=='undefined'}={}){
  const forms=new Map(trees.filter(standEligible).map(t=>[t,standForm(t)]).filter(p=>p[1])),candidates=[...forms.keys()];
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),col=new T.Color(),up=new T.Vector3(0,1,0),leanAxis=new T.Vector3(1,0,0),leanQ=new T.Quaternion(),batches=new Map();
+ const strataModule=enableStrata&&enableGrowth&&enableBough?import('./stand-strata.mjs').catch(()=>null):null;
+ let strata=null,profiles=null;const lastRows=new Map();
  let boughState=enableBough?'idle':'disabled',pineState=enableSpecimen&&enableGrowth?'idle':'disabled';
  let selected=new Set(),state='idle',attempts=0,retryAt=0,closeTriangles=0,total=0,counts=[0,0,0,0],growth=false,oldGrowth=null,moduleSettled=false;const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  function load(){if(state==='ready'||state==='loading'||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined')||!candidates.length)return;
@@ -103,6 +105,15 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
     }}catch{rows.forEach(o=>{o.geo.dispose();o.mat.dispose();o.d?.dispose();});data.map.dispose();boughState='fallback';return;}
     for(const {mesh,original,geo,mat,d} of rows){const old=mesh.material,depth=mesh.customDepthMaterial;mesh.geometry=geo;mesh.material=mat;if(d)mesh.customDepthMaterial=d;mesh.computeBoundingSphere();original.dispose();old.dispose();depth?.dispose();}
     boughState='ready';
+    // Only upgrade a complete, authentic stand; a missing optional module,
+    // Fir B atlas, or old-growth root leaves v62 intact. Never delay the
+    // established assets for this import, including on a slow connection.
+    if(strataModule)strataModule.then(mod=>{if(!mod)return;
+     const measured=mod.measureStand(trees,candidates);
+     for(const mesh of batches.values()){mod.prepareStrata(mesh.geometry,MAX);mod.applyStrataMaterial(mesh.material);if(mesh.customDepthMaterial)mod.applyStrataMaterial(mesh.customDepthMaterial);
+      mod.writeStrata(mesh,lastRows.get(mesh)??[],measured);mesh.computeBoundingSphere();}
+     strata=mod;profiles=measured;
+    });
    });
   });
  }
@@ -113,6 +124,7 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
   let changed=next.size!==selected.size||[...next].some(t=>!selected.has(t));selected=next;counts=[];
   for(const [key,arr]of lists){const mesh=batches.get(key);counts.push(arr.length);if(mesh.count!==arr.length)changed=true;mesh.count=arr.length;mesh.visible=!!arr.length;
    for(let i=0;i<arr.length;i++){const t=arr[i],[x,y,z,w,a,h=w,tint=1]=t,form=forms.get(t),d=growth?(form.matureDimensions??=oldGrowth.growthDimensions(t,form)):{width:w*form.width,height:h*form.height,lean:0},ground=growth&&baseGround?(form.originalGround??=baseGround(x,z)):y;q.setFromAxisAngle(up,a);if(growth){q.multiply(leanQ.setFromAxisAngle(leanAxis,d.lean));mesh.geometry.getAttribute('wmStemScale').setX(i,d.stem);}mesh.setMatrixAt(i,m.compose(p.set(x,Number.isFinite(ground)?ground-.045:y-.045,z),q,s.set(d.width,d.height,d.width)));const c=tint*form.tint;mesh.setColorAt(i,col.setRGB(c,c,c));}
+   if(strataModule)lastRows.set(mesh,arr);if(strata)strata.writeStrata(mesh,arr,profiles);
    if(arr.length){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;if(growth)mesh.geometry.getAttribute('wmStemScale').needsUpdate=true;mesh.computeBoundingSphere();}}
   return changed;}
  return {load,update,get pineState(){return pineState},get boughState(){return boughState},get growthState(){return !enableGrowth||moduleSettled&&!oldGrowth?'disabled':state==='ready'?(growth?'ready':'fallback'):state},get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual-landscape, visual-release-detail, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior, forest-edge-r3, integrated-v62]
+        phase: [visual-landscape, visual-release-detail, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior, forest-edge-r3, v63-strata, v63-breeze, v63-relics, v63-static, v63-compare-16, v63-compare-32, integrated-v62]
     # All named jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
@@ -155,6 +155,30 @@ jobs:
             WM_STONE_CAP=32 WM_STONE_DEPTH=1 xvfb-run -a node tools/massif-stone-qa.mjs user003 user114 user080 east-foot far-valley
             WM_STONE_CAP=16 WM_STONE_MODE=module404 xvfb-run -a node tools/massif-stone-qa.mjs user003
             WM_STONE_CAP=16 WM_STONE_MODE=asset404 xvfb-run -a node tools/massif-stone-qa.mjs user003
+          elif [[ "$WM_BROWSER_PHASE" == v63-* ]]; then
+            out="$RUNNER_TEMP/wm-v63-evidence"
+            mkdir -p "$out"
+            case "$WM_BROWSER_PHASE" in
+              v63-strata)
+                for cap in 16 32; do
+                  WM_STRATA_CAP=$cap WM_STRATA_OUT="$out/cap$cap" xvfb-run -a node tools/stand-strata-visual-qa.mjs
+                done ;;
+              v63-breeze)
+                WM_PROOF_DIR="$out" xvfb-run -a node tools/crown-breeze-qa.mjs ;;
+              v63-relics)
+                WM_RELIC_OUT="$out" xvfb-run -a node tools/forest-relics-qa.mjs ;;
+              v63-static)
+                WM_STATIC_OUT="$out" xvfb-run -a node tools/static-land-native-qa.mjs ;;
+              v63-compare-16|v63-compare-32)
+                prior=080e313b4db4c6060c558dc65149e62cbc2fdd4c
+                git fetch --no-tags --depth=1 origin "$prior"
+                test "$(git rev-parse "$prior:dist")" = "11620ab255bef640f281ab9082d4e9d2a56bc71a"
+                mkdir -p "$RUNNER_TEMP/wm-pinned-v62"
+                git archive "$prior" dist | tar -xf - -C "$RUNNER_TEMP/wm-pinned-v62"
+                WM_V62_DIST="$RUNNER_TEMP/wm-pinned-v62/dist" WM_V63_CAP="${WM_BROWSER_PHASE##*-}" WM_V63_OUT="$out" xvfb-run -a node tools/integrated-v63-qa.mjs ;;
+              *) exit 1 ;;
+            esac
+            test -n "$(find "$out" -type f -name '*.png' -size +1024c -print -quit)"
           elif [ "$WM_BROWSER_PHASE" = integrated-v62 ]; then
             xvfb-run -a node tools/integrated-v62-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = fir-exterior ]; then
@@ -231,3 +255,11 @@ jobs:
           else
             xvfb-run -a node tools/browser-qa.mjs
           fi
+      - name: Save original native game frames and measurements
+        if: ${{ !cancelled() && startsWith(matrix.phase, 'v63-') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.phase }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wm-v63-evidence
+          if-no-files-found: error
+          retention-days: 7
