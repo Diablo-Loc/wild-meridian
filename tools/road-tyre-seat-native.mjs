@@ -7,7 +7,7 @@ const cap=Number(process.env.WM_SEAT_CAP??16),profile=process.env.WM_SEAT_PROFIL
 const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 import {instrument} from './road-tyre-seat-fixture.mjs';
 import {observeWoodlandShade,settleWoodlandShade,stableBeauty} from './settled-woodland-shade.mjs';
-import {settleTextureProfile} from './settled-pass-flora.mjs';
+import {settleV67TextureProfile as settleTextureProfile} from './v67-atomic-texture-profile.mjs';
 import {verifyLiteralRoute} from './literal-route-controls.mjs';
 import {gzipSync} from 'node:zlib';import {createHash} from 'node:crypto';
 const readiness=[],watched=new Set(['game.mjs','road-tyre-seat.mjs','woodland-shade.mjs','woodland-shadow-worker.mjs','shoulder-blend.mjs','vehicle-hero.mjs','vehicle-coachwork.mjs','media/expedition-suv/vehicle.bin','media/vehicle-coachwork/radiance.webp']);

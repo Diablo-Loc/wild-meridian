@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';
 import{createRequire}from'node:module';import{createServer}from'node:http';import{dirname,resolve,extname,sep}from'node:path';
 import {stagePassFlora,textureProfileProbe,settleTextureProfile} from './settled-pass-flora.mjs';
+import {releasedSwardGame,isSwardReleaseGame,loadPinnedSwardReleaseGame,swardReleaseGameReceipt} from './pinned-sward-release-game.mjs';
 import{readFile,writeFile,mkdir}from'node:fs/promises';import{performance}from'node:perf_hooks';
 const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright'),bin=process.env.WM_CHROMIUM;
 const out=resolve(process.env.WM_SWARD_OUT??'sward-proof'),cap=+(process.env.WM_SWARD_CAP||16),W=+(process.env.WM_SWARD_WIDTH||720),H=Math.round(W*9/16),mode=process.env.WM_SWARD_MODE||'candidate';
@@ -9,11 +10,12 @@ const root=resolve(process.env.WM_SWARD_DIST??'dist'),rev='e3dab16038dec2c12c0ab
 const marker='if(fixedView){\n const {name,stop,time,x,z,yaw,pitch:cameraPitch,hour:fixedHour,clock:fixedClock}=fixedView;';
 const views=['verge114','user003','user114','user080','meadowwalk','pass-293','pass-ground-feedback','bay-east','shore'];
 const width=W,height=H,holdFailure=process.env.WM_SWARD_FALLBACK_CONTROL==='1'&&['worker404','workerfault','asset404'].includes(mode);let releaseWorker,releaseModule,receivedWorker,workerRequests=0;const missing=[];const heldWorker=new Promise(r=>releaseWorker=r),heldModule=new Promise(r=>releaseModule=r),sawWorker=new Promise(r=>receivedWorker=r);
+const releaseGameReceipts=[];
 const server=createServer(async(q,r)=>{try{const requested=new URL(q.url,'http://localhost').pathname.slice(1),baseline=requested.startsWith('release/'),n=(baseline?requested.slice(8):requested)||'index.html',p=resolve(root,n);if(!p.startsWith(root+sep))throw Error('not found');
  if((holdFailure||mode==='deferred')&&n==='alpine-sward.mjs')await heldModule;
  if(mode==='deferred'&&n==='sward-worker.mjs'){workerRequests++;receivedWorker();await heldWorker;}
  if(mode==='worker404'&&n==='sward-worker.mjs'){missing.push(n);r.writeHead(404);r.end('worker not available');return;}
- let data=await readFile(p);if(mode==='workerfault'&&n==='sward-worker.mjs')data="self.onmessage=()=>{throw Error('Injected dedicated habitat worker failure');};";
+ let data=await readFile(p);const historicalGame=isSwardReleaseGame(baseline,n);if(historicalGame)data=loadPinnedSwardReleaseGame();if(mode==='workerfault'&&n==='sward-worker.mjs')data="self.onmessage=()=>{throw Error('Injected dedicated habitat worker failure');};";
  if((mode==='base'||baseline)&&['landscape.mjs','east-pass-apron.mjs','terrain-compatibility.mjs'].includes(n))data=execFileSync('git',['show',rev+':dist/'+n]);
  if(n==='alpine-sward.mjs')data=String(data).replace('originalApron?.select(cam);','originalApron?.select(cam,!!window.wmForceVisible);').replace('submission.select(cam);','submission.select(cam,!!window.wmForceVisible);').replace('const hide=!maySeeSward(cam,hull)','const hide=!window.wmForceVisible&&!maySeeSward(cam,hull)');
  if(mode==='driver'&&n==='alpine-sward.mjs'){const source=String(data),marker='vec3 encA=texture(';assert.equal(source.split(marker).length,2,'actual enhanced meadow shader poison must be present exactly once');data=source.replace(marker,'wmDriverFailureWitness();'+marker);}
@@ -124,6 +126,7 @@ const server=createServer(async(q,r)=>{try{const requested=new URL(q.url,'http:/
  };`;
  const surveys=`window.wmSurvey=()=>{const rc=new T.Raycaster(),a=[];let list=[];scene.traverse(o=>{if(o.visible&&o.isMesh&&!o.isInstancedMesh&&(o.geometry?.attributes?.headwallPhotoCover||/till|pass ground|terrain|apron/i.test(o.name)))list.push(o);});for(const yn of [-.75,-.44,-.27,-.1])for(const xn of [-.75,-.45,-.15,.15,.45,.75]){rc.setFromCamera(new T.Vector2(xn,yn),cam);const o=rc.intersectObjects(list,false)[0];if(o)a.push([xn,yn,o.object.name,o.object.material.name??o.object.material[o.face.materialIndex]?.name,o.point.toArray().map(n=>+n.toFixed(2)),+o.distance.toFixed(1)]);}return a;};`;
  data=s.replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){requestAnimationFrame(frame);if(window.wmParked)return;').replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('render.render(scene,cam)',surveys+bridge);}
+ if(historicalGame)r.once('finish',()=>{const receipt=swardReleaseGameReceipt('/'+requested,r.statusCode,data);releaseGameReceipts.push(receipt);console.log('Actual historical sward entry source receipt',JSON.stringify(receipt));});
  r.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html','.css':'text/css','.webp':'image/webp','.png':'image/png'})[extname(p)]||'application/octet-stream');r.end(data);
  }catch{r.writeHead(404);r.end();}});
 let browser;
@@ -149,7 +152,13 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|invalid_operation|too many|context lost/i.test(m.text())){errors.push(m.text().slice(0,12000));console.log('NATIVE WEBGL ERROR',m.text().slice(0,12000));}});
  if(cap===16)await p.addInitScript(()=>{let old=WebGL2RenderingContext.prototype.getParameter;WebGL2RenderingContext.prototype.getParameter=function(n){if(n===this.MAX_TEXTURE_IMAGE_UNITS)return 16;if(n===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return old.call(this,n);};});
  if(localMode==='module404'||localMode==='asset404')await p.route(localMode==='module404'?'**/alpine-sward.mjs':'**/alpine-sward/prato.webp',r=>{missing.push(r.request().url().split('/').at(-1));return r.fulfill({status:404,body:'resource not found'});});
- const settle=await stagePassFlora(p);await p.goto('http://127.0.0.1:'+server.address().port+'/'+source+'?qa=1&graphics=balanced&view=user003&worldTime=14&floraTime=14',{waitUntil:'domcontentloaded',timeout:150000});
+ const historicalEntryStart=releaseGameReceipts.length;const settle=await stagePassFlora(p);await p.goto('http://127.0.0.1:'+server.address().port+'/'+source+'?qa=1&graphics=balanced&view=user003&worldTime=14&floraTime=14',{waitUntil:'domcontentloaded',timeout:150000});
+ if(source==='release/'){
+  const rows=releaseGameReceipts.slice(historicalEntryStart);
+  assert.equal(rows.length,1,'one actual historical entry request');
+  const row=rows[0];assert.equal(row.path,'/release/game.mjs');assert.equal(row.status,200);for(const k of Object.keys(releasedSwardGame))assert.equal(row[k],releasedSwardGame[k]);assert.match(row.servedSHA256,/^[0-9a-f]{64}$/);
+  await writeFile(resolve(out,'historical-entry-'+cap+'.json'),JSON.stringify(row,null,2));
+ }
  console.log('Loaded native page',cap,localMode);await settle();const debug=setInterval(()=>p.evaluate(()=>({d:Object.fromEntries(['qaPassSky','qaPassGroundActive','qaBoughs','qaLivingFloraMiddleState','qaShoulderBlend'].map(k=>[k,document.querySelector('#game')?.dataset[k]])),m:window.wmMeta?.(),tick:window.wmTick})).then(q=>console.log('settling',q.d,q.m?.forest,q.m?.survey,q.m?.hero,q.m?.apron,q.tick,'errors:',errors)).catch(()=>{}),30000);debug.unref();
  await p.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset,m=window.wmMeta?.();return m?.survey?.survey==='ready'&&m?.hero==='ready'&&m.forest==='ready'&&m.apron.every(x=>x==='ready')&&d?.qaPassSky==='ready'&&d.qaPassGroundActive==='true'&&d.qaBoughs==='ready'&&d.qaLivingFloraMiddleState==='ready'&&d.qaShoulderBlend==='true';},null,{timeout:180000});
  clearInterval(debug);console.log('Native game assets ready',localMode,cap);if(localMode==='candidate')await p.waitForFunction(()=>wmMeta().sward==='ready',null,{timeout:90000});if(localMode==='driver')await p.evaluate(()=>{window.wmShots=true;});if(!holdFailure&&(localMode.endsWith('404')||localMode==='driver'||localMode==='workerfault'))await p.waitForFunction(()=>wmMeta().sward==='fallback',null,{timeout:90000});

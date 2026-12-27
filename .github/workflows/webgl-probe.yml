@@ -130,6 +130,11 @@ jobs:
             prior=e3dab16038dec2c12c0ab232a147d23bf6bdb258
             git fetch --no-tags --depth=1 origin "$prior"
             test "$(git rev-parse "$prior:dist")" = "1e6e65c5ba6ded37da07749feb11d314cff89b72"
+            released_game=0f04dd3b96d4855098128d7fbd4f46322cef2839
+            git fetch --no-tags --depth=1 origin "$released_game"
+            test "$(git rev-parse "$released_game^{tree}")" = "79ba0b7283278b1dc919d75b275878cfc2821c3d"
+            test "$(git rev-parse "$released_game:dist")" = "69ccf9136183377da4946256350c9873da2b1bce"
+            test "$(git rev-parse "$released_game:dist/game.mjs")" = "170100f8cc624b2d4ee7ae8bdecdc63c1db0682d"
             export WM_SWARD_WIDTH=640 WM_SWARD_OUT="$RUNNER_TEMP/wm-sward-proof"
             WM_SWARD_CAP=16 WM_SWARD_DEPTH=1 WM_SWARD_PAIRED=1 WM_SWARD_CULL=1 xvfb-run -a node tools/sward-qa.mjs user114 user003 user080 meadowwalk verge114 pass-293 bay-east
             WM_SWARD_CAP=32 WM_SWARD_DEPTH=1 WM_SWARD_PAIRED=1 xvfb-run -a node tools/sward-qa.mjs user114 user003 user080 meadowwalk pass-293
