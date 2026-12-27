@@ -1,0 +1,48 @@
+{
+  "schema": "wm-braies-source-public-v1",
+  "source_attribution": "Official CC0 public source",
+  "sourceHashes": {
+    "dtm-sample.tif": "dcce3676f0b240d83e4786a90014a947daa203159ea5723004432af297b9245d",
+    "dsm-sample.tif": "404511a0f1903c5e405e3bdf5ab4566e854cb58e178294e822d251265018206c",
+    "ortho-sample.png": "4c21601e40537671221b03c6ce81ed4cdd36a0e7293b05d281d90de3f74de086",
+    "lake-wfs-feature.json": "4553252c3b28a50f1cc5f66a412e8b455c21f3424c8febbdd45f5a0c3c12fff2"
+  },
+  "receipts": {
+    "lake-wfs-feature": {
+      "files": [
+        {
+          "name": "lake-wfs-feature.json",
+          "sha256": "4553252c3b28a50f1cc5f66a412e8b455c21f3424c8febbdd45f5a0c3c12fff2"
+        }
+      ]
+    }
+  },
+  "raster": {
+    "affine": [
+      735898.7500008999,
+      2.5,
+      0.0,
+      5176451.249878633,
+      0.0,
+      -2.5
+    ]
+  },
+  "sample_stats": {
+    "water_all": {
+      "count": 1626
+    }
+  },
+  "official_sources": {
+    "dtm_dataset": "https://data.civis.bz.it/it/dataset/modello-digitale-del-terreno-dtm-25m",
+    "dtm_wcs_resource": "https://data.civis.bz.it/it/dataset/modello-digitale-del-terreno-dtm-25m/resource/28b5248b-b568-4bc9-8f68-d86ee40198ff",
+    "dsm_wcs_resource": "https://data.civis.bz.it/dataset/modello-digitale-della-superficie-dsm-25m/resource/68c8660e-5909-4ff4-ac00-15dcb09f0301",
+    "ortho_wms_resource": "https://data.civis.bz.it/dataset/ortofoto-2006/resource/71f65a3b-63b0-4ac5-bd07-35d8c6a0136a",
+    "lake_wfs_resource": "https://data.civis.bz.it/it/dataset/laghi/resource/97ba7eda-6394-4bfc-8f90-6a14e48a7107",
+    "road_wfs_resource": "https://data.civis.bz.it/dataset/elementi-della-rete-di-trasporto-per-linterrogazione/resource/78825401-bad8-464a-b592-e50607b7629f",
+    "forest_wfs_resource": "https://data.civis.bz.it/dataset/foreste-tipi-forestali-tipologie-forestali/resource/dabbebd1-da1c-4a37-99f1-c67f57603cdc",
+    "elevation_technical": "https://natura-territorio.provincia.bz.it/it/modelli-digitali-di-elevazione",
+    "official_lake_report": "https://ambiente.provincia.bz.it/it/acqua/laghi-alto-adige/lago-di-braies",
+    "publisher": "Autonomous Province of Bolzano / South Tyrol; Ufficio Pianificazione territoriale e cartografia (DTM, DSM, ortho), Ufficio Gestione sostenibile delle risorse idriche (lake), Ripartizione Informatica (road), Ufficio Pianificazione forestale (ForestTypes).",
+    "licence": "CC0 1.0 Universal, verified official dataset and source resource metadata (specific DTM WCS resource linked from CCZero dataset, also prior project recorded). Technical datum ETRS89, orthometric heights based on province geoid. Do not claim exact 2026 appearance."
+  }
+}

@@ -1,0 +1,382 @@
+{
+  "canopyDonorSHA256": {
+    "mature-bough.mjs": "76260fcfaf4f69bc1789e20c496ff5160dcae8f6644f86c6add1576586357958",
+    "mature-fir.mjs": "4520f667a0dba1eadef91cb52b8662e7e7bc97c65a6829be840483982f989e73",
+    "media/fir/boughs-provenance.json": "2e06965dbe77be6aa9933dab61af342facc9586732c2f1123d7cf72f536a5740",
+    "media/fir/far-crowns-provenance.json": "df7d281bbda512704537a273668fc042ebb06cdf65b8bf453c4e24eafceccdac",
+    "media/fir/far-crowns.png": "7b3d17614ddef36b3054360dcaeebfa0772f6bbdec9c4017f87412c31622e79e",
+    "media/fir/provenance.json": "6b3f56f46c18552bd60c1a825d420d2f4d950428d1d633cf31876cf588b0386d",
+    "media/mature-bough/fir-b.webp": "8164ae92ad07f0f173b43952f5ab04303ae2a88ccdde4db099ffaffef5a48918",
+    "media/mature-bough/mid.bin": "dd766b219384300d455f97fdfc6597707bb370fea14c592a4feb99c9e872a224",
+    "media/mature-bough/near.bin": "5e480a3035ba63820bda1110b8d3690a7f1bcb5a78aa56c3768ab98837a494c1",
+    "media/mature-bough/provenance.json": "15731ec6daf76195d7d389489f5e9adf5941b98c6864e9afbfae9177f06f2849",
+    "media/montane-stand/fir-mid.bin": "0ec5b988221eec8badca3b8094bfeed89112d4dc27772cd50beadd8b66e5053a",
+    "media/montane-stand/fir-near.bin": "6d2bdc584b94fab62063dc153dd3d18f4ff100d328bbdd8dd40f52694b7a0099",
+    "media/montane-stand/pine-mid.bin": "b2afbdc1a70814e789e00b3121fbece64e8334dc9d98b72228bcee3fdfb87a1e",
+    "media/montane-stand/pine-mid.webp": "d941dc181212c444a8904768f47ca996bba4404be63728a5cabddfde98bf32db",
+    "media/montane-stand/provenance.json": "810f32ce3353704f0268f01073269c88577c9ce778832d8cc7b0201891e74575",
+    "media/old-growth/fir-bark.webp": "20aeeefff47602a98a5f75febac8084d4c05c9b48c9cdae442687209b909ab06",
+    "media/old-growth/fir-mid.bin": "ef9f0574c8f787be7273c8f3c1d1be70615430a779203c2798eadb13871bf563",
+    "media/old-growth/fir-near.bin": "6b27919066d83bfb9fe9c53510f13f9ea1cc8bae0e808b8fbba31f0ccd5566e2",
+    "media/old-growth/fir-normal.webp": "b6df851e2e8f4d134c8528ed060d1b3a753a350e7cd7720fb1a93fa99be87f46",
+    "media/old-growth/fir-wood-atlas.webp": "3fb4c9fe8d2f10f71b3c0439f5622934a295d98b07a6ff0aee0c51b0528a6ffd",
+    "media/old-growth/pine-bark.webp": "45ab20dce476f1fb4cb2bf8f1bb676588f90c5aaca7e15be6f09527400a7c821",
+    "media/old-growth/pine-mid.bin": "7cea6563e4db7f4ae52388994ff81d237a499f3dc0ef291c27122ee475371091",
+    "media/old-growth/pine-near.bin": "a79a2ba38cd7190ec1ef9b491c68aef0f3a22937a0b82353de25cf878b7fb758",
+    "media/old-growth/pine-normal.webp": "6b303b145ac6a61f8a1c9a3a010f8548944c6408ef2948800a5ac05f6b2a163a",
+    "media/old-growth/pine-wood-atlas.webp": "17c29503c73427ccbb605b04b0e2c31fc542326761933ae0922db4b71f3028f1",
+    "media/old-growth/provenance.json": "d60f3287d64ddbd77218bb594f7e04dc4c1a839806d543bfec634eda45e78752",
+    "media/specimen-pine/crown.bin": "eac828d57042a0a972e1ae06e549aeacead1991d3c34877ed56f2c8589d8d2c9",
+    "media/specimen-pine/provenance.json": "57631eb4ed057db4cb9cd364696d114dd9dad83b2fc5a7ca91be65021637c132",
+    "media/specimen-pine/shoots.webp": "41a98bf2109a2f4fadda1eb0c989643bd1bd8316265c7b22c27615ae5b20afd6",
+    "montane-stand.mjs": "10eb2744e5af185c6f62813466b5cd6b98da0fb40b2e9851d21c4eec8aeb737e",
+    "needle-clusters.mjs": "6e5444b8f26908bf3e3f4bf99f148dc236f596d1ed0477821b670d2c33de12b3",
+    "needle-footprints.mjs": "e0fc6863585b38590d750b17c0bcd41ebb18a4e63f8b44215fb6fcf6de0511d7",
+    "old-growth.mjs": "e03e419f7b3fd8edf351aa864efa370f4295471901846724a967be5261ed85be",
+    "photographic-far-spruce.mjs": "d3858271f43c8fe77ce90977167aa4fcd8b1376a1144bce3442cfd1d35ba7392"
+  },
+  "copyInputs": {
+    "media/humus/moss-albedo.webp": {
+      "bytes": 286854,
+      "donor": "dist/media/humus/moss-albedo.webp",
+      "sha256": "f52defa3470874f73afdaae1c1846ef906d126290a20a242153ce1147679b9fa"
+    },
+    "media/humus/moss-surface.webp": {
+      "bytes": 831938,
+      "donor": "dist/media/humus/moss-surface.webp",
+      "sha256": "1f4a16f3b055101c33dbc4e05266343102d8447d6482218f7be486deef64baf9"
+    },
+    "media/humus/provenance.json": {
+      "bytes": 4009,
+      "donor": "dist/media/humus/provenance.json",
+      "sha256": "5810b2eb9d02c3a9b271a564f961e54689dc6e3031d554b65f1be1672c29d0a9"
+    },
+    "media/materials/forest_ground_04-color.webp": {
+      "bytes": 247214,
+      "donor": "dist/media/materials/forest_ground_04-color.webp",
+      "sha256": "48bb673f57496ac63bdffc90cb5e9c12df45e2e4c8e09c0500c60bd9cf7184d0"
+    },
+    "media/materials/forest_ground_04-normal.webp": {
+      "bytes": 283254,
+      "donor": "dist/media/materials/forest_ground_04-normal.webp",
+      "sha256": "bc79eb2f31591b8ec6ff3944ffdb433f8a1557edad026869f11ba7fcd0272aa6"
+    },
+    "media/materials/forest_ground_04-rough.webp": {
+      "bytes": 116612,
+      "donor": "dist/media/materials/forest_ground_04-rough.webp",
+      "sha256": "36c3d104246a3e4c9e21877392e8941dd0a01656a1542ae4d8d474ea858d7cb2"
+    },
+    "media/materials/mossy_rock-color.webp": {
+      "bytes": 249240,
+      "donor": "dist/media/materials/mossy_rock-color.webp",
+      "sha256": "2620d6be3edb1d2deb6c4c543850ee671f10d867a16f91b45771614deb8b6e30"
+    },
+    "media/materials/mossy_rock-normal.webp": {
+      "bytes": 183038,
+      "donor": "dist/media/materials/mossy_rock-normal.webp",
+      "sha256": "d50781f35ba82e70591d084382634c0fdab73702d31538a96caf2530a79b7874"
+    },
+    "media/materials/mossy_rock-rough.webp": {
+      "bytes": 183142,
+      "donor": "dist/media/materials/mossy_rock-rough.webp",
+      "sha256": "183a39c40d915d0c96434233384793cbc173d77b9423f6e79954bb0da3327b30"
+    },
+    "media/materials/provenance.json": {
+      "bytes": 3245,
+      "donor": "dist/media/materials/provenance.json",
+      "sha256": "9881c8634ffcd9d625fad2c65cfe66076b02752a6a53fdf1dc32ab2f34b94b44"
+    },
+    "vendor/THREE-LICENSE.txt": {
+      "bytes": 1081,
+      "donor": "dist/vendor/THREE-LICENSE.txt",
+      "sha256": "852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d"
+    },
+    "vendor/three.module.min.js": {
+      "bytes": 670681,
+      "donor": "dist/vendor/three.module.min.js",
+      "sha256": "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
+    }
+  },
+  "expectedRuntimeAssets": {
+    "media/canopy/asset-manifest.json": {
+      "bytes": 8217,
+      "sha256": "75fb2e5ee2cc6a0c3f1798aa73bacf07031a1f6f5d4a4460774de258aa0e32ed"
+    },
+    "media/canopy/far-crowns-provenance.json": {
+      "bytes": 2279,
+      "sha256": "df7d281bbda512704537a273668fc042ebb06cdf65b8bf453c4e24eafceccdac"
+    },
+    "media/canopy/far-crowns.png": {
+      "bytes": 152525,
+      "sha256": "7b3d17614ddef36b3054360dcaeebfa0772f6bbdec9c4017f87412c31622e79e"
+    },
+    "media/canopy/fir-bark.webp": {
+      "bytes": 200536,
+      "sha256": "20aeeefff47602a98a5f75febac8084d4c05c9b48c9cdae442687209b909ab06"
+    },
+    "media/canopy/fir-boughs-provenance.json": {
+      "bytes": 588,
+      "sha256": "2e06965dbe77be6aa9933dab61af342facc9586732c2f1123d7cf72f536a5740"
+    },
+    "media/canopy/fir-mid.brc": {
+      "bytes": 9412,
+      "sha256": "3589cf1951bfae8859abc3d4915342bc663e7d0ba3c07c7ca0e29458ca2d25b3"
+    },
+    "media/canopy/fir-near.brc": {
+      "bytes": 588985,
+      "sha256": "2ffec1f3451aa56ede4b82ebb11f158a4a225e2a31b08d520c87f09ab1566569"
+    },
+    "media/canopy/fir-needles.webp": {
+      "bytes": 713238,
+      "sha256": "8164ae92ad07f0f173b43952f5ab04303ae2a88ccdde4db099ffaffef5a48918"
+    },
+    "media/canopy/fir-normal.webp": {
+      "bytes": 145280,
+      "sha256": "b6df851e2e8f4d134c8528ed060d1b3a753a350e7cd7720fb1a93fa99be87f46"
+    },
+    "media/canopy/fir-provenance.json": {
+      "bytes": 1867,
+      "sha256": "6b3f56f46c18552bd60c1a825d420d2f4d950428d1d633cf31876cf588b0386d"
+    },
+    "media/canopy/fir-wood-atlas.webp": {
+      "bytes": 225038,
+      "sha256": "3fb4c9fe8d2f10f71b3c0439f5622934a295d98b07a6ff0aee0c51b0528a6ffd"
+    },
+    "media/canopy/mature-bough-provenance.json": {
+      "bytes": 1945,
+      "sha256": "15731ec6daf76195d7d389489f5e9adf5941b98c6864e9afbfae9177f06f2849"
+    },
+    "media/canopy/montane-stand-provenance.json": {
+      "bytes": 6059,
+      "sha256": "810f32ce3353704f0268f01073269c88577c9ce778832d8cc7b0201891e74575"
+    },
+    "media/canopy/old-growth-provenance.json": {
+      "bytes": 12552,
+      "sha256": "d60f3287d64ddbd77218bb594f7e04dc4c1a839806d543bfec634eda45e78752"
+    },
+    "media/canopy/pine-bark.webp": {
+      "bytes": 155850,
+      "sha256": "45ab20dce476f1fb4cb2bf8f1bb676588f90c5aaca7e15be6f09527400a7c821"
+    },
+    "media/canopy/pine-mid-needles.webp": {
+      "bytes": 276388,
+      "sha256": "d941dc181212c444a8904768f47ca996bba4404be63728a5cabddfde98bf32db"
+    },
+    "media/canopy/pine-mid.brc": {
+      "bytes": 33112,
+      "sha256": "6de8b3b601ec91bad146bc6f3d5ae68b4718838615114931f231f99fb3be1dc8"
+    },
+    "media/canopy/pine-near-needles.webp": {
+      "bytes": 272522,
+      "sha256": "41a98bf2109a2f4fadda1eb0c989643bd1bd8316265c7b22c27615ae5b20afd6"
+    },
+    "media/canopy/pine-near.brc": {
+      "bytes": 1388941,
+      "sha256": "ee3f5c4af88ef13d59371342490616c51dc7d96091af56da1dcfba0baaa6aad6"
+    },
+    "media/canopy/pine-normal.webp": {
+      "bytes": 311742,
+      "sha256": "6b303b145ac6a61f8a1c9a3a010f8548944c6408ef2948800a5ac05f6b2a163a"
+    },
+    "media/canopy/pine-wood-atlas.webp": {
+      "bytes": 112452,
+      "sha256": "17c29503c73427ccbb605b04b0e2c31fc542326761933ae0922db4b71f3028f1"
+    },
+    "media/canopy/placements.json": {
+      "bytes": 321208,
+      "sha256": "400eb05bf8b3c1cdadcd52b87d4ef4617c4e19480a488a40a7a063f2e93365f7"
+    },
+    "media/canopy/specimen-pine-provenance.json": {
+      "bytes": 1077,
+      "sha256": "57631eb4ed057db4cb9cd364696d114dd9dad83b2fc5a7ca91be65021637c132"
+    },
+    "media/humus/moss-albedo.webp": {
+      "bytes": 286854,
+      "sha256": "f52defa3470874f73afdaae1c1846ef906d126290a20a242153ce1147679b9fa"
+    },
+    "media/humus/moss-surface.webp": {
+      "bytes": 831938,
+      "sha256": "1f4a16f3b055101c33dbc4e05266343102d8447d6482218f7be486deef64baf9"
+    },
+    "media/humus/provenance.json": {
+      "bytes": 4009,
+      "sha256": "5810b2eb9d02c3a9b271a564f961e54689dc6e3031d554b65f1be1672c29d0a9"
+    },
+    "media/materials/forest_ground_04-color.webp": {
+      "bytes": 247214,
+      "sha256": "48bb673f57496ac63bdffc90cb5e9c12df45e2e4c8e09c0500c60bd9cf7184d0"
+    },
+    "media/materials/forest_ground_04-normal.webp": {
+      "bytes": 283254,
+      "sha256": "bc79eb2f31591b8ec6ff3944ffdb433f8a1557edad026869f11ba7fcd0272aa6"
+    },
+    "media/materials/forest_ground_04-rough.webp": {
+      "bytes": 116612,
+      "sha256": "36c3d104246a3e4c9e21877392e8941dd0a01656a1542ae4d8d474ea858d7cb2"
+    },
+    "media/materials/mossy_rock-color.webp": {
+      "bytes": 249240,
+      "sha256": "2620d6be3edb1d2deb6c4c543850ee671f10d867a16f91b45771614deb8b6e30"
+    },
+    "media/materials/mossy_rock-normal.webp": {
+      "bytes": 183038,
+      "sha256": "d50781f35ba82e70591d084382634c0fdab73702d31538a96caf2530a79b7874"
+    },
+    "media/materials/mossy_rock-rough.webp": {
+      "bytes": 183142,
+      "sha256": "183a39c40d915d0c96434233384793cbc173d77b9423f6e79954bb0da3327b30"
+    },
+    "media/materials/provenance.json": {
+      "bytes": 3245,
+      "sha256": "9881c8634ffcd9d625fad2c65cfe66076b02752a6a53fdf1dc32ab2f34b94b44"
+    },
+    "media/pilot-ground/ground-color-rgba8.bin": {
+      "bytes": 3145728,
+      "sha256": "ed210ac8fd0cd687ddbcd5338eb60763c9925719d7a8fd338f36eb6b46c15e9d"
+    },
+    "media/pilot-ground/ground-surface-rgba8.bin": {
+      "bytes": 3145728,
+      "sha256": "25e3331c5a608f4b9549e33b21c004a7548ee10e25164e4d30f0f34f7a8837b7"
+    },
+    "media/pilot-ground/provenance.json": {
+      "bytes": 2277,
+      "sha256": "10b164975615e2f24e2f88e7a1d3fdddfe047857e5619d8797809836b4146004"
+    },
+    "media/survey/dsm-f32le.bin": {
+      "bytes": 25600,
+      "sha256": "cfd83bf6139298dcb3874c7e8176ec71c05cddf66f1a833def056f350200c30f"
+    },
+    "media/survey/dtm-f32le.bin": {
+      "bytes": 25600,
+      "sha256": "ab164bca83b1ffa4c0571ca38ba7e3dc8d2b2b0b82817cfa20c22c6088bc9168"
+    },
+    "media/survey/shore-clips.json": {
+      "bytes": 86309,
+      "sha256": "89615a4a8a0fe08c08041490a7f4353d608e9146c4750c250526d25d3233af8b"
+    },
+    "media/survey/survey.json": {
+      "bytes": 7318,
+      "sha256": "56e6c8062a78a90127b7c674d81c8bf7f76ee3297a7eb5912fcf9ac6cc55db18"
+    },
+    "media/survey/water-mask-u8.bin": {
+      "bytes": 6400,
+      "sha256": "0c6b056ad9c48b58d3b873c282d57e0410ebaad9fced5c4d349a0dc04f22ca55"
+    },
+    "vendor/THREE-LICENSE.txt": {
+      "bytes": 1081,
+      "sha256": "852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d"
+    },
+    "vendor/three.module.min.js": {
+      "bytes": 670681,
+      "sha256": "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
+    }
+  },
+  "parent": "e1f31f12037ca42a489fc527bb3f945f58ed6a95",
+  "parentDist": "7f7a8a3c0ba54b7d7e46303d658843bc75448e2a",
+  "parentTree": "ed47ab19a4e8f8f8e93835b912259b10b5b46ee0",
+  "schema": "wm-braies-hosted-preview-assets-v1",
+  "source": {
+    "source/dsm-sample.tif": {
+      "bytes": 26004,
+      "sha256": "404511a0f1903c5e405e3bdf5ab4566e854cb58e178294e822d251265018206c"
+    },
+    "source/dtm-sample.tif": {
+      "bytes": 26004,
+      "sha256": "dcce3676f0b240d83e4786a90014a947daa203159ea5723004432af297b9245d"
+    },
+    "source/lake-wfs-feature.json": {
+      "bytes": 3414,
+      "sha256": "4553252c3b28a50f1cc5f66a412e8b455c21f3424c8febbdd45f5a0c3c12fff2"
+    },
+    "source/ortho-sample.png": {
+      "bytes": 260042,
+      "sha256": "4c21601e40537671221b03c6ce81ed4cdd36a0e7293b05d281d90de3f74de086"
+    },
+    "source/source-public-manifest.json": {
+      "bytes": 2660,
+      "sha256": "2eb8196461a547842210a217bd4bcfdf6acf0ff3d00f8db2e924e134973b8170"
+    }
+  },
+  "validatedRuntimeSource": {
+    "canopy-cluster-material.mjs": {
+      "bytes": 4033,
+      "sha256": "950b6dcbade1beeb24487fc247826e0cac92b17031064390295bc32df551db09"
+    },
+    "canopy.mjs": {
+      "bytes": 17357,
+      "sha256": "effc89c4d04be957af8fd840859b4ea1aba7ed1ca3932ab50ac8b05755b57209"
+    },
+    "controls.mjs": {
+      "bytes": 2141,
+      "sha256": "0a092bf9cdf4f403f9d02b71467f0c7e402328e446c254555e86ce68e0afa928"
+    },
+    "index.html": {
+      "bytes": 1682,
+      "sha256": "53b6e3a061359d2e4dd52060ac92d07037d85c773337359275b3d8c0d7fded0e"
+    },
+    "package.json": {
+      "bytes": 269,
+      "sha256": "ed10abf7d90a066b26b39e639af276c9cba8b59d67a704f169cb202b5c5f9545"
+    },
+    "pilot.mjs": {
+      "bytes": 10194,
+      "sha256": "c31ef096a938c88068f60b195397ee3feb7e1c5d66c1f4f9b129d39736ea3c72"
+    },
+    "qa-poses.mjs": {
+      "bytes": 3824,
+      "sha256": "c596d889a8665520373eb842622c63adb4419707002d2305e523f753636016f4"
+    },
+    "style.css": {
+      "bytes": 2762,
+      "sha256": "100d330905d3a6b12533b3c7918d5ad79afe83658f4cb2dcd6616d5e53aa42bc"
+    },
+    "terrain-data.mjs": {
+      "bytes": 5941,
+      "sha256": "5d76e90c7adfa57be168fd1532f781639203b355bd26b4474b138f663479aa47"
+    },
+    "terrain-render.mjs": {
+      "bytes": 10422,
+      "sha256": "33e5a3492932a28f1c4df5f72de6f8ee17fbbe4f752a4aec043c94e0592077d5"
+    },
+    "tests/canopy-source.test.mjs": {
+      "bytes": 7231,
+      "sha256": "ddd0b7a9d95436b9320118e4400a3616488c9820e4bf6a0245c6520ec80c8a39"
+    },
+    "tests/entry-http.test.mjs": {
+      "bytes": 2049,
+      "sha256": "9f1ee289593672252e14e08088411d7ea34c2ee083fd9ee43c5b3ab926af5377"
+    },
+    "tests/terrain-pilot.test.mjs": {
+      "bytes": 10437,
+      "sha256": "127a3252903a4cc50e64e2dea9d877f95ecd37e9c09609eb28c82628566e4f48"
+    },
+    "tools/bake-canopy-assets.mjs": {
+      "bytes": 4524,
+      "sha256": "63fb5c981da6ff2584fc72749ae660f803b3cde0b72993d488c72c577ff37c28"
+    },
+    "tools/local-server.mjs": {
+      "bytes": 1748,
+      "sha256": "229f7a1a7e27725b546da38df25317893461d3e8dc6eb29128f533d8c5fa22b4"
+    },
+    "tools/native-qa.mjs": {
+      "bytes": 9329,
+      "sha256": "c746cc76d7994e17cd9d038775b49fa016b788945d2ee00eb938a6afe08fdc85"
+    },
+    "tools/pack-ground.py": {
+      "bytes": 2675,
+      "sha256": "1bef5af09fd37b5e97c568b68f02ae5749bdde719891e1f4b65001e84269c493"
+    },
+    "tools/place-canopy.py": {
+      "bytes": 13002,
+      "sha256": "a2929eed84e343b7e4b25f0ce1762335d53753da8cfb22fb0a156bb5a788caf4"
+    },
+    "tools/prepare-survey.py": {
+      "bytes": 6133,
+      "sha256": "3fbb74613e4971a811f64e9ae9158f079466fa5d4e331a53e331597c38620c21"
+    },
+    "tools/run-native-xvfb.sh": {
+      "bytes": 356,
+      "sha256": "b51837e42e66d62b802bade9994081c779c98898be85b0736e008874dee2021f"
+    }
+  }
+}

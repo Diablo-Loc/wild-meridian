@@ -1,0 +1,10 @@
+{
+  "name": "wild-meridian-braies-north-walking-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "serve": "node tools/local-server.mjs",
+    "qa:native": "node tools/native-qa.mjs"
+  }
+}

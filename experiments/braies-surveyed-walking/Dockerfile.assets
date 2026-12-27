@@ -1,0 +1,18 @@
+# Debian 13.7 mirrors the locally validated distribution. Pin dependency package
+# versions and enforce exact runtime library versions + EVERY output SHA256.
+# This image is built for offline processing of public sample files only.
+FROM debian:13.7-slim
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    python3=3.13.5-1 \
+    python3.13=3.13.5-2+deb13u5 \
+    python3-numpy=1:2.2.4+ds-1 \
+    python3-pil=11.1.0-5+deb13u4 \
+    python3-scipy=1.15.3-1 \
+    python3-gdal=3.10.3+dfsg-1 \
+    libgdal36=3.10.3+dfsg-1 \
+    libgeos-c1t64=3.13.1-1 \
+    libgeos3.13.1=3.13.1-1 \
+    libproj25=9.6.0-1 \
+    libwebp7=1.5.0-0.1 \
+    libtiff6=4.7.0-3+deb13u3 \
+    && rm -rf /var/lib/apt/lists/*

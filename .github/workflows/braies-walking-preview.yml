@@ -1,0 +1,103 @@
+name: Braies surveyed walking (isolated research preview)
+on:
+  push:
+    branches:
+      - experiment/braies-surveyed-walking-preview
+permissions:
+  contents: read
+jobs:
+  exact-native-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Record experiment identity
+        run: |
+          mkdir -p "$RUNNER_TEMP/braies-walking-proof"
+          printf 'ref=%s\nsha=%s\nstatus=pending actual verification\n' "$GITHUB_REF" "$GITHUB_SHA" > "$RUNNER_TEMP/braies-walking-proof/identity.txt"
+          test "$GITHUB_REF" = refs/heads/experiment/braies-surveyed-walking-preview
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require exact direct parent and unchanged normal game/workflows
+        run: |
+          set -euo pipefail
+          BASE=e1f31f12037ca42a489fc527bb3f945f58ed6a95
+          PROOF="$RUNNER_TEMP/braies-walking-proof"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$BASE"
+          test "$(git rev-parse "$BASE^{tree}")" = ed47ab19a4e8f8f8e93835b912259b10b5b46ee0
+          test "$(git rev-parse "$BASE:dist")" = 7f7a8a3c0ba54b7d7e46303d658843bc75448e2a
+          test "$(git rev-parse HEAD:dist)" = 7f7a8a3c0ba54b7d7e46303d658843bc75448e2a
+          git diff --exit-code "$BASE" HEAD -- dist .github/workflows/ci.yml .github/workflows/webgl-probe.yml
+          git diff --name-only "$BASE" HEAD | tee "$PROOF/changed-files.txt"
+          while IFS= read -r file; do
+            case "$file" in
+              .github/workflows/braies-walking-preview.yml|experiments/braies-surveyed-walking/*) ;;
+              *) echo "Unexpected changed path: $file" >&2; exit 1 ;;
+            esac
+          done < "$PROOF/changed-files.txt"
+          printf 'parent=%s\ntree=%s\ndist=%s\n' "$BASE" "$(git rev-parse HEAD^{tree})" "$(git rev-parse HEAD:dist)" >> "$PROOF/identity.txt"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Verify actual pinned source copies and regenerate canopy geometry
+        working-directory: experiments/braies-surveyed-walking
+        run: |
+          set -euo pipefail
+          node tools/materialize-preview.mjs seed 2>&1 | tee "$RUNNER_TEMP/braies-walking-proof/seed.log"
+      - name: Build exact Debian asset-toolchain image
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --tag braies-pilot-asset-tools:experiment - < experiments/braies-surveyed-walking/Dockerfile.assets 2>&1 | tee "$RUNNER_TEMP/braies-walking-proof/toolchain-build.log"
+          docker image inspect --format '{{.Id}}' braies-pilot-asset-tools:experiment > "$RUNNER_TEMP/braies-walking-proof/toolchain-image.txt"
+      - name: Generate actual survey, ground packs and statistical placements (offline)
+        run: |
+          set -euo pipefail
+          P="$GITHUB_WORKSPACE/experiments/braies-surveyed-walking"
+          docker run --rm --network none --platform linux/amd64 \
+            --user "$(id -u):$(id -g)" --volume "$P:/pilot:rw" --workdir /pilot \
+            --env OPENBLAS_NUM_THREADS=1 --env OMP_NUM_THREADS=1 --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONHASHSEED=0 \
+            braies-pilot-asset-tools:experiment sh -ec 'python3 tools/assert-python-toolchain.py && python3 tools/prepare-survey.py && python3 tools/pack-ground.py && python3 tools/place-canopy.py source media/canopy' \
+            2>&1 | tee "$RUNNER_TEMP/braies-walking-proof/actual-regeneration.log"
+      - name: Exact asset and source byte verification
+        working-directory: experiments/braies-surveyed-walking
+        run: |
+          set -euo pipefail
+          node tools/materialize-preview.mjs verify | tee "$RUNNER_TEMP/braies-walking-proof/exact-asset-receipt.json"
+          git diff --exit-code
+      - name: Integrated actual source geometry and local entry tests
+        working-directory: experiments/braies-surveyed-walking
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/braies-walking-proof/cpu-http.log"
+      - name: Install stock Playwright Firefox on hosted runner
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/braies-pw" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/braies-pw/node_modules/.bin/playwright" install --with-deps firefox 2>&1 | tee "$RUNNER_TEMP/braies-walking-proof/firefox-install.log"
+          command -v xvfb-run
+      - name: Actual native 960x540 WebGL2, cap16 then cap32, real controls and 404
+        timeout-minutes: 15
+        working-directory: experiments/braies-surveyed-walking
+        run: |
+          set -euo pipefail
+          export WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/braies-pw/node_modules/playwright"
+          export WM_PILOT_CAPS=16,32
+          export WM_PILOT_QA_OUT="$RUNNER_TEMP/braies-walking-proof/native"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          bash tools/run-native-xvfb.sh 2>&1 | tee "$RUNNER_TEMP/braies-walking-proof/native.log"
+          test -s "$WM_PILOT_QA_OUT/native-result.json"
+          node -e 'const j=require(process.argv[1]); if(j.status!=="PASS_ACTUAL_SOFTWARE_WEBGL2"||j.hardwareFPS!==false||j.results.length!==3) process.exit(1)' "$WM_PILOT_QA_OUT/native-result.json"
+      - name: Preserve actual receipts on success or failure (no release/deploy)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: braies-walking-actual-${{ github.sha }}
+          path: ${{ runner.temp }}/braies-walking-proof/
+          if-no-files-found: error
+          retention-days: 14

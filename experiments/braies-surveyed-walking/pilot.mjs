@@ -1,0 +1,50 @@
+import * as T from './vendor/three.module.min.js';
+import {loadTerrainData,findSpawn} from './terrain-data.mjs';
+import {createSurveyTerrain} from './terrain-render.mjs';
+import {createWalker} from './controls.mjs';
+import {planPilotWitnesses} from './qa-poses.mjs';
+const canvas=document.querySelector('#view'),loading=document.querySelector('#load'),readout=document.querySelector('#readout'),intro=document.querySelector('#intro'),begin=document.querySelector('#begin'),err=document.querySelector('#error');
+const showError=e=>{err.hidden=false;err.textContent='Không thể tiếp tục cảnh khảo sát: '+(e?.message??String(e));loading.textContent='Dữ liệu/cấu hình không sẵn sàng';};
+let renderer,scene,camera,data,terrain,canopy,walker,spawn,started=false,lastFrame=0,raf=0,drag=false,lastPointer=null,yaw=Math.PI*.5,pitch=-.045,glErrors=[],frameNumber=0,groundProgram=null;const keys=new Set();
+const T0=performance.now();
+function programInfo(m){if(!renderer||!m)return null;const gl=renderer.getContext(),p=renderer.properties.get(m).currentProgram?.program;if(!p)return null;const samplerTypes=new Set([0x8b5e,0x8b60,0x8b5f,0x8b62,0x8dc1,0x8dc4,0x8dc5,0x8dca,0x8dcb,0x8dcc,0x8dcf,0x8dd2,0x8dd3,0x8dd4,0x8dd7]);let count=0;const names=[];for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(p,i);if(samplerTypes.has(u.type)){count+=u.size;names.push(u.name);}}return {name:m.name,linked:gl.getProgramParameter(p,gl.LINK_STATUS)===true,samplers:count,names,cap:gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)};}
+function resize(){if(!renderer||!camera)return;const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function pose(){const s=walker.state;camera.position.set(s.x,s.y+1.68,s.z);camera.rotation.set(pitch,-yaw,0,'YXZ');camera.updateMatrixWorld();}
+function canopyUpdate(){if(canopy?.update)canopy.update(walker.state.x,walker.state.z);}
+function updateHUD(){if(!walker)return;readout.textContent=`Đi bộ · ${Math.round(walker.state.y+data.survey.h0)} m · ${(walker.state.speed*3.6).toFixed(1)} km/h`;loading.textContent=(terrain.state==='ready'?'DTM · PBR CC0':'DTM · vật liệu dự phòng')+(canopy?.status==='ready'?' · Rừng 3D':canopy?.status==='far-fallback'?' · Rừng LOD dự phòng':' · Rừng chưa sẵn sàng');}
+function diagnostics(){const gl=renderer?.getContext(),meshes=scene?.children??[],shaders=[];if(scene)scene.traverse(o=>{if(o.isMesh&&o.visible){for(const m of Array.isArray(o.material)?o.material:[o.material]){const p=programInfo(m);if(p&&!shaders.some(q=>q.name===p.name&&q.samplers===p.samplers))shaders.push(p);}}});return {ready:!!walker,started,native:renderer?.capabilities?.isWebGL2?'WebGL2':'WebGL1',cap:gl?.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),terrainState:terrain?.state,groundProgram,geometry:terrain?{nativeFaces:terrain.ground.geometry.userData.nativeFaces,landFaces:terrain.ground.geometry.index.count/3,waterFaces:terrain.water.geometry.attributes.position.count/3,provisionalShoreFaces:terrain.shore.geometry.attributes.position.count/3}:null,position:walker?{...walker.state}:null,camera:camera?.position.toArray(),canopyState:canopy?.status??null,canopyCounts:canopy?.stats??null,canopyError:canopy?.error??null,draws:renderer?.info.render.calls,tris:renderer?.info.render.triangles,shaders,glErrors:[...glErrors],frameNumber,startedAt:performance.now()-T0,witness:!!walker&&data.walkable(walker.state.x,walker.state.z,.35)&&!(canopy?.blocked?.(walker.state.x,walker.state.z,.35)??false)};}
+// Read-only actual QA diagnostic: no synthetic success, no force-pose controls.
+window.__braiesPilot={diagnostics};
+// QA-only explicit source-constrained camera controls; never used by '/'.
+if(new URLSearchParams(location.search).has('qa'))Object.assign(window.__braiesPilot,{
+ plan:()=>planPilotWitnesses(data,(x,z,r)=>canopy?.blocked?.(x,z,r)??false,canopy?.collisionBounds??[],spawn),
+ pose:q=>{if(!walker||!Number.isFinite(q.yaw)||!Number.isFinite(q.pitch)||!walker.reset(q))throw Error('QA pose not actually walkable');yaw=q.yaw;pitch=T.MathUtils.clamp(q.pitch,-1.48,1.48);keys.clear();pose();canopy?.update?.(walker.state.x,walker.state.z,true);draw();return diagnostics();},
+ ray:(x,z)=>{const r=new T.Raycaster(new T.Vector3(x,120,z),new T.Vector3(0,-1,0));const h=r.intersectObject(terrain.ground,false)[0];return {x,z,rendered:h?.point.y??null,source:data.sampleTerrain(x,z),walkable:data.walkable(x,z,.35)};},
+ capture:()=>{pose();canopyUpdate();draw();const gl=renderer.getContext();gl.finish();const p=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,p);let str='';for(let i=0;i<p.length;i+=32768)str+=String.fromCharCode(...p.subarray(i,i+32768));return {png:canvas.toDataURL('image/png'),rgba:btoa(str),width:canvas.width,height:canvas.height,glError:gl.getError(),state:diagnostics()};},
+ angles:()=>({yaw,pitch}),
+ spatial:()=>({x:walker.state.x,z:walker.state.z,sourceY:data.sampleTerrain(walker.state.x,walker.state.z),lakeDistance:data.distanceToLake(walker.state.x,walker.state.z),edgeMargin:data.survey.nativeExtent-Math.max(Math.abs(walker.state.x),Math.abs(walker.state.z)),blocked:canopy?.blocked?.(walker.state.x,walker.state.z,.35)??false,walkable:data.walkable(walker.state.x,walker.state.z,.35)}),
+});
+function draw(){try{renderer.render(scene,camera);frameNumber++;if(terrain.state==='ready'&&!groundProgram){groundProgram=programInfo(terrain.ground.material);if(!groundProgram||!groundProgram.linked||groundProgram.samplers>groundProgram.cap){terrain.rollback();groundProgram=programInfo(terrain.ground.material);glErrors.push('Scan array shader unavailable; opaque terrain fallback restored');}}}catch(e){if(terrain.state==='ready'){terrain.rollback();glErrors.push('Ground render failure; opaque fallback restored');renderer.render(scene,camera);}else{showError(e);cancelAnimationFrame(raf);return false;}}return true;}
+function frame(t){const dt=lastFrame?Math.min(.12,(t-lastFrame)/1000):0;lastFrame=t;if(started&&document.hasFocus()){
+ const forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown')),strafe=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+ walker.step({forward,strafe,yaw,run:keys.has('ShiftLeft')||keys.has('ShiftRight')},dt);
+ }else walker.step({forward:0,strafe:0,yaw},0);
+ pose();canopyUpdate();if(!draw())return;if(frameNumber%8===0)updateHUD();raf=requestAnimationFrame(frame);}
+function look(dx,dy){yaw+=dx*.0022;pitch=T.MathUtils.clamp(pitch-dy*.0022,-1.48,1.48);}
+async function lockPointer(){try{const v=canvas.requestPointerLock?.();if(v&&typeof v.then==='function')await v;}catch{} }
+function events(){window.addEventListener('resize',resize);window.addEventListener('blur',()=>{keys.clear();drag=false;lastPointer=null;});document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear();});window.addEventListener('keydown',e=>{if(!started)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyR'].includes(e.code)){e.preventDefault();keys.add(e.code);if(e.code==='KeyR'&&!e.repeat){walker.reset(spawn);yaw=Math.PI*.5;pitch=-.045;}}});window.addEventListener('keyup',e=>keys.delete(e.code));
+ begin.addEventListener('click',()=>{started=true;intro.hidden=true;canvas.focus();lockPointer();});canvas.tabIndex=0;canvas.addEventListener('pointerdown',e=>{if(!started)return;drag=true;lastPointer=[e.clientX,e.clientY];try{canvas.setPointerCapture(e.pointerId);}catch{};});canvas.addEventListener('dblclick',()=>{if(started)lockPointer();});document.addEventListener('pointerup',()=>{drag=false;lastPointer=null;});document.addEventListener('pointercancel',()=>{drag=false;lastPointer=null;});document.addEventListener('pointermove',e=>{if(!started)return;if(document.pointerLockElement===canvas){look(e.movementX,e.movementY);return;}if(drag&&lastPointer){look(e.clientX-lastPointer[0],e.clientY-lastPointer[1]);lastPointer=[e.clientX,e.clientY];}});document.addEventListener('pointerlockchange',()=>{drag=false;lastPointer=null;});canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(raf);showError(Error('WebGL context lost'));});}
+async function start(){
+ data=await loadTerrainData();scene=new T.Scene();scene.background=new T.Color(0xa6b9c6);scene.fog=new T.Fog(0xa6b9c6,58,170);
+ camera=new T.PerspectiveCamera(67,1,.08,230);renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(1.25,window.devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.shadowMap.enabled=false;
+ renderer.debug.onShaderError=(gl,p)=>{glErrors.push('Shader link: '+String(gl.getProgramInfoLog(p)??'error').slice(0,500));};
+ scene.add(new T.HemisphereLight(0xc9e0f5,0x534c3a,1.25));const sun=new T.DirectionalLight(0xffead2,2.10);sun.position.set(-95,130,-70);scene.add(sun);
+ terrain=createSurveyTerrain(scene,data,{renderer});
+ // The independent real-tree module is optional for a complete opaque land
+ // view, but a missing canopy must be reported as such, never claimed ready.
+ try{const mod=await import('./canopy.mjs');if(typeof mod.createCanopy==='function'){canopy=await mod.createCanopy(scene,data,{renderer,shadow:false});await canopy?.ready;if(canopy&&canopy.status!=='ready'&&canopy.status!=='far-fallback'){glErrors.push('Canopy unavailable: '+(canopy.error??canopy.status));canopy.dispose?.();canopy=null;}}}catch(e){glErrors.push('Canopy unavailable: '+String(e).slice(0,250));canopy=null;}
+ await terrain.ready;
+ const blocked=(x,z,r)=>canopy?.blocked?.(x,z,r)??false;
+ spawn=findSpawn(data,blocked);walker=createWalker(data,spawn,{blocked});yaw=Math.PI*.5;pitch=-.045;resize();pose();canopyUpdate();if(!draw())return;events();updateHUD();begin.disabled=false;begin.textContent='Bắt đầu đi bộ';raf=requestAnimationFrame(frame);
+}
+start().catch(showError);
