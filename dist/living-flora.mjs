@@ -118,7 +118,7 @@ export function installFloraWind(material,uniforms,{tree=false,mask=false,local=
  };
  material.customProgramCacheKey=()=>key+':living-flora-v1:'+Number(tree)+Number(mask)+Number(local)+':'+height;material.needsUpdate=true;
 }
-export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,habitat,layerBatch,botany=null,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
+export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn=globalThis.fetch,loadTexture,habitat,layerBatch,botany=null,closure=null,now=()=>performance.now(),loadLod=typeof document!=='undefined'}={}){
  if(!field)return null;
  let crownBreeze=null;breezeModule.then(lib=>{if(lib)crownBreeze=lib.createCrownBreeze(scene);});
  const uniforms={time:{value:14},live:{value:0},wind:{value:0},cover:{value:0}},cache=new Map(),clear=carpetObstacles(rocks,trees,shrubs),meshes=[],wired=new WeakSet(),targets=new Set(),highKeys=new Set();
@@ -157,12 +157,12 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
     if(layerBatch){
      const geos=medium.slice(0,-1).map(v=>v.value),bm=mat.clone();bm.onBeforeCompile=mat.onBeforeCompile;bm.customProgramCacheKey=mat.customProgramCacheKey;
      try{installFloraWind(bm,uniforms,{local:true,height:geos[0].boundingBox.max.y});
-      const mesh=layerBatch(geos,bm,limits.reduce((a,b)=>a+b,0));unified=true;scene.add(mesh);meshes.push(mesh);for(const g of geos.slice(1))g.dispose();
+      const mesh=layerBatch(geos,bm,limits.reduce((a,b)=>a+b,0));unified=true;closure?.register(mesh.material,'understory');scene.add(mesh);meshes.push(mesh);for(const g of geos.slice(1))g.dispose();
      }catch{bm.dispose();} // Preserve all eight ordinary batches on incompatible optional geometry.
     }if(!unified)for(let i=0;i<modelSpecs.length;i++){
      const geo=medium[i].value,m0=mat.clone();m0.onBeforeCompile=mat.onBeforeCompile;m0.customProgramCacheKey=mat.customProgramCacheKey;
      installFloraWind(m0,uniforms,{local:true,height:geo.boundingBox.max.y});
-     const mesh=new T.InstancedMesh(geo,m0,i===7?floraBudget.dense:limits[families[i]]);mesh.name='Living plant middle LOD '+modelSpecs[i][0];mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
+     const mesh=new T.InstancedMesh(geo,m0,i===7?floraBudget.dense:limits[families[i]]);mesh.name='Living plant middle LOD '+modelSpecs[i][0];mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();closure?.register(mesh.material,'understory');scene.add(mesh);meshes.push(mesh);
     }
     midReady=true;midState='ready';lastX=Infinity;
    }else {for(const r of medium)if(r.status==='fulfilled')r.value.dispose();midState='fallback';midRetryAt=now()+1800;}
@@ -194,7 +194,7 @@ export function createLivingFlora(scene,ground,field,rocks,trees,shrubs,{fetchFn
     // Each species/variant gets fixed bounded batch, never one draw per leaf.
     const source=materials[pack&&i===7?1:family],mat=source.clone();mat.onBeforeCompile=source.onBeforeCompile;mat.customProgramCacheKey=source.customProgramCacheKey;
     installFloraWind(mat,uniforms,{local:true,height:geo.boundingBox.max.y});
-    const mesh=new T.InstancedMesh(geo,mat,i===7?floraBudget.dense:limits[family]);mesh.name='Living understory '+modelSpecs[i][0];if(pack?.colonies&&[3,4,7].includes(i))mesh.userData.wmColony=true;mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();scene.add(mesh);meshes.push(mesh);
+    const mesh=new T.InstancedMesh(geo,mat,i===7?floraBudget.dense:limits[family]);mesh.name='Living understory '+modelSpecs[i][0];if(pack?.colonies&&[3,4,7].includes(i))mesh.userData.wmColony=true;mesh.userData.localShadowReceiver=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.boundingSphere=new T.Sphere();closure?.register(mesh.material,'understory');scene.add(mesh);meshes.push(mesh);
    });
    state='ready';lastX=Infinity;wireTargets();loadMedium();
   });

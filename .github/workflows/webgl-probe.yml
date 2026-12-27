@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual-landscape, visual-release-detail, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior, forest-edge-r3, v63-strata, v63-breeze, v63-relics, v63-static, v63-compare-16, v63-compare-32, v64-verge-16, v64-verge-32, v64-car-16, v64-car-32, v64-air-16, v64-air-32, v64-compare-16, v64-compare-32, v65-grass-16, v65-grass-32, v65-colonies-16, v65-colonies-32, integrated-v62]
+        phase: [visual-landscape, visual-release-detail, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior, forest-edge-r3, v63-strata, v63-breeze, v63-relics, v63-static, v63-compare-16, v63-compare-32, v64-verge-16, v64-verge-32, v64-car-16, v64-car-32, v64-air-16, v64-air-32, v64-compare-16, v64-compare-32, v65-grass-16, v65-grass-32, v65-colonies-16, v65-colonies-32, v66-auto-16, v66-auto-32, v66-balanced-16, v66-balanced-32, v66-high-16, v66-high-32, integrated-v62]
     # All named jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
@@ -155,6 +155,22 @@ jobs:
             WM_STONE_CAP=32 WM_STONE_DEPTH=1 xvfb-run -a node tools/massif-stone-qa.mjs user003 user114 user080 east-foot far-valley
             WM_STONE_CAP=16 WM_STONE_MODE=module404 xvfb-run -a node tools/massif-stone-qa.mjs user003
             WM_STONE_CAP=16 WM_STONE_MODE=asset404 xvfb-run -a node tools/massif-stone-qa.mjs user003
+          elif [[ "$WM_BROWSER_PHASE" == v66-* ]]; then
+            out="$RUNNER_TEMP/wm-v66-evidence"
+            mkdir -p "$out" "$RUNNER_TEMP/wm-pristine-v65"
+            prior=0f04dd3b96d4855098128d7fbd4f46322cef2839
+            git fetch --no-tags --depth=1 origin "$prior"
+            test "$(git rev-parse "$prior^{tree}")" = 79ba0b7283278b1dc919d75b275878cfc2821c3d
+            test "$(git rev-parse "$prior:dist")" = 69ccf9136183377da4946256350c9873da2b1bce
+            git archive "$prior" dist | tar -xf - -C "$RUNNER_TEMP/wm-pristine-v65"
+            cap="${WM_BROWSER_PHASE##*-}"
+            quality="${WM_BROWSER_PHASE#v66-}"
+            quality="${quality%-*}"
+            printf '%s %s %s\n' "$prior" "$(git rev-parse "$prior:dist")" "$(git rev-parse HEAD:dist)" > "$out/distributions.txt"
+            WM_TRANSFER_NATIVE=yes WM_BASE="$RUNNER_TEMP/wm-pristine-v65/dist" WM_CAP="$cap" WM_QUALITY="$quality" WM_OUT="$out" xvfb-run -a node tools/forest-transfer-native.mjs
+            test -s "$out/report.json"
+            test -n "$(find "$out" -type f -name '*.rgba.gz' -size +1024c -print -quit)"
+            test -n "$(find "$out" -type f -name '*.depth-rgba.gz' -size +1024c -print -quit)"
           elif [[ "$WM_BROWSER_PHASE" == v65-* ]]; then
             out="$RUNNER_TEMP/wm-v65-evidence"
             mkdir -p "$out"
@@ -320,5 +336,13 @@ jobs:
         with:
           name: native-${{ matrix.phase }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/wm-v65-evidence
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save V66 native full-game frames, depth, profile budgets and timing receipts
+        if: ${{ !cancelled() && startsWith(matrix.phase, 'v66-') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.phase }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wm-v66-evidence
           if-no-files-found: error
           retention-days: 7

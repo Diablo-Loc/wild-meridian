@@ -39,7 +39,7 @@ export function cutoutStandDepth(bark,needles){
   sh.fragmentShader='varying float vWmDepthPart; uniform sampler2D wmDepthNeedles;\n'+sh.fragmentShader.replace('#include <map_fragment>','if(vWmDepthPart>1.5)diffuseColor.a*=texture2D(wmDepthNeedles,vMapUv).a;');
  };depth.customProgramCacheKey=()=>'montane-leaf-cutout-depth-v1';return depth;
 }
-export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now(),baseGround=null,enableBough=typeof document!=='undefined',enableGrowth=typeof document!=='undefined',enableSpecimen=typeof document!=='undefined',enableStrata=typeof document!=='undefined'}={}){
+export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now(),baseGround=null,closure=null,enableBough=typeof document!=='undefined',enableGrowth=typeof document!=='undefined',enableSpecimen=typeof document!=='undefined',enableStrata=typeof document!=='undefined'}={}){
  const forms=new Map(trees.filter(standEligible).map(t=>[t,standForm(t)]).filter(p=>p[1])),candidates=[...forms.keys()];
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),col=new T.Color(),up=new T.Vector3(0,1,0),leanAxis=new T.Vector3(1,0,0),leanQ=new T.Quaternion(),batches=new Map();
  const strataModule=enableStrata&&enableGrowth&&enableBough?import('./stand-strata.mjs').catch(()=>null):null;
@@ -113,6 +113,7 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
      for(const mesh of batches.values()){mod.prepareStrata(mesh.geometry,MAX);mod.applyStrataMaterial(mesh.material);if(mesh.customDepthMaterial)mod.applyStrataMaterial(mesh.customDepthMaterial);
       mod.writeStrata(mesh,lastRows.get(mesh)??[],measured);mesh.computeBoundingSphere();}
      strata=mod;profiles=measured;
+     for(const [tag,mesh] of batches)closure?.register(mesh.material,tag.endsWith('-mid')?'stem-mid':'stem-near');
     });
    });
   });
@@ -127,4 +128,4 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
    if(strataModule)lastRows.set(mesh,arr);if(strata)strata.writeStrata(mesh,arr,profiles);
    if(arr.length){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;if(growth)mesh.geometry.getAttribute('wmStemScale').needsUpdate=true;mesh.computeBoundingSphere();}}
   return changed;}
- return {load,update,get pineState(){return pineState},get boughState(){return boughState},get growthState(){return !enableGrowth||moduleSettled&&!oldGrowth?'disabled':state==='ready'?(growth?'ready':'fallback'):state},get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}
+ return {load,update,get closureReady(){return !!strata&&pineState==='ready';},get pineState(){return pineState},get boughState(){return boughState},get growthState(){return !enableGrowth||moduleSettled&&!oldGrowth?'disabled':state==='ready'?(growth?'ready':'fallback'):state},get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}

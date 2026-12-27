@@ -1,3 +1,4 @@
+import {replyHistoricalCanopy} from './historical-canopy-isolation.mjs';
 // Actual paired v51 vs moving-cloud full game. Test server creates two
 // resident instances of the actual production dome/water materials. It switches
 // only these materials, with identical geometry/clock/lighting. No shipped hook.
@@ -53,6 +54,7 @@ window.__skyStill=(v,t,shot=true,isolated=false)=>{
 const server=createServer(async(req,res)=>{try{
  const q=new URL(req.url,'http://localhost'),parts=q.pathname.split('/'),legacy=parts[1]==='v51',relative=legacy||parts[1]==='fallback'||parts[1]==='fallback-plate'||parts[1]==='native'?parts.slice(2).join('/'):parts.slice(1).join('/'),dir=legacy?base:root,p='/'+(relative||'index.html'),f=resolve(dir,'.'+p);
  if(!f.startsWith(dir+sep))throw Error('outside');
+ if(process.env.WM_SKY_FALLBACK==='1'&&replyHistoricalCanopy(res,p,'sky-v51-pinned'))return;
  let data=await readFile(f);
  // Keep independent known v51 and real optional-blocked routes, and paired
  // route. Gate only the paired materials; never alter actual rendered geometry.
