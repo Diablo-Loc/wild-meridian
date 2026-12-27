@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
 import {resolve,dirname,sep,extname} from 'node:path';
-import {buildGateBridge,instrumentFixedSource,verifyPose} from './integrated-v62-gate.mjs';
+import {buildGateBridge,instrumentFixedSource,verifyPose,verifyBayPose} from './integrated-v62-gate.mjs';
 import {stagePassFlora,settleTextureProfile,textureProfileProbe} from './settled-pass-flora.mjs';
 import {vertexSlotsWithin16,readVertexSlots} from './native-vertex-slots.mjs';
 import {createHash} from 'node:crypto';
@@ -32,6 +32,8 @@ window.__wmBedEastRows=()=>scene.children.filter(o=>/^East apron herb |^East apr
  for(let i=0;i<raw.length;i+=16384)bytes+=String.fromCharCode(...raw.subarray(i,i+16384));
  return [o.name,o.visible,o.count,btoa(bytes)];
 });
+window.__wmBedMontaneRows=()=>scene.children.filter(o=>/^Montane (fir|pine)-(near|mid)$/.test(o.name)&&o.isInstancedMesh).map(o=>({name:o.name,count:o.count,visible:o.visible,faces:o.geometry.index.count/3}));
+window.__wmBedSward=()=>stats.swardCounts;
 const wmCheckSlots=${readVertexSlots.toString()};
 window.__wmBedRows=()=>{const gl=render.getContext();return scene.children.filter(o=>/^Living understory (weed0|weed1|grass3)$|^Pass apron leaf$/.test(o.name)).map(o=>{
  const pr=render.properties.get(o.material).currentProgram?.program,linked=!!(pr&&gl.getProgramParameter(pr,gl.LINK_STATUS));
@@ -50,7 +52,7 @@ const server=createServer(async(req,res)=>{try{
  }catch(e){if(e.code!=='ENOENT')serverErrors.push(String(e));res.writeHead(404);res.end();}});
 const poses=Object.fromEntries(['pass-ground-feedback','pass-293','pass-feedback','bay-east'].map(v=>{const t=visualCheck('?view='+v);return[v,[t.x,t.z,t.yaw*180/Math.PI,t.hour,t.pitch]]}));
 poses['walk-8']=[roadX(630)-11,630,293,6.5,-.27];poses['walk-21']=[roadX(625)-25,625,311,6.5,-.28];
-const snapshots={};let browser;
+const snapshots={};let browser,attempting=null;
 try{
  await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  browser=await pw.firefox.launch({headless:false});
@@ -68,14 +70,21 @@ try{
    await page.evaluate(()=>window.__wmFreeze());await page.waitForFunction(()=>window.__wmStopped===true);await page.evaluate(()=>window.__wmJoinWarmPine());
    for(const [name,pose] of Object.entries(poses)){
     await page.evaluate(v=>window.__wmJoinPose(v),pose);const shade=await settleWoodlandShade(page,{installed:true});await page.evaluate(v=>window.__wmJoinPose(v),pose);
-    const raw=await stableBeauty(()=>page.evaluate(()=>__wmBedRGB()),{same:(a,b)=>a.rgba===b.rgba&&a.draw===b.draw&&a.tris===b.tris}),beds=await page.evaluate(()=>__wmBedRows()),eastRows0=await page.evaluate(()=>window.__wmBedEastRows()),d=await page.evaluate(()=>__wmJoinShot());
-    const eastRows=eastRows0;assert.ok(eastRows.some(r=>/^East apron herb /.test(r[0])));
-    const tag=mode+'-'+name;verifyPose(d,cap,false);assert.ok(d.depth.oracleCovered>2000&&!d.depth.missing&&!d.depth.depthLeaks&&d.depth.alphaMin===255);assert.ok(d.programs.flat().filter(Boolean).every(o=>o.linked&&o.samplers<=cap));assert.equal(d.diag.fragmentUnits,cap);
-    if(name.startsWith('walk-')||name==='pass-ground-feedback')assert.ok(beds.some(o=>o.linked&&o.count>0),'linked populated native bed batch');
-    for(const o of beds.filter(o=>o.linked)){assert.ok(vertexSlotsWithin16(o.slots));assert.equal(o.colony,mode==='new');}
+    attempting=mode+'-'+name;
+    const raw=await stableBeauty(()=>page.evaluate(()=>__wmBedRGB()),{same:(a,b)=>a.rgba===b.rgba&&a.draw===b.draw&&a.tris===b.tris}),beds=await page.evaluate(()=>__wmBedRows()),eastRows=await page.evaluate(()=>window.__wmBedEastRows()),montane=await page.evaluate(()=>window.__wmBedMontaneRows()),sward=await page.evaluate(()=>window.__wmBedSward()),d=await page.evaluate(()=>__wmJoinShot());
+    // Persist observed beauty, matrix/LOD inventory, and depth/program facts
+    // before asserting. A failed pose remains diagnosable as a captured
+    // experiment; only successfully verified rows enter snapshots.
+    const tag=attempting;
     await writeFile(resolve(out,tag+'.png'),Buffer.from(raw.png.split(',')[1],'base64'));
     const pixels=Buffer.from(raw.rgba,'base64');assert.equal(pixels.length,w*h*4);await writeFile(resolve(out,tag+'.rgba.gz'),gzipSync(pixels,{level:4}));
-    const row={camera:d.camera,geometry:d.geometry,draws:raw.draw,triangles:raw.tris,depth:d.depth,shade,width:w,height:h,hash:hash(pixels),cap:d.diag.fragmentUnits,beds,eastRows};await writeFile(resolve(out,tag+'.json'),JSON.stringify(row));snapshots[tag]={...row,pix:Buffer.from(raw.rgba,'base64')};
+    const row={camera:d.camera,geometry:d.geometry,draws:raw.draw,triangles:raw.tris,depth:d.depth,shade,width:w,height:h,hash:hash(pixels),cap:d.diag.fragmentUnits,beds,eastRows,montane,sward,stand:d.stand,diag:d.diag,programs:d.programs,materials:d.materials,fullAlpha:d.fullAlpha,fullColors:d.fullColors};await writeFile(resolve(out,tag+'.json'),JSON.stringify(row));
+    assert.ok(eastRows.some(r=>/^East apron herb /.test(r[0])));
+    if(name==='bay-east')verifyBayPose(d,cap,montane,sward,eastRows);else verifyPose(d,cap,false);
+    assert.ok(d.depth.oracleCovered>2000&&!d.depth.missing&&!d.depth.depthLeaks&&d.depth.alphaMin===255);assert.ok(d.programs.flat().filter(Boolean).every(o=>o.linked&&o.samplers<=cap));assert.equal(d.diag.fragmentUnits,cap);
+    if(name.startsWith('walk-')||name==='pass-ground-feedback')assert.ok(beds.some(o=>o.linked&&o.count>0),'linked populated native bed batch');
+    for(const o of beds.filter(o=>o.linked)){assert.ok(vertexSlotsWithin16(o.slots));assert.equal(o.colony,mode==='new');}
+    snapshots[tag]={...row,pix:pixels};attempting=null;
    }
    anchorOrder[mode]=verifyApronSchedule(order,scheduleReceipts[mode]);assert.deepEqual(errors,[]);
   }finally{order.releaseWorker('teardown');await page.close();}
@@ -98,4 +107,4 @@ try{
   else{assert.deepEqual(active.map(([url])=>url).sort(),want);assert.ok(active.every(([p,s])=>s===(mode==='literal-no-map'&&p.endsWith('/beds-color.webp')?404:200)));}
  }
  assert.deepEqual(serverErrors,[]);await writeFile(resolve(out,'paired.json'),JSON.stringify({width:w,height:h,cap,baseSHA,baseDist,ledger,anchorOrder,results,control},null,2));console.log(results);
-}catch(error){await writeFile(resolve(out,'partial.json'),JSON.stringify({cap,baseSHA,baseDist,mode,ledger,anchorOrder,control,captured:Object.keys(snapshots),error:String(error)},null,2));throw error;}finally{await browser?.close();await new Promise(r=>server.close(r));}
+}catch(error){await writeFile(resolve(out,'partial.json'),JSON.stringify({cap,baseSHA,baseDist,mode,ledger,anchorOrder,control,captured:Object.keys(snapshots),attempting,error:String(error)},null,2));throw error;}finally{await browser?.close();await new Promise(r=>server.close(r));}

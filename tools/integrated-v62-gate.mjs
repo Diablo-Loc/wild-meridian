@@ -29,7 +29,7 @@ export function verifyRequests(ledger,fallback){
  if(fallback){for(const path of legacyPinePaths)assert.ok(got(path,200),'legacy pine geometry + atlas must both load: '+path);}
  else{for(const path of healthyPaths)assert.ok(got(path,200),'healthy asset '+path);for(const path of legacyPinePaths)assert.ok(absent(path,200),'healthy near pine redundantly loaded old asset '+path);}
 }
-export function verifyPose(row,cap,fallback){
+function verifyCommonPose(row,cap,fallback){
  assert.equal(row.diag.api,'WebGL2');
  assert.equal(row.diag.fragmentUnits,cap);assert.equal(row.diag.mode,cap===16?'compatible':'full');
  assert.equal(row.diag.scan,cap===16?'ready':'full');
@@ -41,14 +41,38 @@ export function verifyPose(row,cap,fallback){
  assert.ok(row.materials.some(m=>m.linked),'no attached real ground shader');
  assert.ok(row.materials.filter(m=>m.linked).every(m=>m.feature===m.registered),'physical Pedon marker and edge gate must coexist');
  assert.equal(row.materials.some(m=>m.linked&&m.feature&&m.registered),!fallback,'actual linked physical soil program');
- assert.equal(row.stand.pine,fallback?'fallback':'ready');assert.equal(row.stand.state,'ready');assert.equal(row.stand.growth,'ready');assert.equal(row.stand.bough,'ready');
- assert.ok(row.stand.count>0&&row.stand.faces>0&&row.stand.wood,'actual near-pine instance with mature bole');
- assert.equal(row.stand.linked,true,'actual linked pine shader');
- assert.equal(row.stand.needleURL?.endsWith(fallback?'/media/montane-stand/pine-near.webp':'/media/specimen-pine/shoots.webp'),true,'actual near-pine material samples matching photo');
  assert.ok(row.trees.length>=45&&row.herbs.length>=900,'populated real apron tree and herb instances');
  assert.ok(row.draws>0&&row.tris>0);
  assert.equal(row.fullAlpha,255,'full actual framebuffer opaque');assert.ok(row.fullColors>9,'nonuniform real full scene');
 }
+function verifyLoadedStand(row,fallback){
+ assert.equal(row.stand.pine,fallback?'fallback':'ready');assert.equal(row.stand.state,'ready');assert.equal(row.stand.growth,'ready');assert.equal(row.stand.bough,'ready');
+ assert.equal(row.stand.linked,true,'actual linked pine shader');
+ assert.equal(row.stand.needleURL?.endsWith(fallback?'/media/montane-stand/pine-near.webp':'/media/specimen-pine/shoots.webp'),true,'actual near-pine material samples matching photo');
+}
+
+export function verifyPose(row,cap,fallback){
+ verifyCommonPose(row,cap,fallback);
+ verifyLoadedStand(row,fallback);
+ assert.ok(row.stand.count>0&&row.stand.faces>0&&row.stand.wood,'actual near-pine instance with mature bole');
+}
+// This is the exact far Bay-East visualCheck, not an optional relaxation
+// for empty stands elsewhere. Mature-fir update sends Infinity and empty
+// cohorts outside the pass; Montane standPicks clears all four batches.
+export function verifyBayPose(row,cap,inventory,sward,eastRows){
+ assert.equal(row.camera[0],-308);assert.equal(row.camera[2],-85);assert.equal(row.camera[7],6.35);
+ verifyCommonPose(row,cap,false);
+ verifyLoadedStand(row,false); // the same real loaded mature pine program is still resident
+ assert.equal(row.stand.count,0);assert.deepEqual(row.stand.instances,[]);
+ assert.ok(row.stand.faces>0&&row.stand.wood,'resident source-derived mature pine geometry not removed');
+ assert.deepEqual(inventory.map(r=>r.name).sort(),['Montane fir-mid','Montane fir-near','Montane pine-mid','Montane pine-near']);
+ for(const r of inventory){assert.equal(r.count,0,r.name+' must empty outside the pass');assert.equal(r.visible,false);assert.ok(r.faces>0);}
+ assert.ok(Array.isArray(sward?.visible)&&sward.visible.length>0);
+ assert.ok(sward.visible.every(n=>n===0),'actual sward draw inventory hidden at far Bay');
+ const layers=eastRows.filter(r=>/^Alpine sward \//.test(r[0]));assert.ok(layers.length>0);
+ assert.ok(layers.every(r=>r[1]===false),'native Alpine sward children not submitted in Bay');
+}
+
 export function verifyPaired(healthy,offline){
  assert.deepEqual(healthy.camera,offline.camera,'same world-space camera, clock and player');
  assert.deepEqual(healthy.geometry,offline.geometry,'optional visuals never change terrain geometry or footing');

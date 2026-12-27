@@ -10,6 +10,7 @@ import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {stagePassFlora,textureProfileProbe,settleTextureProfile} from './settled-pass-flora.mjs';
+import {replyHistoricalEastColony,observeHistoricalEastColony,verifyHistoricalEastColony} from './east-apron-v65-isolation.mjs';
 const pin='75a9dce1628632011f71120ec2fc29855d6b06ab',tree='9825dcf6ccce4253c7b7b6def19668912b5d45fd',temp=await mkdtemp(resolve(tmpdir(),'wm-east-')),base=resolve(temp,'dist'),root=resolve('dist'),out=resolve(process.env.WM_EAST_OUT??resolve(temp,'qa')),pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 if(process.env.GITHUB_ACTIONS==='true')execFileSync('git',['fetch','--no-tags','--depth=1','origin',pin],{timeout:45000});
 assert.equal(execFileSync('git',['rev-parse',pin+'^{tree}'],{encoding:'utf8'}).trim(),tree);
@@ -18,7 +19,7 @@ execFileSync('tar',['-xf','-','-C',temp],{input:execFileSync('git',['archive',pi
 await mkdir(out,{recursive:true});
 const hook=`
 ${textureProfileProbe}
-window.__wmState=()=>({...game.dataset,diag:stats?.terrainDiagnostics?.(),status:stats?.terrainStatus?.(),active:stats?.passGroundActive,tri:stats?.passGroundTriangles,foot:walkerGround(p.x,p.z),camera:cam?.position.toArray(),x:p.x,z:p.z,nativeCap:window.__nativeTextureLimit,trees:stats?.eastApronTrees,herbs:stats?.eastApronHerbs,treeState:stats?.eastApronTreeState,plantState:stats?.eastApronPlantState,apronTris:stats?.eastApronTriangles,districts:stats?.roadsideDistricts,shadow:qualityControl?.state.shadow,terrainShadow:window.__wmGround()?.receiveShadow,till:stats?.tillRegion,measuredSky:!!scene?.userData.measuredSkyAir,shadowReceiver:window.__wmGround()?.material?.customProgramCacheKey?.().includes('local-real-shadow-weight-v1')});
+window.__wmState=()=>({...game.dataset,diag:stats?.terrainDiagnostics?.(),status:stats?.terrainStatus?.(),active:stats?.passGroundActive,tri:stats?.passGroundTriangles,foot:walkerGround(p.x,p.z),camera:cam?.position.toArray(),x:p.x,z:p.z,nativeCap:window.__nativeTextureLimit,trees:stats?.eastApronTrees,herbs:stats?.eastApronHerbs,treeState:stats?.eastApronTreeState,plantState:stats?.eastApronPlantState,apronTris:stats?.eastApronTriangles,districts:stats?.roadsideDistricts,shadow:qualityControl?.state.shadow,terrainShadow:window.__wmGround()?.receiveShadow,till:stats?.tillRegion,measuredSky:!!scene?.userData.measuredSkyAir,shadowReceiver:window.__wmGround()?.material?.customProgramCacheKey?.().includes('local-real-shadow-weight-v1'),westColonyBatches:scene?.children.filter(o=>o.userData.wmColony===true).length??0});
 window.__wmFreeze=()=>{window.__wmPaused=true;};
 window.__wmPose=(yaw,h=6.35,pitch0=.032)=>{p.yaw=freeYaw=yaw*Math.PI/180;pitch=pitch0;hour=h;cameraInit=true;cam.lookAt(new T.Vector3(cam.position.x+Math.sin(freeYaw)*Math.cos(pitch)*100,cam.position.y+Math.sin(pitch)*100,cam.position.z-Math.cos(freeYaw)*Math.cos(pitch)*100));let fog=basinMist(mist,cam.position.y,smooth(-.15,.14,Math.sin((hour-6)*Math.PI/12)));atmo(14,hour,cam,fog);cam.updateMatrixWorld();};
 window.__wmGround=()=>scene.children.find(o=>o.isMesh&&o.geometry?.attributes?.headwallPhotoCover&&o.geometry.attributes.position.count>30000);
@@ -105,6 +106,7 @@ window.__wmShot=({drop=false,legacyRoad=false}={})=>{
  for(let i=0;i<scene.children.length;i++)scene.children[i].visible=visibility[i];scene.background=bg;render.setClearColor(clear,alpha);
  return {png,draws,tris,programs,geometry,depth:{oracleCovered,actualCovered,missing,excess,depthLeaks,groundLeaks,roadLeaks,oldBroadLeaks,discardPixels,unexplainedLegacyLeaks,pavedCoreLeaks,legacySource,legacyProbeSource,alphaMin,width:canvas.width,height:canvas.height},state:window.__wmState(),mat:meshes.map(m=>Array.isArray(m.material)?m.material.map(n=>n.name):m.material.name)};
 };`;
+const colonyReceipts=[];
 const server=createServer(async(q,r)=>{try{
  const request=new URL(q.url,'http://localhost'),[,kind,...parts]=request.pathname.split('/'),name=parts.join('/')||'index.html',dir=kind==='base'?base:root,f=resolve(dir,name);assert.ok(f.startsWith(dir+sep));
  // This gate compared v55 against east-only changes before v62. Pedon
@@ -112,6 +114,9 @@ const server=createServer(async(q,r)=>{try{
  // hemispheres, and specimen-pine is already unable to commit when the
  // historical old-growth module is absent. Use each real fallback here,
  // never replace the current east planner or the rest of the current world.
+ // V65 western beds intentionally change the unchanged-west witness. Only
+ // this pre-V65 East-only oracle uses their genuine module failure path.
+ if(replyHistoricalEastColony(r,kind,name,row=>{colonyReceipts.push(row);console.log('Historical East-only western colony HTTP receipt',row);}))return;
  // This historical pinned comparison predates all three optional v63 visual layers.
   if(['stand-strata.mjs','crown-breeze.mjs','forest-relics.mjs'].includes(name)){r.statusCode=404;r.end();return;}
   if(name==='alpine-sward.mjs'||name==='massif-stone.mjs'||name==='old-growth.mjs'||name==='vehicle-hero.mjs'||name==='pedon-floor.mjs'||name==='sky-transport.mjs'||name==='specimen-pine.mjs'||kind==='module-fallback'&&name==='east-pass-apron.mjs'||kind==='scan-fallback'&&name==='media/humus/moss-albedo.webp'||kind==='art-fallback'&&(name==='media/woodland-botany/clumps.webp'||name==='media/descent-canopy/bough-volume.webp'&&!request.search)){r.statusCode=404;r.end();return;}
@@ -126,6 +131,7 @@ const poses=selected.map(k=>[k,Number(k.split('-')[0]),k==='249'?-.72:k==='293'?
 const records={};
 async function open(kind,cap,quality='balanced'){
  const p=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1}),errors=[];p.errors=errors;
+ const receiptStart=colonyReceipts.length,http=observeHistoricalEastColony(p,kind);
  p.on('pageerror',e=>{errors.push(e.message);console.log(kind,'PAGE ERROR',e.message);});
  p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid|too many/i.test(m.text())){errors.push(m.text());console.log(kind,'CONSOLE ERROR',m.text().slice(0,850));}});
  if(cap===16)await p.addInitScript(()=>{const proto=WebGL2RenderingContext.prototype,k=proto.getParameter;proto.getParameter=function(v){const n=k.call(this,v);if(v===this.MAX_TEXTURE_IMAGE_UNITS){window.__nativeTextureLimit=n;return 16;}if(v===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return n;}});
@@ -138,6 +144,8 @@ async function open(kind,cap,quality='balanced'){
  },{cap,need,scan},{timeout:135000});}catch(e){console.log('NOT READY',kind,JSON.stringify(await p.evaluate(()=>window.__wmState?.())));throw e;}
  const t=await settleTextureProfile(p);console.log('settled',kind,cap,quality,'profiles',t.count,t.expected);
  await p.evaluate(()=>window.__wmFreeze());await p.waitForFunction(()=>window.__wmStopped===true,null,{timeout:120000});
+ const receipts=verifyHistoricalEastColony(kind,colonyReceipts.slice(receiptStart),http);
+ console.log('Verified East-only colony HTTP receipts',kind,cap,JSON.stringify(receipts));
  return p;
 }
 async function capture(p,kind,cap,quality,views=poses){
@@ -148,6 +156,7 @@ async function capture(p,kind,cap,quality,views=poses){
   await writeFile(resolve(out,key+'.png'),Buffer.from(png.split(',')[1],'base64'));await writeFile(resolve(out,key+'.json'),JSON.stringify(f,null,2));
   records[key]={...f,rgba};
   assert.ok(f.programs.every(m=>m?.linked&&m.samplers<=cap),'actual native linked program within fragment limit');
+  assert.equal(f.state.westColonyBatches,0,'later western colonies must not be part of this East-only oracle');
   assert.equal(f.state.measuredSky,false,'historical test uses v61 lighting fallback');
   assert.ok(f.programs.every(m=>!m.pedon),'historical test uses v61 soil fallback');
   if(kind==='candidate'){assert.ok(f.programs[0].field&&f.state.trees>=45&&f.state.herbs>=900&&f.state.apronTris<39000);
@@ -188,6 +197,7 @@ async function otherViews(cap){
   const images=[];
   for(const kind of ['base','candidate']){
    const p=await browser.newPage({viewport:{width:W,height:H},deviceScaleFactor:1}),errors=[];
+   const receiptStart=colonyReceipts.length,http=observeHistoricalEastColony(p,kind);
    try{
     p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|validate_status|gl_invalid/i.test(m.text()))errors.push(m.text());});
     if(cap===16)await p.addInitScript(()=>{const proto=WebGL2RenderingContext.prototype,k=proto.getParameter;proto.getParameter=function(v){const n=k.call(this,v);if(v===this.MAX_TEXTURE_IMAGE_UNITS)return 16;if(v===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return n;}});
@@ -195,6 +205,7 @@ async function otherViews(cap){
     await p.waitForFunction(({kind,cap})=>{const s=window.__wmState?.();return s?.drawn==='webgl'&&s.qaPassSky==='ready'&&s.qaBoughs==='ready'&&s.qaFarBoughs==='ready'&&s.qaShoulderBlend==='true'&&s.diag?.scan===(cap===16?'ready':'full')&&(kind==='base'||s.treeState==='ready'&&s.plantState==='ready');},{kind,cap},{timeout:150000});
     await settleTextureProfile(p);await p.evaluate(()=>window.__wmFreeze());await p.waitForFunction(()=>window.__wmStopped===true,null,{timeout:90000});
     const f=await p.evaluate(()=>window.__eaFrame()),png=f.png,rgba=Buffer.from(f.rgba,'base64');delete f.png;delete f.rgba;
+    assert.equal(f.state.westColonyBatches,0);verifyHistoricalEastColony(kind,colonyReceipts.slice(receiptStart),http,{pass:false});
     const label=cap+'-'+kind+'-'+view;await writeFile(resolve(out,label+'.png'),Buffer.from(png.split(',')[1],'base64'));await writeFile(resolve(out,label+'.json'),JSON.stringify(f,null,2));images.push({f,rgba});assert.deepEqual(errors,[]);assert.ok(f.programs.every(m=>m?.linked&&m.samplers<=cap));
    }finally{await p.close();}
   }

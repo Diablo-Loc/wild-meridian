@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {spawnSync} from 'node:child_process';
 import {textureProfileProbe} from '../tools/settled-pass-flora.mjs';
-import {failurePaths,healthyPaths,legacyPinePaths,verifyPose,verifyPaired,verifyRequests,integratedRunMode,buildGateBridge,instrumentFixedSource} from '../tools/integrated-v62-gate.mjs';
+import {failurePaths,healthyPaths,legacyPinePaths,verifyPose,verifyBayPose,verifyPaired,verifyRequests,integratedRunMode,buildGateBridge,instrumentFixedSource} from '../tools/integrated-v62-gate.mjs';
 test('integration observer transforms the exact shipped source with unique markers and preserves JS syntax',async()=>{
  const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
  const oracle=await read('tools/terrain-compatibility-qa.mjs'),bridge=buildGateBridge(oracle,textureProfileProbe);
@@ -46,4 +46,22 @@ test('local smoke / alternate browser cannot be used for a hosted pass',()=>{
  assert.deepEqual(integratedRunMode([],true,false),{smoke:false,localChromium:false});
  assert.deepEqual(integratedRunMode(['--smoke'],false,true),{smoke:true,localChromium:true});
  assert.throws(()=>integratedRunMode(['--smoke'],true,false));assert.throws(()=>integratedRunMode([],true,true));assert.throws(()=>integratedRunMode(['--skip-fallback'],false,false));
+});
+
+test('bay-east is one exact far pose with native empty pass cohorts; every other scene/depth/material check remains live',()=>{
+ const a=result(),c=[-308,80,-85,0,0,0,1,6.35,78];
+ Object.assign(a,{camera:c});Object.assign(a.stand,{count:0,instances:[]});
+ const inv=['fir-mid','fir-near','pine-mid','pine-near'].map(n=>({name:'Montane '+n,count:0,visible:false,faces:99}));
+ const sward={visible:[0,0,0]},east=[['Alpine sward / actual layer',false,9,'']];
+ verifyBayPose(a,16,inv,sward,east);
+ assert.throws(()=>verifyPose(a,16,false),/actual near-pine instance/);
+ for(const mutate of [r=>r.camera[0]=-606,r=>r.camera[2]=635,r=>r.stand.count=1,r=>r.stand.instances=[1],r=>r.stand.faces=0,r=>r.stand.wood=false,r=>r.stand.linked=false,r=>r.stand.needleURL='/bad.webp',r=>r.depth.missing=1,r=>r.depth.depthLeaks=1,r=>r.fullAlpha=254,r=>r.programs[0][0].samplers=17,r=>r.trees=[],r=>r.herbs=[]]){
+  const b=structuredClone(a);mutate(b);assert.throws(()=>verifyBayPose(b,16,inv,sward,east));
+ }
+ for(const mutate of [rows=>rows.pop(),rows=>rows[0].count=1,rows=>rows[1].visible=true,rows=>rows[2].faces=0]){
+  const bad=structuredClone(inv);mutate(bad);assert.throws(()=>verifyBayPose(a,16,bad,sward,east));
+ }
+ assert.throws(()=>verifyBayPose(a,16,inv,{visible:[1]},east));
+ assert.throws(()=>verifyBayPose(a,16,inv,{visible:[]},east));
+ assert.throws(()=>verifyBayPose(a,16,inv,sward,[['Alpine sward / actual layer',true,9,'']]));
 });

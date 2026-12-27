@@ -11,7 +11,7 @@ const full=process.argv.includes('--integrated-v64');
 const source=resolve('dist'),base=process.env.WM_VERGE_BASE&&resolve(process.env.WM_VERGE_BASE),out=resolve(process.env.WM_VERGE_OUT??'.qa/verge'),cap=Number(process.env.WM_VERGE_CAP??16),pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');assert.ok(base&&base!==source);assert.ok([16,32].includes(cap));
 const baseTree=await distIdentity(base);assert.equal(baseTree,process.env.WM_VERGE_BASE_TREE??'9d823b3b9bbc4b11d32e4b03417c351340893dce','actual byte-verified baseline distribution');
 const upgrade=['/layered-aerial.mjs','/vehicle-coachwork.mjs'];
-const asset='/media/verge-ecotone/stony-track.webp',mod='/verge-ecotone.mjs',roots={baseline:base,candidate:source,asset404:source};
+const asset='/media/verge-ecotone/stony-track.webp',mod='/verge-ecotone.mjs',later='/woodland-colonies.mjs',roots={baseline:base,candidate:source,asset404:source};
 const oracle=await readFile(new URL('./terrain-compatibility-qa.mjs',import.meta.url),'utf8');
 const bridge=buildGateBridge(oracle,textureProfileProbe)+'\nlet wm64CaptureOrder;window.__wm64OrderCapture=expected=>(wm64CaptureOrder??=('+createPinnedNativeCapture.toString()+')(render,scene,cam,stats,canvas))(expected);\n'+`
 // The generic terrain fixture pauses RAF, then sets the camera and hour.
@@ -55,7 +55,7 @@ window.__vergeBeauty=(night=false)=>{stats.terrainBefore?.(cam);render.render(sc
  return result;};
 `;
 let mode='baseline',events=[],errors=[],browser,anchorOrder=null;const mime={'.mjs':'text/javascript','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.bin':'application/octet-stream','.html':'text/html','.css':'text/css'};
-const server=createServer(async(req,res)=>{const dir=mode==='literal'?source:roots[mode],list=events,p=new URL(req.url,'http://localhost').pathname,f=resolve(dir,'.'+(p==='/'?'/index.html':p)),record=s=>res.once('finish',()=>list.push([p,s]));try{if(!f.startsWith(dir+sep))throw Error('outside');if(mode!=='literal'&&p==='/woodland-colonies.mjs'){record(404);res.writeHead(404);res.end('Later western planting is not part of the V64 pinned comparison');return;}if(upgrade.includes(p)&&(!full||mode==='asset404')){record(404);res.writeHead(404);res.end('optional component unavailable');return;}if(mode==='asset404'&&p===asset){record(404);res.writeHead(404);res.end('optional scan absent');return;}
+const server=createServer(async(req,res)=>{const dir=mode==='literal'?source:roots[mode],list=events,p=new URL(req.url,'http://localhost').pathname,f=resolve(dir,'.'+(p==='/'?'/index.html':p)),record=s=>res.once('finish',()=>list.push([p,s]));try{if(!f.startsWith(dir+sep))throw Error('outside');if(mode!=='literal'&&p===later){record(404);res.writeHead(404);res.end('Later western planting is not part of the V64 pinned comparison');return;}if(upgrade.includes(p)&&(!full||mode==='asset404')){record(404);res.writeHead(404);res.end('optional component unavailable');return;}if(mode==='asset404'&&p===asset){record(404);res.writeHead(404);res.end('optional scan absent');return;}
  if(mode!=='literal'&&p==='/sward-worker.mjs')await anchorOrder.requestWorker();
  const actual=await readFile(f),b=mode==='literal'?actual:p==='/woodland-shade.mjs'?observeWoodlandShade(String(actual)):p==='/pass-ground-realism.mjs'&&mode==='baseline'?holdOriginalRefinement(String(actual)):instrumentFixedSource(p,actual,bridge);record(200);res.writeHead(200,{'Content-Type':mime[extname(f)]??'application/octet-stream','Cache-Control':'no-store'});res.end(b);
  }catch(e){if(e.code!=='ENOENT')errors.push(String(e));record(404);res.writeHead(404);res.end();}});
@@ -89,9 +89,12 @@ try{
  const draw=()=>page.evaluate(night=>window.__vergeBeauty(night),full&&name==='ridgeNight');
  const b=await stableBeauty(draw,{same:(a,b)=>a.raw===b.raw&&a.background===b.background&&JSON.stringify(a.plantRows)===JSON.stringify(b.plantRows)});
  // Preserve authentic normal render and full native draw/binding inventory
- // BEFORE doing any exact-order diagnostic. Never canonicalize healthy V64,
- // isolated soil or cap32: this is solely the full cap16 true404 witness.
- const witness=full&&cap===16&&(kind==='baseline'||kind==='asset404');
+ // BEFORE doing any exact-order diagnostic. Never canonicalize healthy
+ // candidate or cap32. V65's isolated cap16 protected east114 reference
+ // and true404 also reproduced the previously identified native one-pixel
+ // edge; retain the same strict R4 order proof for that one additional view.
+ // All other isolated views retain their original natural byte equality.
+ const witness=full&&cap===16&&(kind==='baseline'||kind==='asset404')||!full&&cap===16&&name==='east114'&&(kind==='baseline'||kind==='asset404');
  const naturalFile=kind+'-'+name+'.png',naturalRaw=Buffer.from(b.raw,'base64');
  await writeFile(resolve(out,naturalFile),Buffer.from(b.png.split(',')[1],'base64'));await writeFile(resolve(out,kind+'-'+name+'.rgba.gz'),gzipSync(naturalRaw,{level:4}));
  let orderWitness=null,detail=null,file=naturalFile,raw=naturalRaw;
@@ -135,7 +138,10 @@ try{
  const row={kind,name,file,orderWitness,shade,plantRows:b.plantRows,feature:b.feature,air:b.air.map(p=>({name:p.name,linked:p.linked,layered:p.layered,source:sha(p.src)})),raw:sha(raw),draws:b.draws,tris:b.tris,depth:s.depth,camera:s.camera,geometry:s.geometry,programs:s.programs.map(a=>a.map(p=>p&&[p.name,p.linked,p.samplers])),source:b.prog.map(p=>[p.name,p.ecotone,sha(p.src)]),width:b.w,height:b.h};const background=b.background?Buffer.from(b.background,'base64'):null;if(background){assert.equal(b.vehicleLight.hour,23);assert.equal(b.vehicleLight.lod,'near');if(rich)verifyNightVehicleUniforms(b.vehicleLight.rows,cap);else assert.ok(b.vehicleLight.rows.length===3&&b.vehicleLight.rows.every(r=>r.linked&&r.samplers<=cap&&r.probe===null));row.vehicleLight=b.vehicleLight;row.background=sha(background);await writeFile(resolve(out,kind+'-'+name+'-no-car.rgba.gz'),gzipSync(background,{level:4}));}frame[kind+'-'+name]={row,raw,background,orderDetails:detail};report.images.push(row);
  }
  const receipts=p=>events.filter(x=>x[0]===p).map(x=>x[1]);const expected=kind==='asset404'?404:200,ok=(p,status)=>receipts(p).length>0&&receipts(p).every(x=>x===status);if(kind==='baseline')assert.deepEqual(receipts(asset),[]);else assert.ok(ok(asset,expected)&&ok(mod,200),'unambiguous real HTTP '+expected);if(kind!=='baseline')for(const path of upgrade)assert.ok(ok(path,full&&kind==='candidate'?200:404),'genuine module request '+path);
- report.receipts[kind]=events.filter(x=>[asset,mod,...upgrade].includes(x[0]));report.anchorOrder[kind]=verifyApronSchedule(anchorOrder,events);assert.deepEqual(e,[]);assert.deepEqual(errors,[]);
+ // The V65 later artwork module is truly unavailable in this historical
+ // fixture; the healthy/unmodified literal game and V65 comparison keep it.
+ assert.deepEqual(receipts(later),kind==='baseline'?[]:[404],'real historical V65 colony module absence');
+ report.receipts[kind]=events.filter(x=>[asset,mod,later,...upgrade].includes(x[0]));report.anchorOrder[kind]=verifyApronSchedule(anchorOrder,events);assert.deepEqual(e,[]);assert.deepEqual(errors,[]);
  }finally{anchorOrder.releaseWorker('teardown');await page.close();}}
  for(const name of Object.keys(poses)){const a=frame['baseline-'+name],b=frame['candidate-'+name],c=frame['asset404-'+name];for(const f of [b,c]){assert.deepEqual(f.row.camera,a.row.camera);assert.deepEqual(f.row.geometry,a.row.geometry);assert.deepEqual(f.row.programs,a.row.programs,'matched actual fragment sampler budgets');assert.equal(f.row.draws,a.row.draws);assert.equal(f.row.tris,a.row.tris);const local=r=>r.plantRows.filter(a=>/^East apron herb |^East apron fir |^Alpine sward /i.test(a[0]));assert.deepEqual(local(f.row),local(a.row),'matched real visible meadow plant matrices');}
  assert.deepEqual(c.row.source,a.row.source,'true scan404 bound original shader');assert.equal(c.row.raw,a.row.raw,'true scan404 renders original image');let changed=0;for(let i=0;i<b.raw.length;i+=4){assert.equal(b.raw[i+3],255);if(Math.max(...[0,1,2].map(k=>Math.abs(b.raw[i+k]-a.raw[i+k])))>4)changed++;}report.comparisons[name]={changed,fraction:changed/(b.raw.length/4)};}
