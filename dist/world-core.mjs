@@ -117,18 +117,31 @@ export function dolomiteColorWeight(x,y,z,slope){
   (.70-.30*pulse+.13*fb(x/125,z/91));
 }
 const cliffs=[[1120,-420,325,640,510],[1430,-925,390,720,714],[1650,-90,520,880,565],[820,-1260,345,520,420],[-1340,-445,395,740,265],[-1470,890,455,690,295]];
-function natural(x,z){
- const b=basin(x,z),n=fb(x/190+37,z/190-11),east=smooth(240,1150,x),ridge=smooth(.78,1.82,b);
- let h=1+12*n+ridge*(41+72*n)+Math.max(smooth(1080,2160,Math.abs(x)),smooth(1110,2070,Math.abs(z)))*(16+225*n);
- const replacement=sectionFade(x)*alongStrike(z);
+// Exact support test for the six compact cliff kernels. Most world queries
+// miss all six. If kernels overlap, their groove value is coordinate-only;
+// preserve the old scalar order for every contribution that can be nonzero.
+function accumulateCliffs(h,x,z,replacement){
+ let grooves;
  for (let i=0;i<cliffs.length;i++){
   const [cx,cz,rx,rz,pk]=cliffs[i];
-  const xx=(x-cx)/rx,zz=(z-cz)/rz;
-  const d=Math.hypot(xx,zz+.21*xx);
-  const face=Math.max(0,1-d)**1.36;
-  const grooves=(.84+.22*fb(x/43+z/181,z/130)+.045*Math.sin(x*.10+z*.024));
-  h+=pk*face*grooves*(i<3?1-replacement:1);
+  const weight=i<3?1-replacement:1;
+  if(weight===0)continue;
+  const xx=(x-cx)/rx;
+  if(Math.abs(xx)>=1)continue;
+  const skew=(z-cz)/rz+.21*xx;
+  if(Math.abs(skew)>=1)continue;
+  const d=Math.hypot(xx,skew);
+  if(d>=1)continue;
+  if(grooves===undefined)grooves=.84+.22*fb(x/43+z/181,z/130)+.045*Math.sin(x*.10+z*.024);
+  h+=pk*(1-d)**1.36*grooves*weight;
  }
+ return h;
+}
+function natural(x,z){
+ const b=basin(x,z),n=fb(x/190+37,z/190-11),ridge=smooth(.78,1.82,b);
+ let h=1+12*n+ridge*(41+72*n)+Math.max(smooth(1080,2160,Math.abs(x)),smooth(1110,2070,Math.abs(z)))*(16+225*n);
+ const replacement=sectionFade(x)*alongStrike(z);
+ h=accumulateCliffs(h,x,z,replacement);
  h+=headwall(x,z)*replacement;
  // The southern approach climbs out of the basin and acquires a readable descent.
  h+=122*smooth(530,1270,z)*smooth(-280,-1000,x)*(.76+.30*n);

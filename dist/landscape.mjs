@@ -302,13 +302,16 @@ export function createLand(scene,{renderer=scene.userData.nativeRenderer??null,w
  const apronRoots=[...trees,...alderTrees,...regrowthPlants,...westStandTrees,...eastStandTrees];
  const apronRocks=[...rocks,...priorLedges,...priorShrub];
  const eastApronPlan=renderer&&eastApronModule?eastApronModule.planEastApron(groundSurface,apronRoots,apronRocks):null;
- const eastApronArt=eastApronPlan?eastApronModule.makeEastApronArt(eastApronModule.eastApronField(groundSurface,[...apronRoots,...eastApronPlan.trees],apronRocks)):null;
+ // Protect established soil and unrelated plants/rocks from a forest-stage PRNG cascade.
+ // Actual current stems still feed every tree instance and the woodland shadow caster.
+ const meadowSeedRoots=eastApronPlan?[...apronRoots,...(eastApronPlan.meadowHistory??eastApronPlan.trees)]:apronRoots;
+ const eastApronArt=eastApronPlan?eastApronModule.makeEastApronArt(eastApronModule.eastApronField(groundSurface,meadowSeedRoots,apronRocks)):null;
  eastApronArt?.install(groundMaterial);
  const eastApronPlants=eastApronPlan?eastApronModule.createEastApronPlanting(scene,eastApronPlan,addInst,woodlandBotany):null;
  const swardObserver={x:roadX(635)-2,z:635};const canSward=renderer?.capabilities?.isWebGL2&&eastApronArt&&woodlandBotany;let sward=null,swardState=canSward?'loading':'disabled';
  // Fetch only the bounded district after ordinary world initialization;
  // missing module, survey or botanical pack retains the complete previous pass.
- if(canSward)import('./alpine-sward.mjs').then(lib=>lib.growSward(scene,eastApronArt,groundSurface,[...apronRoots,...eastApronPlan.trees],apronRocks,woodlandBotany,ground.attributes.position.array,swardObserver,{established:()=>eastApronPlants?.settledMeshes,active:()=>passGround?.active,height:(x,z,b)=>passGround?.surface(x,z,b)??b})).then(b=>{sward=b;swardState='ready';},()=>{swardState='fallback';});
+ if(canSward)import('./alpine-sward.mjs').then(lib=>lib.growSward(scene,eastApronArt,groundSurface,meadowSeedRoots,apronRocks,woodlandBotany,ground.attributes.position.array,swardObserver,{established:()=>eastApronPlants?.settledMeshes,active:()=>passGround?.active,height:(x,z,b)=>passGround?.surface(x,z,b)??b})).then(b=>{sward=b;swardState='ready';},()=>{swardState='fallback';});
  const localTufts=shorePlants?clusteredShoreTufts(shoreWalk,nearShore,groundSurface):shoreTufts(shoreWalk,nearShore);
  for(let i=0;i<4760;i++){
   const z=(rand()*2-1)*HALF,x=roadX(z)+(rand()<.5?-1:1)*(6.6+rand()**2*65),y=terrain(x,z);

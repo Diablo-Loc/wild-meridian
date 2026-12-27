@@ -112,6 +112,10 @@ export async function installPassSky(scene,materials,classic){
  if(typeof document!=='undefined')try{
    const {prepareMovingSky}=await import('./moving-sky.mjs');advanced=await prepareMovingSky();
  }catch{}
+ // The optional 2 kB coefficient table and its math are installed together.
+ // Blocking either file preserves the shipped moving photographs AND v61 light.
+ let transport=null,scatter=null;
+ if(advanced)try{const mod=await import('./sky-transport.mjs');transport=mod.measuredSky();scatter=mod.waterCloudScatter;}catch{}
  const result=await Promise.allSettled(advanced?advanced.textures:[plate('low'),plate('high')]);
  if(!result.every(t=>t.status==='fulfilled')){
   for(const t of result)if(t.status==='fulfilled')t.value.dispose();
@@ -121,32 +125,44 @@ export async function installPassSky(scene,materials,classic){
  const extras={lowSky:{value:low},highSky:{value:high},skyPhase:{value:new T.Vector4()},skyDrift:{value:new T.Vector2()},photographedHorizon:{value:new T.Color()}};
  const full=classic.replace('vec3 sky(vec3 d)', 'vec3 classicSky(vec3 d)')+(advanced?.source??photoSource);
  const probe=new T.LightProbe();probe.intensity=0;probe.name='Photographic alpine skylight';
- const dawn=R.low.sh.map(r=>new T.Vector3(...r)),day=R.high.sh.map(r=>new T.Vector3(...r)),work=dawn.map(v=>v.clone());
+ const data=transport??R;
+ const dawn=data.low.sh.map(r=>new T.Vector3(...r)),day=data.high.sh.map(r=>new T.Vector3(...r)),work=dawn.map(v=>v.clone());
  const keyLow=from(R.low.directLinear),keyHigh=from(R.high.directLinear),kh=new T.Color(),fogHue=new T.Color(),top=extras.photographedHorizon.value;
  const hLow=from(R.low.horizonSRGB).convertSRGBToLinear(),hHigh=from(R.high.horizonSRGB).convertSRGBToLinear();
+ if(transport){hLow.fromArray(data.low.horizonLinear);hHigh.fromArray(data.high.horizonLinear);scene.userData.measuredSkyAir=transport;}
  for(const mat of materials){Object.assign(mat.uniforms,extras);mat.fragmentShader=mat.fragmentShader.replace(classic,full);mat.needsUpdate=true;}
  scene.add(probe);scene.userData.passSky='ready';scene.userData.movingSky=advanced?'ready':'v51';
  const appeared=performance.now();
- let prevStage=-1,prevBearing=5,prevBounce=-1;
+ let prevStage=-1,prevBearing=5,prevBounce=-1,prevMist=-1,prevElevation=-2;
  return function update({t,sy,dir,mist,sun,hemi}){
   const factors=skyFactors(sy,mist),{stage,direct,strength,density}=factors;
   const w=factors.w*smooth(0,900,performance.now()-appeared);
   const inv=1/(Math.hypot(dir.x,dir.z)||1),s=dir.x*inv,c=dir.z*inv;
   extras.skyPhase.value.set(w,stage,s,c);const driftNow=(advanced?.drift??drift)(t);extras.skyDrift.value.fromArray(driftNow);
   probe.intensity=w*strength;
-  if(w<=0)return;
+  if(w<=0){
+   // No stale daylight probe or photographed horizon after the sun has set.
+   // Do this once on the day-to-night transition, not per frame at night.
+   if(transport&&prevStage>=0){probe.sh.zero();top.setRGB(0,0,0);prevStage=-1;}
+   return;
+  }
   // Values below the precision of the sky quadrature need not trigger a
   // new SH rotation each frame (night never performs one).
-  const bearing=Math.atan2(s,c),bounce=dawnBounce(sy,mist);
-  if(Math.abs(stage-prevStage)>.001||Math.abs(bearing-prevBearing)>.001||Math.abs(bounce-prevBounce)>.001){
+  const bearing=Math.atan2(s,c),bounce=dawnBounce(sy,mist),sunUp=smooth(-.055,.09,sy);
+  if(Math.abs(stage-prevStage)>.001||Math.abs(bearing-prevBearing)>.001||Math.abs(bounce-prevBounce)>.001||(transport&&(Math.abs(mist-prevMist)>.003||Math.abs(dir.y-prevElevation)>.002))){
    for(let i=0;i<9;i++)work[i].lerpVectors(dawn[i],day[i],stage);
+   if(transport){scatter(work,mist);const cloudyFill=1+.52*stage*mist;for(const band of work)band.multiplyScalar(cloudyFill);transport.adapt(stage,mist,sunUp,dir.y,strength,work);transport.setAir(stage);prevMist=mist;prevElevation=dir.y;}
    rotateProbe(work,s,c,probe.sh.coefficients);addDawnBounce(probe.sh.coefficients,bounce);prevStage=stage;prevBearing=bearing;prevBounce=bounce;
   }
   hemi.intensity*=1-w;
-  sun.intensity+=(direct-sun.intensity)*w;
-  kh.copy(keyLow).lerp(keyHigh,stage);sun.color.lerp(kh,w*(1-.44*mist));
+  const effective=transport?transport.irradianceKey(stage,mist,sunUp,kh,true):direct;
+  sun.intensity+=(effective-sun.intensity)*w;
+  if(!transport)kh.copy(keyLow).lerp(keyHigh,stage);
+  sun.color.lerp(kh,w*(transport?1:1-.44*mist));
   top.copy(hLow).lerp(hHigh,stage);
-  fogHue.copy(top).multiplyScalar(.70+.18*stage);
-  scene.fog.color.lerp(fogHue,w*(.52-.34*mist));scene.fog.density*=1+(density-1)*w;
+  // Dense air tends toward the observed horizon in linear light, not a dimmed
+  // copy of an unrelated capture. Retain the complete fallback path verbatim.
+  fogHue.copy(top).multiplyScalar(transport?1:.70+.18*stage);
+  scene.fog.color.lerp(fogHue,w*(transport?(.90-.10*mist):(.52-.34*mist)));scene.fog.density*=1+(density-1)*w;
  };
 }

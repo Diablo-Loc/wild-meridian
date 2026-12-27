@@ -7,13 +7,13 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {extname,resolve,sep} from 'node:path';
 import assert from 'node:assert/strict';
+import {browserQaPhases} from './browser-qa-phases.mjs';
 
 const require=createRequire(import.meta.url);
 const {firefox}=require(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const root=resolve('dist');
 const phase=process.env.WM_BROWSER_PHASE??'all';
-assert.ok(['all','visual','gameplay'].includes(phase),'unknown browser QA phase');
-const runVisual=phase!=='gameplay',runGameplay=phase!=='visual';
+const {runVisual,runVisualLandscape,runVisualReleaseDetail,runGameplay}=browserQaPhases(phase);
 // Exact public runtime matching released v13. Camera and clock are unchanged.
 // Hosted Firefox samples are compared in memory; no frames are exported.
 const publishedV13='fa0b7096850c6fd5f6681c2a73d364a5f4533940';
@@ -209,6 +209,18 @@ try {
   // Preserve all previous independent ablations and exact release gates.
   await page.route('**/media/headwall/cliff-photo.png',blockHeadwallPhoto);
   await page.route('**/media/fir/boughs.webp',blockBoughs);
+  // Pure, lazy readers shared by both halves; neither touches page state until called.
+  const waterPixels=async (width=96,height=54)=>{
+   const png=await canvasPixels();
+   return page.evaluate(async ([b64,width,height])=>{
+    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
+    const c=document.createElement('canvas');c.width=width;c.height=height;
+    const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0,96,54);bitmap.close();
+    return Array.from(ctx.getImageData(0,0,width,height).data);
+   },[png.toString('base64'),width,height]);
+  };
+  const roadFootprint=async()=>page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]);
+  if(runVisualLandscape){
   await capture('drive');await capture('roots');
   assert.ok(await page.evaluate(async()=>{
    const {loadLakeHorizon,makeLakeHorizon}=await import('/lake-horizon.mjs');
@@ -243,15 +255,6 @@ try {
    const res=await route.fetch(),src=await res.text(),mark='const lake=lakeUniforms(drawnSurface);';
    assert.ok(src.includes(mark));
    await route.fulfill({response:res,body:src.replace(mark,'const lake=lakeUniforms();')});
-  };
-  const waterPixels=async (width=96,height=54)=>{
-   const png=await canvasPixels();
-   return page.evaluate(async ([b64,width,height])=>{
-    const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+b64)).blob());
-    const c=document.createElement('canvas');c.width=width;c.height=height;
-    const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0,96,54);bitmap.close();
-    return Array.from(ctx.getImageData(0,0,width,height).data);
-   },[png.toString('base64'),width,height]);
   };
   const airlessFrames=new Map();
   for(const view of ['bay-north','bay-east','bay-west','stars']){
@@ -329,7 +332,6 @@ try {
     return Array.from(ctx.getImageData(36,48,56,24).data);
    },png.toString('base64'));
   };
-  const roadFootprint=async()=>page.locator('#game').evaluate(e=>[e.dataset.drawCalls,e.dataset.drawTriangles]);
   for(const view of ['drive','bay-north']){
    await capture(view);
    const after=await roadPixels(),mesh=await roadFootprint(),skyAfter=(await sampleFrame()).pixels.slice(0,32*3*4);
@@ -979,6 +981,9 @@ try {
    }
    assert.ok(readableMeadow>=2,'new meadow floor must read in more than one vista');
   }
+  console.log('PASS historical landscape and exact v13 comparisons');
+  }
+  if(runVisualReleaseDetail){
   // Enable the actual new runtime after preserving all v13 and v14
   // independent gates above. Compare the same fixed camera and clock.
   const noMidBoughs=async route=>{
@@ -1276,7 +1281,11 @@ try {
     assert.deepEqual(offline.pixels,before.pixels,'failed photo must retain entire previous landscape');
    }
   }
+  console.log('PASS historical v14–v19 comparisons');
+  }
+  if(runVisualLandscape&&runVisualReleaseDetail){
   console.log('PASS all independent visual, exact release, headwall, roadside furniture, woodland shadow and gravel pull-off checks');
+  }
   }
   if(runGameplay){
   // New fixed low-grade pull-off, then a real daytime drive across at least

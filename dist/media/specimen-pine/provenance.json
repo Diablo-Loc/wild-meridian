@@ -1,0 +1,36 @@
+{
+  "asset": "Poly Haven Pine Tree 01",
+  "variant": "pine_tree_01_b_LOD2",
+  "url": "https://polyhaven.com/a/pine_tree_01",
+  "license": "CC0 1.0",
+  "licenseURL": "https://polyhaven.com/license",
+  "authors": {
+    "model": "Rico Cilliers",
+    "photography": "Rob Tuytel"
+  },
+  "source_sha256": {
+    "pine.blend": "db517cc486475860f308b8064673b841fee6f9ad2986446d8e02d1b81b22284d",
+    "twig_diff.jpg": "e649f0f9bc74d1af5f1a45eaf2fe7a29adaaddfab251f746b983da301e4b80e1",
+    "twig_alpha.jpg": "bee10734c529a874570da6e4091758de5cc7dee17a359eeacd9c67fde1cb0947"
+  },
+  "source_height_m": 14.793349266052246,
+  "source_foliage_triangles": 209250,
+  "original_needle_sprays": 5890,
+  "curved_sprays": 129,
+  "original_opaque_twig_groups": 775,
+  "faces": [
+    5372,
+    1999,
+    13978
+  ],
+  "files": {
+    "crown.bin": {
+      "sha256": "eac828d57042a0a972e1ae06e549aeacead1991d3c34877ed56f2c8589d8d2c9",
+      "bytes": 580706
+    },
+    "shoots.webp": {
+      "sha256": "41a98bf2109a2f4fadda1eb0c989643bd1bd8316265c7b22c27615ae5b20afd6",
+      "bytes": 272522
+    }
+  }
+}

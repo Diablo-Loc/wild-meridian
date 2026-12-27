@@ -1,0 +1,9 @@
+# Pass west forest soil · candidate on f996cb395cf66129f14bed643283dcc9e1c41c28
+
+*This is a material candidate, not a published release or hardware benchmark.*
+
+Two field-registered habitats replace the two old moss and duff array slots: the Poly Haven [Roots](https://polyhaven.com/a/roots) scan (photography Dimitrios Savva, processing Dario Barresi, 1.67 m) comes through existing moss beneath crowns; [Forest Floor](https://polyhaven.com/a/forest_floor) (eye-candy.xyz, 2.14 m) comes through conifer duff around the compacted edge. Repeats form a 3.34 m rooted tile and 4.28 m mineral tile, with the source displacement, albedo, tangent GL normal, roughness and occlusion in registration. Existing moss and pine litter remain dominant so brown autumn leaves do not blanket a fir forest. Original unlit albedos blended in linear space. Sources and outputs have independently recorded checksums in `dist/media/pedon/provenance.json`; all [CC0](https://polyhaven.com/license).
+
+The habitat boundary responds to distance from the real paved alignment, actual tree cover and contact footprints, and existing grass cover. It does not alter tree placement, road dimensions, terrain positions or shading outside the western organic zone. No extra fragment sampler, texture-array layer, mesh, full-screen pass or new per-frame hook. Four new scanned planes are mandatory as a group; a missing module, missing image or wrong image dimension leaves the v61 forest material. Previously required sources retain their original failure behavior. No cap increase. Browser download increases approximately 1.83 MB before compression; no added resident GPU texture. We do not claim a performance gain or measure Intel UHD hardware here.
+
+Rebuild: `python tools/pack-pedon.py ./scan-cache` (Pillow, numpy, curl). Test: `node --test tests/pedon-floor.test.mjs`.

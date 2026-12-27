@@ -6,6 +6,7 @@ import {decodeBoughVolume} from './bough-volume.mjs';
 import {spruceGeometry} from './forest.mjs';
 import {tuftGeometry,meadowLeafGeometry} from './understory.mjs';
 import {fernGeometry} from './north-verge.mjs';
+const forestEdge=await import('./forest-edge-ecology.mjs').then(m=>m.arrangeForestEdge).catch(()=>null);
 
 export const eastApronBounds=Object.freeze([-720,480,475,365]),W=228,H=176;
 const TAU=2*Math.PI,clamp=x=>Math.max(0,Math.min(1,x)),fade=(a,b,x)=>1-smooth(a,b,x);
@@ -22,16 +23,20 @@ export function lakeViewClear(x,z,r=0){
  return a+margin<33||a-margin>69;
 }
 function index(roots=[],rocks=[]){
+ let journal=null;
  const unit=12,bins=new Map(),get=(i,j)=>bins.get(i+':'+j)??[],put=(x,z,r,c=0)=>{
   const k=Math.floor(x/unit)+':'+Math.floor(z/unit);
-  if(!bins.has(k))bins.set(k,[]);bins.get(k).push([x,z,r,c]);};
+  if(!bins.has(k))bins.set(k,[]);bins.get(k).push([x,z,r,c]);if(journal)journal.push(k);};
  for(const [x,,z,w] of roots)put(x,z,Math.max(.8,w*.105),Math.max(3,w*.30));
  for(const [x,,z,w] of rocks)put(x,z,Math.max(.25,w*.84),-1);
  function nearby(x,z,r,fn){
   const i=Math.floor(x/unit),j=Math.floor(z/unit),n=Math.ceil((r+13)/unit);
   for(let b=-n;b<=n;b++)for(let a=-n;a<=n;a++)for(const p of get(i+a,j+b))fn(p,Math.hypot(x-p[0],z-p[1]));
  }
- return {put,clear(x,z,r){let ok=true;nearby(x,z,r,(p,d)=>{if(d<p[2]+r)ok=false;});return ok;},
+ // Transactions record only newly planted stems, never copy thousands of pre-existing roots.
+ return {put,begin(){journal=[];},commit(){journal=null;},rewind(){if(!journal)return;
+  for(let i=journal.length-1;i>=0;i--){const k=journal[i],list=bins.get(k);list.pop();if(!list.length)bins.delete(k);}journal=null;
+ },clear(x,z,r){let ok=true;nearby(x,z,r,(p,d)=>{if(d<p[2]+r)ok=false;});return ok;},
   habitat(x,z){let crown=0,stone=0;nearby(x,z,12,(p,d)=>{
    if(p[3]>0)crown=1-(1-crown)*(1-.86*fade(.23,1,d/p[3]));
    else stone=Math.max(stone,fade(.7,2.1,d/p[2]));
@@ -45,8 +50,8 @@ export function eastApronHabitat(x,z,y,slope,crown=0,stone=0){
  const mineral=clamp(.69*smooth(.46,.86,slope)+.46*stone+.27*smooth(.59,.80,1-coarse)*(1-crown));
  return [zone,turf,mineral,crown];
 }
-export function planEastApron(ground,roots=[],rocks=[]){
- const rnd=seedRand(759313),occupied=index(roots,rocks),trees=[],herbs=[];
+export function planEastApron(ground,roots=[],rocks=[],arrange=forestEdge){
+ const rnd=seedRand(759313),trees=[],herbs=[];const occupied=index(roots,rocks);if(arrange)occupied.begin();
  // Broad uneven clumps on the near shoulder and south/east slopes, not a
  // uniformly spattered forest. The gap points toward the real lake.
  const stands=[[64,641,28,35,17],[37,706,21,25,10],[110,717,35,36,12],[177,758,40,28,10],[195,588,42,35,11],[80,558,27,23,8],[243,696,30,32,9]];
@@ -95,6 +100,17 @@ export function planEastApron(ground,roots=[],rocks=[]){
   if(group===0&&fringe>=620||group===1&&mid>=415||group===2&&far>=225)continue;
   if(herbs.length>=1260||counts[kind]>={grass:970,weed:180,fern:110}[kind])continue;
   herbs.push([kind,row]);counts[kind]++;if(!group)fringe++;else if(group===1)mid++;else far++;
+ }
+ // Replay the established vertical/horizontal placement constraints on real survey clusters.
+ // Failed module import or insufficient free positions leaves the v61 plan fully intact.
+ if(arrange){
+  occupied.rewind();occupied.begin();const next=occupied,arranged=arrange(trees,(d,z,w,h,rot,tint,absoluteX)=>{
+   const x=absoluteX??(roadX(z)+d),y=ground(x,z),s=slopeAt(ground,x,z),rad=Math.max(1.45,w*.15);
+   if(!Number.isFinite(y+s)||y<WATER+4||s>.66||x-roadX(z)<24+rad||eastApronZone(x,z,y,s)<.60||!lakeViewClear(x,z,w*.30)||!next.clear(x,z,rad))return null;
+   next.put(x,z,rad,w*.32);return [x,y-.025,z,w,rot,h,tint];
+  });
+  if(arranged){occupied.commit();return {trees:arranged,herbs,fringe,meadowHistory:trees};}
+  else{occupied.rewind();for(const [x,,z,w] of trees)occupied.put(x,z,Math.max(1.45,w*.15),w*.32);}
  }
  return {trees,herbs,fringe};
 }

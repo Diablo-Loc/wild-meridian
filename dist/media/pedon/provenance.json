@@ -1,0 +1,102 @@
+{
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://polyhaven.com/license",
+  "method": "2 by 2 measured repeat, cross-layer relief seams, sRGB-to-linear albedo blend; registered GL normalXY/roughness/AO, no baked lights or generative imagery. Original moss and duff retain their existing CC0 license.",
+  "sources": {
+    "forest_floor": {
+      "authors": {
+        "eye-candy.xyz": "All"
+      },
+      "input_maps": {
+        "Diffuse": {
+          "md5": "d67f308e4b8be6a65989e8dc76ec40fe",
+          "sha256": "f12e5adea1741f9eb7a528bfc621f8267885b9530b74c3a8afdb823899bdbf0b",
+          "size": 1329853,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_diff_1k.jpg"
+        },
+        "Displacement": {
+          "md5": "4f5080c039dc84ab562e072476c050ee",
+          "sha256": "4e1435c04493c9b62c632b07783b14199cc0e2aaef2ef36fb2405c4f46ecd822",
+          "size": 623014,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_disp_1k.jpg"
+        },
+        "arm": {
+          "md5": "85b0c5f36a11f981dc7e6256bc23161a",
+          "sha256": "b9443866b317194651550d6d961413f529a17e85a87e3e0a8289ec022cc39090",
+          "size": 931479,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_arm_1k.jpg"
+        },
+        "nor_gl": {
+          "md5": "7cb480d082527766acdf3b6c8cba50f4",
+          "sha256": "681f3de8c756c4d19bcda33039f953295498f38b1425ce9d56b37d6f97f6e518",
+          "size": 1380104,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_floor/forest_floor_nor_gl_1k.jpg"
+        }
+      },
+      "mixed_with": "https://polyhaven.com/a/forest_leaves_04",
+      "original_humus_provenance": "../humus/provenance.json",
+      "outputs": {
+        "mineral-albedo.webp": {
+          "bytes": 260818,
+          "sha256": "4a59846f93f5d27d88652bf1548859d94bb83f855c5f42a765b19a19d9a7e7f6"
+        },
+        "mineral-surface.webp": {
+          "bytes": 695828,
+          "sha256": "f64d5a3d3c18a7f4a3931fe7b9ad8eeed7f6829c74935d1083c26efe3606cae9"
+        }
+      },
+      "source_area_fraction": 0.3053,
+      "source_span_m": 2.14,
+      "tile_span_m": 4.28,
+      "url": "https://polyhaven.com/a/forest_floor"
+    },
+    "roots": {
+      "authors": {
+        "Dario Barresi": "Processing ",
+        "Dimitrios Savva": "Photography"
+      },
+      "input_maps": {
+        "Diffuse": {
+          "md5": "3715e98ec20991f2f194f07b41ba2f18",
+          "sha256": "0093e1ffafc90d1013cf3f28b40e295171e9d7e0e00da59ba3d9e94fb7569e58",
+          "size": 958071,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roots/roots_diff_1k.jpg"
+        },
+        "Displacement": {
+          "md5": "6a74628b6d7148ca6b61d7a4453f71f3",
+          "sha256": "1c964d3959cbca7df3fae123c1bf2f75a0ad194210c33a985ef8436cb95ba742",
+          "size": 345032,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roots/roots_disp_1k.jpg"
+        },
+        "arm": {
+          "md5": "b5227561d56a182cb7b170f5110c0bce",
+          "sha256": "48f7663de14a8b13451195e42e0efefe8d2037a5f5d65059073a70bde8617589",
+          "size": 845404,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roots/roots_arm_1k.jpg"
+        },
+        "nor_gl": {
+          "md5": "c482d2231e668cc39c11347984816756",
+          "sha256": "8dcbb042fb451d6fbabb6ceb1773ddd93cde1623a3dd890829a12ec18385e74d",
+          "size": 1353394,
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roots/roots_nor_gl_1k.jpg"
+        }
+      },
+      "mixed_with": "https://polyhaven.com/a/forest_leaves_02",
+      "original_humus_provenance": "../humus/provenance.json",
+      "outputs": {
+        "roots-albedo.webp": {
+          "bytes": 219412,
+          "sha256": "97174928991f36913a691a9eaf82aa8261f9bc70de44a91e568dd53c57af6ec2"
+        },
+        "roots-surface.webp": {
+          "bytes": 650920,
+          "sha256": "77290b1212e4d193e71a2db76bfe9397894a452f7351ead1c9337983c5dd0731"
+        }
+      },
+      "source_area_fraction": 0.4624,
+      "source_span_m": 1.67,
+      "tile_span_m": 3.34,
+      "url": "https://polyhaven.com/a/roots"
+    }
+  }
+}

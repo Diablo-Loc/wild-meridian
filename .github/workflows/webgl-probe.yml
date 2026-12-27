@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [visual, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior]
+        phase: [visual-landscape, visual-release-detail, gameplay, shoulder, far-crown, near-crown, pass-floor, near-root, near-leaf, road-edge, alpine-rock, meadow-drift, alder, road-weathering, regrowth, limestone, woodland-fringe, pavement, pass-biome, western-woodland, west-floor, eastern-woodland, shore-floor, boulders, pass-apron, mature-fir, descent-soil, descent-canopy, pass-ground-realism, pass-skylight, realism-combined, perf-ground, adaptive-rendering, montane-stand, humus-floor, needle-clusters, survey-massif, frame-pacing, headwall-survey, moving-sky, woodland-botany, terrain-specializer, terrain-compatibility, vehicle-hero, east-apron, old-growth, massif-stone, alpine-sward, sward-boundaries, fir-exterior, integrated-v62]
     # All named jobs are required. Independent visual, live control, shoulder, crown and forest-floor gates
     # run concurrently; only the gameplay job requires an audio sink.
     timeout-minutes: 55
@@ -65,8 +65,8 @@ jobs:
           pactl get-default-sink | grep -Fx wm_test
           echo 'PULSE_SINK=wm_test' >> "$GITHUB_ENV"
       - name: Probe WebGL2 and draw public code from loopback
-        # The full historical visual gate varies with shared software GPU
-        # scheduling; keep every assertion, allowing slow runners to finish.
+        # The two historical visual phases have independent software GPUs.
+        # Both are required, with the same fidelity and per-step timeout.
         timeout-minutes: 30
         env:
           WM_BROWSER_PHASE: ${{ matrix.phase }}
@@ -155,6 +155,8 @@ jobs:
             WM_STONE_CAP=32 WM_STONE_DEPTH=1 xvfb-run -a node tools/massif-stone-qa.mjs user003 user114 user080 east-foot far-valley
             WM_STONE_CAP=16 WM_STONE_MODE=module404 xvfb-run -a node tools/massif-stone-qa.mjs user003
             WM_STONE_CAP=16 WM_STONE_MODE=asset404 xvfb-run -a node tools/massif-stone-qa.mjs user003
+          elif [ "$WM_BROWSER_PHASE" = integrated-v62 ]; then
+            xvfb-run -a node tools/integrated-v62-qa.mjs
           elif [ "$WM_BROWSER_PHASE" = fir-exterior ]; then
             WM_FIR_CAP=16 xvfb-run -a node tools/fir-exterior-visual-qa.mjs pass-feedback pass-293 cloud-study
             WM_FIR_CAP=32 xvfb-run -a node tools/fir-exterior-visual-qa.mjs cloud-study

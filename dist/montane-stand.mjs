@@ -6,6 +6,7 @@ const clusters=await import('./needle-clusters.mjs').catch(()=>null);
 // Speculative import is not on the startup dependency chain. A slow or
 // missing optional module must never block Three.js, the Start button or
 // the original visible forest. The stand independently chooses its assets.
+const pineModule=typeof document==='undefined'?null:import('./specimen-pine.mjs').catch(()=>null);
 const boughModule=typeof document==='undefined'?null:import('./mature-bough.mjs').catch(()=>null);
 const woodModule=import('./old-growth.mjs').catch(()=>null);
 async function optionalWoodModule(){let timer;try{return await Promise.race([woodModule,new Promise(r=>timer=setTimeout(()=>r(null),12000))]);}finally{clearTimeout(timer);}}
@@ -38,10 +39,10 @@ export function cutoutStandDepth(bark,needles){
   sh.fragmentShader='varying float vWmDepthPart; uniform sampler2D wmDepthNeedles;\n'+sh.fragmentShader.replace('#include <map_fragment>','if(vWmDepthPart>1.5)diffuseColor.a*=texture2D(wmDepthNeedles,vMapUv).a;');
  };depth.customProgramCacheKey=()=>'montane-leaf-cutout-depth-v1';return depth;
 }
-export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now(),baseGround=null,enableBough=typeof document!=='undefined',enableGrowth=typeof document!=='undefined'}={}){
+export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.fetch,now=()=>performance.now(),baseGround=null,enableBough=typeof document!=='undefined',enableGrowth=typeof document!=='undefined',enableSpecimen=typeof document!=='undefined'}={}){
  const forms=new Map(trees.filter(standEligible).map(t=>[t,standForm(t)]).filter(p=>p[1])),candidates=[...forms.keys()];
  const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),col=new T.Color(),up=new T.Vector3(0,1,0),leanAxis=new T.Vector3(1,0,0),leanQ=new T.Quaternion(),batches=new Map();
- let boughState=enableBough?'idle':'disabled';
+ let boughState=enableBough?'idle':'disabled',pineState=enableSpecimen&&enableGrowth?'idle':'disabled';
  let selected=new Set(),state='idle',attempts=0,retryAt=0,closeTriangles=0,total=0,counts=[0,0,0,0],growth=false,oldGrowth=null,moduleSettled=false;const loader=loadTexture??(u=>new T.TextureLoader().loadAsync(u.href));
  function load(){if(state==='ready'||state==='loading'||attempts>=2||now()<retryAt||(!loadTexture&&typeof document==='undefined')||!candidates.length)return;
   state='loading';attempts++;const crownPromise=enableBough?Promise.resolve(boughModule??import('./mature-bough.mjs')).then(async mod=>mod?{mod,data:await mod.loadBough(fetchFn,loader)}:null).catch(()=>null):null;if(enableBough)boughState='loading';const cancelCrown=()=>{if(crownPromise)crownPromise.then(pack=>pack?.data?.map.dispose());if(enableBough)boughState='fallback';};const assets={};for(const k of kinds)for(const l of levels)assets[k+'-'+l+'Geom']=[k+'-'+l+'.bin',true];
@@ -53,7 +54,22 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
   // sets on the healthy path. Start all common geometry/needle assets now;
   // if optional wood fails, retain the old tier until its originals settle.
   const improve=enableGrowth,entries=Object.entries(assets),deferred=improve?entries.filter(([key])=>/(Bark|Trunk|Norm)$/.test(key)):[],common=improve?entries.filter(([key])=>!/(Bark|Trunk|Norm)$/.test(key)):entries;
-  Promise.all([Promise.allSettled(common.map(loadOne)),improve?optionalWoodModule().then(m=>{oldGrowth=m;moduleSettled=true;return m?.loadOldGrowth(fetchFn,loader)??null;}).catch(()=>null):null]).then(async([rows,extra])=>{if(rows.some(r=>r.status==='rejected')){for(const r of rows)if(r.status==='fulfilled')r.value[1].dispose();oldGrowth?.disposeGrowth(extra);cancelCrown();state='fallback';retryAt=now()+1800;return;}
+  // Healthy loads never download both near-pine atlases. A missing/slow
+  // optional pair falls back to the old mesh AND old matching cutout together.
+  const pine=enableSpecimen&&improve,spare=pine?common.filter(([key])=>key==='pineNear'||key==='pine-nearGeom'):[],shared=pine?common.filter(e=>!spare.includes(e)):common;
+  const pineRows=async()=>{if(!pine)return [];pineState='loading';let timer;
+   try{const mod=await Promise.race([pineModule??import('./specimen-pine.mjs'),new Promise(resolve=>timer=setTimeout(()=>resolve(null),12000))]);
+    const opt=await mod?.loadSpecimenPine(fetchFn,loader,decodeStandMesh);
+    if(opt){pineState='ready';return [['pineNear',opt.map],['pine-nearGeom',opt.geo]].map(value=>({status:'fulfilled',value}));}
+   }catch{}finally{clearTimeout(timer);}
+   pineState='fallback';return await Promise.allSettled(spare.map(loadOne));
+  };
+  const rowsPromise=Promise.all([Promise.allSettled(shared.map(loadOne)),pineRows()]).then(([r,p])=>r.concat(p));
+  Promise.all([rowsPromise,improve?optionalWoodModule().then(m=>{oldGrowth=m;moduleSettled=true;return m?.loadOldGrowth(fetchFn,loader)??null;}).catch(()=>null):null]).then(async([rows,extra])=>{if(rows.some(r=>r.status==='rejected')){for(const r of rows)if(r.status==='fulfilled')r.value[1].dispose();oldGrowth?.disposeGrowth(extra);cancelCrown();state='fallback';retryAt=now()+1800;return;}
+   if(pine&&pineState==='ready'&&!extra){const fallback=await Promise.allSettled(spare.map(loadOne));const keys=new Set(spare.map(([k])=>k));
+    for(const r of rows)if(keys.has(r.value[0]))r.value[1].dispose();rows=rows.filter(r=>!keys.has(r.value[0])).concat(fallback);pineState='fallback';
+    if(fallback.some(r=>r.status==='rejected')){for(const r of rows)if(r.status==='fulfilled')r.value[1].dispose();cancelCrown();state='fallback';retryAt=now()+1800;return;}
+   }
    const a=Object.fromEntries(rows.map(r=>r.value)),prepared=[];
    for(const k of kinds)for(const l of levels){const tag=k+'-'+l,oldGeo=a[tag+'Geom'],cohort=l==='mid'?clusters?.clusterMesh(oldGeo,k):null;prepared.push({k,l,tag,oldGeo,cohort,geo:cohort??oldGeo});}
    // Whole stand remains the previous model when ANY optional map or bole
@@ -99,4 +115,4 @@ export function createMontaneStand(scene,trees,{loadTexture,fetchFn=globalThis.f
    for(let i=0;i<arr.length;i++){const t=arr[i],[x,y,z,w,a,h=w,tint=1]=t,form=forms.get(t),d=growth?(form.matureDimensions??=oldGrowth.growthDimensions(t,form)):{width:w*form.width,height:h*form.height,lean:0},ground=growth&&baseGround?(form.originalGround??=baseGround(x,z)):y;q.setFromAxisAngle(up,a);if(growth){q.multiply(leanQ.setFromAxisAngle(leanAxis,d.lean));mesh.geometry.getAttribute('wmStemScale').setX(i,d.stem);}mesh.setMatrixAt(i,m.compose(p.set(x,Number.isFinite(ground)?ground-.045:y-.045,z),q,s.set(d.width,d.height,d.width)));const c=tint*form.tint;mesh.setColorAt(i,col.setRGB(c,c,c));}
    if(arr.length){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;if(growth)mesh.geometry.getAttribute('wmStemScale').needsUpdate=true;mesh.computeBoundingSphere();}}
   return changed;}
- return {load,update,get boughState(){return boughState},get growthState(){return !enableGrowth||moduleSettled&&!oldGrowth?'disabled':state==='ready'?(growth?'ready':'fallback'):state},get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}
+ return {load,update,get pineState(){return pineState},get boughState(){return boughState},get growthState(){return !enableGrowth||moduleSettled&&!oldGrowth?'disabled':state==='ready'?(growth?'ready':'fallback'):state},get selected(){return selected},get state(){return state},get closeTriangles(){return closeTriangles},get triangles(){return total},get counts(){return counts}};}
