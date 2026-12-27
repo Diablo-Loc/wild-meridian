@@ -1,3 +1,4 @@
+import {replyHistoricalRoadSeat} from './historical-roadseat-isolation.mjs';
 // Actual route, opaque native framebuffer, exact preceding public tree. No
 // images are distributed in Git; when requested they remain private QA files.
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'play
 const root=resolve('dist'),out=process.env.WM_HEADWALL_OUT,exe=process.env.WM_CHROMIUM,W=960,H=540;
 const profile=process.env.WM_HEADWALL_PROFILE==='1',side=process.env.WM_HEADWALL_SIDE;
 let temp,server,url,exactBase=false;
+const headwallRoadSeatReceipts=[];
 const exactViews=new Set(['bay-east','shore']);
 const exactCapture=(kind,view)=>kind==='feature-context'||kind==='base'&&!side&&!profile&&exactViews.has(view);
 // Only the historical equality pair uses deterministic shader-hook arrival.
@@ -151,6 +153,7 @@ async function capture(kind,view){
 }
 async function sameProgramFallback(baseFrame,view){
  const p=baseFrame.p;
+ const seatReceiptStart=headwallRoadSeatReceipts.length;
  const reference=await p.evaluate(()=>{
   const r=globalThis.__headwallNative.render,gl=r.getContext(),programs=new Map(),shaderClasses=new Map();
   globalThis.__headwallRead=(data)=>{
@@ -196,6 +199,7 @@ async function sameProgramFallback(baseFrame,view){
  await p.waitForFunction(()=>globalThis.__featureLoadError||globalThis.__featureSurveyState==='ready',undefined,{timeout:220000});
  assert.equal(await p.evaluate(()=>globalThis.__featureLoadError),null);
  const fallback=await initializedCapture(p,'feature-context',view,baseFrame.errors);
+ assert.deepEqual(headwallRoadSeatReceipts.slice(seatReceiptStart),[{fixture:'headwall-v50-exact',path:'road-tyre-seat.mjs',status:404}],'actual optional later road-seat module HTTP 404 in the exact shared program comparison');
  const B=baseFrame.meta,F=fallback.meta;
  for(const k of ['camera','rot','hour','mode','first','ground','size','renderer','meshTris','tris','draws','alpha'])assert.deepEqual(F[k],B[k],k);
  const shade=x=>x&&{casterRevision:x.casterRevision,applied:x.applied,strength:x.strength,pixels:x.pixels};
@@ -262,6 +266,9 @@ try{
  server=createServer(async(q,r)=>{try{
   const [,k,...parts]=new URL(q.url,'http://localhost').pathname.split('/');assert.ok(['base','new','fallback','feature-fallback','feature-context'].includes(k));
   const name=parts.join('/')||'index.html',dir=k==='base'?resolve(temp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));
+  if(k==='feature-context'&&replyHistoricalRoadSeat(r,name,'headwall-v50-exact',receipt=>{
+   headwallRoadSeatReceipts.push(receipt);console.log('Historical exact headwall module receipt',JSON.stringify(receipt));
+  }))return;
   if(name==='vehicle-hero.mjs'){r.statusCode=404;r.end();return;} // isolate later car upgrade
   // The pinned mountain comparison predates Pedon; test its real module fallback.
   // This historical pinned comparison predates all three optional v63 visual layers.

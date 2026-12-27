@@ -21,7 +21,7 @@ test('restored V65 runtime plus four small contact sources and version tag; the 
  const r=spawnSync('git',['diff','--name-only',base,'--','dist'],{encoding:'utf8'}),valid=['dist/game.mjs','dist/index.html','dist/landscape.mjs','dist/road-tyre-seat.mjs','dist/vehicle-contact.mjs'];
  if(r.status===0){assert.deepEqual(r.stdout.trim().split('\n'),valid);}
  assert.ok(!existsSync(new URL('../dist/canopy-transfer.mjs',import.meta.url)));assert.ok(!existsSync(new URL('../dist/media/canopy-transfer',import.meta.url)));assert.doesNotMatch(read('dist/landscape.mjs'),/syncDerived|closureModule|transferState/);assert.ok(!existsSync(new URL('../tools/forest-transfer-native.mjs',import.meta.url)));
- const reverted='5a30bf9bf81582588c057ee8242c84da1f1e3502';
+ const reverted='8032e90023a568501400a7799ae61e2a5fe51481';
  const parent=spawnSync('git',['rev-parse',reverted+'^',reverted+'^{tree}',reverted+':dist'],{encoding:'utf8'});
  // Parent provenance is checked when available; hosted CI is deliberately shallow.
  if(parent.status===0){
@@ -32,7 +32,14 @@ test('restored V65 runtime plus four small contact sources and version tag; the 
 });
 test('historical pinned scripts have original assertion bytes, changing only later optional HTTP route and current release label',()=>{
  for(const n of ['integrated-v63-qa','moving-sky-qa','needle-clusters-qa','old-growth-qa','pass-ground-realism-qa','terrain-compatibility-qa','terrain-specializer-qa','verge-ecotone-qa','woodland-botany-qa','woodland-colonies-native-qa']){
-  const p='tools/'+n+'.mjs',src=read(p);assert.ok(src.includes('replyHistoricalRoadSeat'));
+  const p='tools/'+n+'.mjs';let src=read(p);assert.ok(src.includes('replyHistoricalRoadSeat'));
+  if(n==='woodland-colonies-native-qa'){
+   src=src.replace('const roadSeatReceipts=[],ledger={},serverErrors','const ledger={},serverErrors')
+    .replace(" const roadSeatMode=mode;\n if(!literal&&replyHistoricalRoadSeat(res,pathname,'v65-colonies-pinned',r=>{roadSeatReceipts.push({...r,mode:roadSeatMode});console.log('Historical colonies road-seat receipt',JSON.stringify(roadSeatReceipts.at(-1)));}))return;\n if(literal&&pathname==='/road-tyre-seat.mjs')res.once('finish',()=>roadSeatReceipts.push({mode:roadSeatMode,path:pathname,status:res.statusCode}));"," if(!literal&&replyHistoricalRoadSeat(res,pathname,'v65-colonies-pinned'))return;")
+    .replace("assert.deepEqual(roadSeatReceipts.filter(r=>r.mode===mode).map(r=>r.status),mode==='base'?[]:[404],'actual later road-seat source rollback receipt');",'')
+    .replace("  assert.deepEqual(roadSeatReceipts.filter(r=>r.mode===mode).map(r=>r.status),[200],'literal game loads actual road-seat module');\n",'')
+    .replaceAll('ledger,roadSeatReceipts,','ledger,');
+  }
   const prior=get(p);if(prior.status!==0)continue;
   const restored=src.replace("import {replyHistoricalRoadSeat} from './historical-roadseat-isolation.mjs';\n",'').replace(/^[ \t]*if\([^\n]*?replyHistoricalRoadSeat\([^)]*\)\)return;\n/gm,'').replace(/if\((?:[^\n;()]+&&)?replyHistoricalRoadSeat\([^)]*\)\)return;/g,'').replaceAll("'v67'","'v65'");assert.equal(restored,prior.stdout,n);
  }

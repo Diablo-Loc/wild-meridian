@@ -8,28 +8,34 @@ import assert from 'node:assert/strict';
 export async function stagePassFlora(page){
  const stages=['living-flora','living-flora-lod'].map(dir=>{
   let release,ack;const wait=new Promise(r=>release=r),seen=new Promise(r=>ack=r);
-  return {dir,wait,release,seen,ack,held:0,ok:0};
+  return {dir,wait,release,seen,ack,held:0,ok:0,statuses:[]};
  });
  for(const s of stages){
   const pattern='**/media/'+s.dir+'/grass0.bin';
   await page.route(pattern,async route=>{s.held++;s.ack();await s.wait;await route.continue();});
-  page.on('response',r=>{if(r.url().endsWith('/media/'+s.dir+'/grass0.bin')&&r.ok())s.ok++;});
+  page.on('response',r=>{if(r.url().endsWith('/media/'+s.dir+'/grass0.bin')){s.statuses.push(r.status());if(r.ok())s.ok++;}});
  }
  const [near,middle]=stages;
  const awaitRequest=async s=>{let timer;try{await Promise.race([s.seen,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('No genuine '+s.dir+' model request')),90000);})]);}finally{clearTimeout(timer);}};
  const witness=()=>page.evaluate(()=>{const d=document.querySelector('#game').dataset;return {ground:d.qaPassGroundActive,near:d.qaLivingFlora,middle:d.qaLivingFloraMiddleState,count:+d.qaLivingFloraCount,middleCount:+d.qaLivingFloraMiddleCount,triangles:+d.qaLivingFloraTriangles};});
  return async function settle(){
+  let phase='refined-ground-and-near-request';
   try{
    // Resolve the near model only AFTER the same refined terrain is in use.
    await page.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset;return d?.qaPassGroundActive==='true'&&d.qaLivingFlora==='loading';},null,{timeout:120000});
-   await awaitRequest(near);assert.equal(near.held,1,'genuine near model request held while refined terrain becomes active');const before=await witness();assert.equal(before.count,0);assert.equal(before.middleCount,0);near.release();
+   await awaitRequest(near);assert.equal(near.held,1,'genuine near model request held while refined terrain becomes active');const before=await witness();assert.equal(before.count,0);assert.equal(before.middleCount,0);near.release();phase='near-populated-and-middle-request';
    // Resolve the middle source only after a real frame populated the near
    // geometry. Reading readiness strings alone misses this hysteresis race.
    await page.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset;return d?.qaPassGroundActive==='true'&&d.qaLivingFlora==='ready'&&d.qaLivingFloraMiddleState==='loading'&&+d.qaLivingFloraCount>0&&+d.qaLivingFloraTriangles>0&&+d.qaLivingFloraMiddleCount===0;},null,{timeout:90000});
-   await awaitRequest(middle);assert.equal(middle.held,1,'genuine middle model request held during populated near-only frame');const populated=await witness();assert.ok(populated.count>0&&populated.triangles>0&&populated.middleCount===0);middle.release();
+   await awaitRequest(middle);assert.equal(middle.held,1,'genuine middle model request held during populated near-only frame');const populated=await witness();assert.ok(populated.count>0&&populated.triangles>0&&populated.middleCount===0);middle.release();phase='middle-populated';
    await page.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset;return d?.qaLivingFloraMiddleState==='ready'&&+d.qaLivingFloraMiddleCount>0;},null,{timeout:90000});
    const after=await witness();assert.deepEqual(stages.map(s=>[s.held,s.ok]),[[1,1],[1,1]],'both original binary model requests successfully completed');
    return {before,populated,after};
+  }catch(error){
+   // Failure-only observation of the existing production dataset and real
+   // model receipts; preserve all waits, assertions and release scheduling.
+   let actual,timer;try{actual=await Promise.race([page.evaluate(()=>({url:location.pathname,ready:document.readyState,dataset:{...document.querySelector('#game')?.dataset}})),new Promise(resolve=>{timer=setTimeout(()=>resolve({readError:'read-only snapshot timed out'}),5000);})]);}catch(e){actual={readError:String(e)};}finally{clearTimeout(timer);}
+   console.error('Actual pass flora readiness failure',JSON.stringify({phase,error:String(error),actual,requests:stages.map(({dir,held,ok,statuses})=>({dir,held,ok,statuses}))}));throw error;
   }finally{near.release();middle.release();}
  };
 }

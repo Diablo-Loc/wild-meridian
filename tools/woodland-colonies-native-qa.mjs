@@ -41,10 +41,12 @@ window.__wmBedRows=()=>{const gl=render.getContext();return scene.children.filte
  return {name:o.name,count:o.count,triangles:(o.geometry.index?.count??o.geometry.attributes.position.count)/3,colony:o.userData.wmColony===true,linked,
  slots:linked?wmCheckSlots(gl,pr):null,albedo:o.material.map?.image?.src??null};
 });};window.__wmBedRGB=()=>{window.__wmBedRender();const gl=render.getContext(),a=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);let s='';for(let i=0;i<a.length;i+=16384)s+=String.fromCharCode(...a.subarray(i,i+16384));return {rgba:btoa(s),png:canvas.toDataURL('image/png'),draw:render.info.render.calls,tris:render.info.render.triangles};};`;
-let mode=null,literal=false,order;const ledger={},serverErrors=[],control={},scheduleReceipts={},anchorOrder={};
+let mode=null,literal=false,order;const roadSeatReceipts=[],ledger={},serverErrors=[],control={},scheduleReceipts={},anchorOrder={};
 const server=createServer(async(req,res)=>{try{
  const pathname=new URL(req.url,'http://localhost').pathname,root=mode==='base'?base:candidate,file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error('Path outside scene');
- if(!literal&&replyHistoricalRoadSeat(res,pathname,'v65-colonies-pinned'))return;
+ const roadSeatMode=mode;
+ if(!literal&&replyHistoricalRoadSeat(res,pathname,'v65-colonies-pinned',r=>{roadSeatReceipts.push({...r,mode:roadSeatMode});console.log('Historical colonies road-seat receipt',JSON.stringify(roadSeatReceipts.at(-1)));}))return;
+ if(literal&&pathname==='/road-tyre-seat.mjs')res.once('finish',()=>roadSeatReceipts.push({mode:roadSeatMode,path:pathname,status:res.statusCode}));
  const isTarget=pathname==='/woodland-colonies.mjs'||pathname.startsWith('/media/woodland-colonies/');
  const lost=(mode.endsWith('no-module')&&pathname==='/woodland-colonies.mjs')||(mode.endsWith('no-map')&&pathname==='/media/woodland-colonies/beds-color.webp');
  const receipts=ledger[mode],record=status=>res.once('finish',()=>receipts.push([pathname,status]));
@@ -88,7 +90,7 @@ try{
     for(const o of beds.filter(o=>o.linked)){assert.ok(vertexSlotsWithin16(o.slots));assert.equal(o.colony,mode==='new');}
     snapshots[tag]={...row,pix:pixels};attempting=null;
    }
-   anchorOrder[mode]=verifyApronSchedule(order,scheduleReceipts[mode]);assert.deepEqual(errors,[]);
+   anchorOrder[mode]=verifyApronSchedule(order,scheduleReceipts[mode]);assert.deepEqual(errors,[]);assert.deepEqual(roadSeatReceipts.filter(r=>r.mode===mode).map(r=>r.status),mode==='base'?[]:[404],'actual later road-seat source rollback receipt');
   }finally{order.releaseWorker('teardown');await page.close();}
  }
  const results={};
@@ -105,8 +107,9 @@ try{
  literal=true;
  for(mode of ['literal-new','literal-no-module','literal-no-map']){
   ledger[mode]=[];control[mode]=await verifyLiteralRoute(browser,'http://127.0.0.1:'+server.address().port+'/',cap,'v67');
+  assert.deepEqual(roadSeatReceipts.filter(r=>r.mode===mode).map(r=>r.status),[200],'literal game loads actual road-seat module');
   const active=ledger[mode];if(mode==='literal-no-module')assert.deepEqual(active,[['/woodland-colonies.mjs',404]]);
   else{assert.deepEqual(active.map(([url])=>url).sort(),want);assert.ok(active.every(([p,s])=>s===(mode==='literal-no-map'&&p.endsWith('/beds-color.webp')?404:200)));}
  }
- assert.deepEqual(serverErrors,[]);await writeFile(resolve(out,'paired.json'),JSON.stringify({width:w,height:h,cap,baseSHA,baseDist,ledger,anchorOrder,results,control},null,2));console.log(results);
-}catch(error){await writeFile(resolve(out,'partial.json'),JSON.stringify({cap,baseSHA,baseDist,mode,ledger,anchorOrder,control,captured:Object.keys(snapshots),attempting,error:String(error)},null,2));throw error;}finally{await browser?.close();await new Promise(r=>server.close(r));}
+ assert.deepEqual(serverErrors,[]);await writeFile(resolve(out,'paired.json'),JSON.stringify({width:w,height:h,cap,baseSHA,baseDist,ledger,roadSeatReceipts,anchorOrder,results,control},null,2));console.log(results);
+}catch(error){await writeFile(resolve(out,'partial.json'),JSON.stringify({cap,baseSHA,baseDist,mode,ledger,roadSeatReceipts,anchorOrder,control,captured:Object.keys(snapshots),attempting,error:String(error)},null,2));throw error;}finally{await browser?.close();await new Promise(r=>server.close(r));}

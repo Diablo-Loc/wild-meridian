@@ -7,6 +7,10 @@ export function instrument(src,mode){
  if(mode!=='base'){assert.equal(place.split(eligible).length,2);place=place.replace(eligible,'compareNext&&('+eligible+')');}
  return src.replace(freeze,freeze+'if(window.__wmSeatHold)return;')+textureProfileProbe+`
 window.__wmSeatReady=()=>({webgl:render?.capabilities.isWebGL2&&game.dataset.drawn==='webgl',car:heroVehicle?.state,coat:heroVehicle?.coachwork,phase:stats?.swardState,woodland:stats?.woodlandShadeUpdates??0,shoulder:stats?.shoulderBlendActive,scale:qualityControl?.state.profile,auto:autoQuality,transfer:stats?.transferState,terrain:stats?.terrainDiagnostics(),sky:scene?.userData.passSky,release:document.documentElement.dataset.release});
+// Read only. The initial FIXED daylight pose must let the real woodland
+// worker finish. This witness reports each production prerequisite even if
+// the readiness predicate times out before the candidate is ever loaded.
+window.__wmSeatReadiness=()=>{const peek=fn=>{try{return fn();}catch(error){return {readError:String(error)};}};return {state:peek(()=>window.__wmSeatReady()),hour,view:game.dataset.visualView,car:{...car},position:{...p},physical:window.__wmSeatPhysical,woodland:peek(()=>window.__wmShadeWitness?.()??null),texture:peek(()=>window.__wmTextureProfile?.()??null),canvas:[canvas.width,canvas.height],dataset:{...game.dataset}};};
 function wmSeatPrepare(hourAt,view){
  if(!render.capabilities.isWebGL2||!heroVehicle?.ready)throw Error('No native licensed SUV');window.__wmSeatHold=true;
  const road=scene.getObjectByName('Mountain road / worn asphalt and gravel'),gl=render.getContext(),level=qualityControl.state.profile,cc=Math.cos(car.yaw),ss=Math.sin(car.yaw),h=terrain(car.x,car.z);
