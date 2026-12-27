@@ -17,3 +17,7 @@ Keep all 58 earlier native gates, plus eight V64 jobs (verge/car/air/full compar
 5. Literal root route: open the map, Auto to Balanced, walk, enter and drive, brake, switch camera both ways, exit, and read terrain diagnostics. Missing assets must leave the original renderer operational.
 
 Release requires retained, reviewed native artifacts; neither CPU tests, a checksum, nor the existence of CI configuration confirms appearance.
+
+## R2 native-evidence correction
+
+Candidate fe5fd690365fc2ef15d68dc95f7c3081e34ac0d2, native run 52085771157, is HOLD. Native soil coverage was opaque at both caps. The actual foreground material darkened the verge too uniformly, so R2 balances the scanned tonal range and organic transitions. Existing true-404 and exact east-view assertions are retained. R2 native capture observes completion of the production asynchronous woodland shadow field and admits only three consecutive byte-identical native renders; visible east-apron/sward instance matrices are also compared. Full scenes synchronize the actual stopped vehicle update to the selected hour, then measure native night SUV shader uniforms and its framebuffer luminance relative to the same scene with only the actual car temporarily hidden and restored. Historical old-growth comparison queries actual optional V64 module 404 separately; the V57 pixel-exact assertion and original material/photo fallback remain unchanged. No performance or native pass claim for R2 until the corresponding new exact Git SHA's hosted artifacts exist.

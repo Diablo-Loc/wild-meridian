@@ -1,6 +1,7 @@
 // Native exact v57 vs old-growth tree replacement. No test switch in production.
 import{createServer}from'node:http';import{createRequire}from'node:module';import{resolve,dirname,extname,sep}from'node:path';import{readFile,writeFile,mkdir,mkdtemp,rm}from'node:fs/promises';import{tmpdir}from'node:os';import{execFileSync}from'node:child_process';import assert from'node:assert/strict';
 import{stagePassFlora,textureProfileProbe,settleTextureProfile}from'./settled-pass-flora.mjs';
+import{replyOldGrowthV64Module}from'./old-growth-v64-isolation.mjs';
 const root=resolve('dist'),pub='2eaa1ac676f01cb8f96a8754071fe240597234bc',exactTree='f352e181a495c922f2072ce25ce1fd6376248842',pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright'),bin=process.env.WM_CHROMIUM,fallback=process.env.WM_GROWTH_FALLBACK,only=process.env.WM_GROWTH_SIDE;
 const temp=await mkdtemp(resolve(tmpdir(),'wm-old-growth-')),base=resolve(temp,'dist'),out=resolve(process.env.WM_GROWTH_OUT??resolve(temp,'qa'));
 if(process.env.GITHUB_ACTIONS==='true')execFileSync('git',['fetch','--no-tags','--depth=1','origin',pub],{timeout:45000});
@@ -36,7 +37,7 @@ window.wmFixtureGround=()=>{
  const o=scene.children.find(o=>o.isMesh&&o.material?.name==='Terrain / compatible real scans'&&o.geometry.attributes.position.count>30000),pr=o&&render.properties.get(o.material).currentProgram?.program;
  return !!pr&&render.getContext().getProgramParameter(pr,render.getContext().LINK_STATUS);
 };
-window.wmFeatureReady=()=>heroVehicle?.state==='ready'&&stats?.eastApronTreeState==='ready'&&stats?.eastApronPlantState==='ready';
+window.wmFeatureReady=()=>heroVehicle?.state==='ready'&&(heroVehicle.coachwork==null||heroVehicle.coachwork==='fallback')&&stats?.eastApronTreeState==='ready'&&stats?.eastApronPlantState==='ready';
 if(!window.wmInitial||window.wmShot){render.render(scene,cam);window.wmInitial=true;
  if(window.wmShot){window.wmShot=false;window.wmScene=scene;window.wmStats=stats;
  window.wmProbe=(capture=true)=>{
@@ -92,7 +93,8 @@ if(!window.wmInitial||window.wmShot){render.render(scene,cam);window.wmInitial=t
   if(capture){f.png=canvas.toDataURL();let str='';for(let i=0;i<buf.length;i+=16384)str+=String.fromCharCode(...buf.subarray(i,i+16384));f.rgba=btoa(str);}return f;
  };window.wmReady=true;}
 }`;
-const server=createServer(async(q,r)=>{try{const [,kind,...parts]=new URL(q.url,'http://localhost').pathname.split('/'),name=parts.join('/')||'index.html',dir=kind==='base'?base:root,file=resolve(dir,name);assert.ok(file.startsWith(dir+sep));let data=await readFile(file);
+let v64Receipts=[];
+const server=createServer(async(q,r)=>{try{const [,kind,...parts]=new URL(q.url,'http://localhost').pathname.split('/'),name=parts.join('/')||'index.html',dir=kind==='base'?base:root,file=resolve(dir,name);assert.ok(file.startsWith(dir+sep));const ledger=v64Receipts;if(replyOldGrowthV64Module(r,name,(name,status)=>{const row={kind,name,status};ledger.push(row);console.log('Historical old-growth optional V64 HTTP receipt',row);}))return;let data=await readFile(file);
  if(name==='visual-check.mjs'){const raw=String(data);data=raw.replace("const names=[","const names=['pass-bole-fir','pass-bole-pine',").replace("if(name==='drive'){","if(name==='pass-bole-fir'||name==='pass-bole-pine'){stop=0;time=1;hour=11.5;x=name==='pass-bole-fir'?-625.15:-630.05;z=name==='pass-bole-fir'?632.21:640.04;yaw=3*Math.PI/2;pitch=-.31;}else if(name==='drive'){");}
  if(name==='game.mjs'){const s=String(data);assert.equal(s.split('render.render(scene,cam)').length,2);data=s.replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(window.wmPause){window.wmStopped=true;return;}requestAnimationFrame(frame);').replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('render.render(scene,cam)',bridge);}
  r.setHeader('Content-Type',({'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.css':'text/css','.webp':'image/webp','.png':'image/png'})[extname(file)]||'application/octet-stream');r.end(data);}catch(e){r.statusCode=404;r.end();}});
@@ -101,6 +103,7 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
 for(const spec of process.argv.slice(2).length?process.argv.slice(2):['pass-bole-fir','pass-bole-pine','pass-293','pass-feedback','pass-ground-feedback','pass-floor-close','pass-forest','cloud-study','pass-293:high','shore','dusk','stars']){
  const [view,quality='balanced']=spec.split(':'),tag=view+(quality==='balanced'?'':'-'+quality),frames={};
  for(const kind of only?[only]:fallback?['base','fallback']:['base','new']){
+  v64Receipts=[];
   browser=bin?await pw.chromium.launch({headless:true,executablePath:bin,env:{...process.env,LD_LIBRARY_PATH:dirname(bin)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}):await pw.firefox.launch({headless:false});
   const high=quality==='high',pass=view.startsWith('pass-')||view==='cloud-study',p=await browser.newPage({viewport:{width:high?640:960,height:high?360:540},deviceScaleFactor:1}),errors=[],requests=[],settleFlora=pass?await stagePassFlora(p):null;
   if(process.env.WM_GROWTH_CAP==='16')await p.addInitScript(()=>{const proto=WebGL2RenderingContext.prototype,orig=proto.getParameter;proto.getParameter=function(v){const r=orig.call(this,v);if(v===this.MAX_TEXTURE_IMAGE_UNITS)return 16;if(v===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return r;};});
@@ -132,10 +135,10 @@ for(const spec of process.argv.slice(2).length?process.argv.slice(2):['pass-bole
   const flora=settleFlora?await settleFlora():null;if(flora)console.log('real flora load sequence',kind,tag,flora);
   await p.waitForFunction(pass=>{const d=document.querySelector('#game')?.dataset;return d?.drawn==='webgl'&&d.qaPassSky==='ready'&&d.qaBoughs==='ready'&&d.qaFarBoughs==='ready'&&d.qaShoulderBlend==='true'&&d.qaWestStandState==='ready'&&(!pass||d.qaLivingFlora==='ready'&&d.qaLivingFloraMiddleState==='ready'&&+d.qaLivingFloraMiddleCount>0&&d.qaRealFirState==='ready'&&d.qaRealFirMiddleState==='ready'&&d.qaMatureSoilState==='ready'&&d.qaFringeState==='ready'&&d.qaMontaneState==='ready'&&d.qaPassGroundActive==='true');},pass,{timeout:150000});
   await p.evaluate(async()=>{const path=location.pathname,[r,h,a,m,b]=await Promise.all(['road-surface.mjs','humus-floor.mjs','pass-apron.mjs','meadow-floor.mjs','woodland-botany.mjs'].map(n=>import(path+n)));window.wmAssets=()=>r.roadPhotoState()==='ready'&&h.humusState()==='ready'&&a.apronPhotoState()==='ready'&&m.meadowFloorState()==='ready'&&(!/(pass-|cloud-study)/.test(location.search)||b.botanyState()==='ready');});
-  await p.waitForFunction(()=>window.wmAssets(),null,{timeout:90000});await p.waitForFunction(()=>window.wmFeatureReady?.(),null,{timeout:120000});if(['shore','dusk','stars'].includes(view))await p.waitForFunction(expected=>window.wmTillRegion?.()===expected,view==='stars'?'off':'bay',{timeout:150000});if(view==='pass-293')await p.waitForFunction(()=>+document.querySelector('#game').dataset.qaWoodlandShade>0,null,{timeout:120000});
+  await p.waitForFunction(()=>window.wmAssets(),null,{timeout:90000});await p.waitForFunction(()=>window.wmFeatureReady?.(),null,{timeout:120000});if(['shore','dusk','stars'].includes(view))await p.waitForFunction(expected=>window.wmTillRegion?.()===expected,view==='stars'?'off':'bay',{timeout:150000});if(view==='pass-293'||view==='pass-bole-pine')await p.waitForFunction(()=>+document.querySelector('#game').dataset.qaWoodlandShade>0,null,{timeout:120000});
   const textureProfile=await settleTextureProfile(p);console.log('settled real texture profile',kind,tag,textureProfile);await p.evaluate(()=>window.wmShot=true);await p.waitForFunction(()=>window.wmReady,null,{timeout:120000});await p.evaluate(()=>window.wmPause=true);await p.waitForFunction(()=>window.wmStopped,null,{timeout:120000});
   if(orderedRoad)await p.evaluate(source=>{window.wmWantPlan=true;window.wmExpectedPlan=source;},kind==='fallback'?frames.base.plan:null);
-  const f=await p.evaluate(()=>wmProbe());if(orderedRoad&&kind==='fallback'){
+  const f=await p.evaluate(()=>wmProbe());f.v64Receipts=v64Receipts.slice();if(kind==='base'){assert.deepEqual(f.v64Receipts,[]);}else{for(const name of ['verge-ecotone.mjs','vehicle-coachwork.mjs'])assert.ok(f.v64Receipts.some(r=>r.name===name&&r.status===404),'actual V64 module unavailable: '+name);assert.ok(f.v64Receipts.every(r=>r.kind===kind&&r.status===404));}if(orderedRoad&&kind==='fallback'){
    assert.deepEqual(f.plan,frames.base.plan,'every actual draw submitted in exactly the observed native v57 order');assert.equal(f.plan.length,f.naturalPlan.length);
    const A=Buffer.from(frames.base.rgba,'base64'),B=Buffer.from(f.naturalRGBA,'base64');let altered=0,max=0;for(let i=0;i<A.length;i+=4){let d=0;for(let j=0;j<4;j++)d=Math.max(d,Math.abs(A[i+j]-B[i+j]));altered+=Number(d>0);max=Math.max(max,d);}
    f.unorderedComparison={changed:altered,max};console.log('unreordered fallback vs genuine v57 before native sequence replay',f.unorderedComparison);delete f.naturalRGBA;

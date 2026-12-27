@@ -1,4 +1,5 @@
 import {replyHistoricalPassResource} from './historical-pass-scenery.mjs';
+import {stableBeauty,observeWoodlandShade,settleWoodlandShade} from './settled-woodland-shade.mjs';
 // Independent close-ground WebGL2 A/B and control check. Captures only the requested
 // frames to avoid rendering millions of idle triangles on software WebGL.
 // No synthetic material, alternate camera, scene object or pixel editing.
@@ -19,7 +20,13 @@ const server=createServer(async(req,res)=>{try{
  // and 9,192 triangles from the original before/after terrain budget. This
  // fixture already disables living flora, so do not also pin crown motion.
  if(replyHistoricalPassResource(res,p.slice(1),{stillCanopy:false}))return;
+ // This old geometry-only toggle predates the V64 mineral scan and aerial
+ // receiver compositor. Both are independently exercised with genuine 200/
+ // 404 in the current release gate. Pin their real unavailable paths here.
+ if(['/verge-ecotone.mjs','/layered-aerial.mjs'].includes(p)){res.writeHead(404,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.once('finish',()=>console.log('Historical ground V64 optional',p,res.statusCode));res.end('Later optional surface unavailable');return;}
+
  let data=await readFile(f);
+ if(p==='/woodland-shade.mjs')data=observeWoodlandShade(String(data));
  if(p==='/game.mjs')data=String(data).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('render.render(scene,cam)',`if(!globalThis.__tillWarm||globalThis.__tillShot){const shot=globalThis.__tillShot;render.render(scene,cam);globalThis.__tillWarm=true;if(shot){globalThis.__tillShot=false;globalThis.__tillImage={png:canvas.toDataURL('image/png'),calls:render.info.render.calls,tri:render.info.render.triangles}}} `);
  // Disabled uses the unmodified original terrain; both captures reuse one
  // page, identical resources and a fixed canonical pose and daylight.
@@ -52,7 +59,9 @@ try{
   await page.waitForFunction(()=>{const d=document.querySelector('#game').dataset;return d.renderer==='webgl'&&d.qaMatureSoilState==='ready'&&d.qaShoulderBlend==='true'&&d.qaFarBoughs==='ready'&&d.qaPassDenseBoughs==='ready'&&d.qaWestStandState==='ready'&&d.qaEastState==='ready'&&(d.qaAlderState==='ready'||d.qaAlderState==='idle')&&(d.qaFringeState==='ready'||d.qaFringeState==='idle');},null,{timeout:90000}).catch(async e=>{console.log('Scene readiness',await page.locator('#game').evaluate(({dataset})=>({...dataset})));throw e;});
   await page.waitForFunction(async()=> (await import('/meadow-floor.mjs')).meadowFloorState()==='ready'&&(await import('/road-surface.mjs')).roadPhotoState()==='ready'&&(await import('/pass-apron.mjs')).apronPhotoState()==='ready',null,{timeout:35000});
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  async function capture(label){
+  await page.waitForFunction(async()=>{const s=await import('/humus-floor.mjs');return ['ready','fallback','idle'].includes(s.humusState());},null,{timeout:90000});
+  await settleWoodlandShade(page);
+  async function captureOne(label){
    await page.evaluate(()=>{delete globalThis.__tillImage;globalThis.__tillShot=true;});
    try{await page.waitForFunction(()=>!!globalThis.__tillImage,null,{timeout:110000});}
    catch(e){console.log('Render errors:',errors);throw e;}
@@ -62,6 +71,11 @@ try{
     return {...image,renderer:g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),d:{...d},small:Array.from(ctx.getImageData(0,0,96,54).data)};
    });
    assert.ok(frame.calls>0&&frame.tri>0);assert.equal(frame.d.visualView,view);assert.deepEqual(errors,[]);
+   if(out){await writeFile(resolve(out,label+'-'+view+'.png'),Buffer.from(frame.png.split(',')[1],'base64'));const {png,small,...meta}=frame;await writeFile(resolve(out,label+'-'+view+'.json'),JSON.stringify(meta,null,2));}
+   return frame;
+  }
+  async function capture(label){
+   let attempt=0;const frame=await stableBeauty(()=>captureOne(label+'-settle'+(++attempt)),{same:(a,b)=>hash(a.png)===hash(b.png)});
    if(out){await writeFile(resolve(out,label+'-'+view+'.png'),Buffer.from(frame.png.split(',')[1],'base64'));const {png,small,...meta}=frame;await writeFile(resolve(out,label+'-'+view+'.json'),JSON.stringify(meta,null,2));}
    return frame;
   }

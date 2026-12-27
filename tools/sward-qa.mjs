@@ -16,7 +16,7 @@ const server=createServer(async(q,r)=>{try{const requested=new URL(q.url,'http:/
  let data=await readFile(p);if(mode==='workerfault'&&n==='sward-worker.mjs')data="self.onmessage=()=>{throw Error('Injected dedicated habitat worker failure');};";
  if((mode==='base'||baseline)&&['landscape.mjs','east-pass-apron.mjs','terrain-compatibility.mjs'].includes(n))data=execFileSync('git',['show',rev+':dist/'+n]);
  if(n==='alpine-sward.mjs')data=String(data).replace('originalApron?.select(cam);','originalApron?.select(cam,!!window.wmForceVisible);').replace('submission.select(cam);','submission.select(cam,!!window.wmForceVisible);').replace('const hide=!maySeeSward(cam,hull)','const hide=!window.wmForceVisible&&!maySeeSward(cam,hull)');
- if(mode==='driver'&&n==='alpine-sward.mjs')data=String(data).replace('vec3 encA=texture(', 'wmDriverFailureWitness();vec3 encA=texture(');
+ if(mode==='driver'&&n==='alpine-sward.mjs'){const source=String(data),marker='vec3 encA=texture(';assert.equal(source.split(marker).length,2,'actual enhanced meadow shader poison must be present exactly once');data=source.replace(marker,'wmDriverFailureWitness();'+marker);}
  if(n==='terrain-compatibility.mjs')data=String(data).replace('pendingErrors.set(p,String(',`console.error('shader error via real driver:',g.getShaderInfoLog(f),g.getShaderInfoLog(v));pendingErrors.set(p,String(`);
  if(n==='visual-check.mjs'){let s=String(data);s=s.replace('const names=[',"const names=['verge114','meadowwalk','user003','user080','user114',").replace("if(name==='drive'){","if(name==='verge114'){stop=0;time=0;z=635;x=roadX(z)+7.3;yaw=114*Math.PI/180;pitch=.02;hour=6+21/60;}else if(name==='meadowwalk'){stop=0;time=0;z=642;x=roadX(z)+20;yaw=1.41;pitch=-.23;hour=6+21/60;}else if(name.startsWith('user')){stop=0;time=0;({x,z}=spawn(stop));yaw=Number(name.slice(4))*Math.PI/180;pitch=name==='user114'?.02:.026;hour=name==='user003'?6+22/60:6+21/60;}else if(name==='drive'){");data=s;}
  if(n==='game.mjs'){let s=String(data);assert.ok(s.includes(marker));s=s.replace(marker,`window.wmView=(id)=>{fixedView=visualCheck('?view='+id);const {x,z,yaw,pitch:pt,hour:h,clock:c,stop,time}=fixedView;Object.assign(p,{x,z,yaw});const parked=spawn(stop);car.x=roadX(parked.z+3)+1;car.z=parked.z+3;car.yaw=Math.atan((roadX(car.z-5)-roadX(car.z))/5);freeYaw=yaw;pitch=pt;hour=h;clock=c;timeIdx=time;game.dataset.visualView=id;};\n`+marker);
@@ -133,6 +133,19 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  const errors=[];
  async function start(source='',localMode=mode){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
  await p.bringToFront();
+ // Recovery may inspect the link status before Three queries uniforms
+ // and calls onShaderError. Observe the actual native failed program even
+ // in that path; never manufacture a compiler diagnostic or link result.
+ if(localMode==='driver')await p.addInitScript(()=>{
+  const P=WebGL2RenderingContext.prototype,actual=P.getProgramParameter,seen=new WeakSet();
+  window.__wmSwardFailedLinks=[];P.getProgramParameter=function(program,what){
+   const v=actual.call(this,program,what);if(what!==this.LINK_STATUS||v||seen.has(program))return v;seen.add(program);
+   const sh=(this.getAttachedShaders(program)??[]).map(s=>({type:this.getShaderParameter(s,this.SHADER_TYPE),compiled:this.getShaderParameter(s,this.COMPILE_STATUS),source:this.getShaderSource(s),log:this.getShaderInfoLog(s)}));
+   const evidence={linked:v,programLog:this.getProgramInfoLog(program),shaders:sh};
+   window.__wmSwardFailedLinks.push(evidence);
+   console.error('shader error via observed real WebGL link',evidence.programLog,sh.map(x=>x.log).join('\n'));return v;
+  };
+ });
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/shader error|invalid_operation|too many|context lost/i.test(m.text())){errors.push(m.text().slice(0,12000));console.log('NATIVE WEBGL ERROR',m.text().slice(0,12000));}});
  if(cap===16)await p.addInitScript(()=>{let old=WebGL2RenderingContext.prototype.getParameter;WebGL2RenderingContext.prototype.getParameter=function(n){if(n===this.MAX_TEXTURE_IMAGE_UNITS)return 16;if(n===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return old.call(this,n);};});
  if(localMode==='module404'||localMode==='asset404')await p.route(localMode==='module404'?'**/alpine-sward.mjs':'**/alpine-sward/prato.webp',r=>{missing.push(r.request().url().split('/').at(-1));return r.fulfill({status:404,body:'resource not found'});});
@@ -299,7 +312,13 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
    await p.evaluate(()=>wmRange(false));const fullOff=await fullCost(p,view,await p.evaluate(()=>wmSampleCull(false))),original=await verifyActual(p,fullOn,fullOff,view+'-cull');cull={submitted:[fullOn.frame.draws,fullOff.frame.draws],triangles:[fullOn.frame.tris,fullOff.frame.tris],boundedEntirePngIdentical:true,original};if(view==='pass-293'){assert.ok(fullOff.frame.draws<fullOn.frame.draws&&fullOff.frame.tris+20000<fullOn.frame.tris,JSON.stringify(cull));}
    }
   }
-  if(mode==='driver')assert.ok(errors.some(msg=>msg.includes('wmDriverFailureWitness')),'real driver rejected only enhanced meadow');else assert.deepEqual(errors,[]);await writeFile(resolve(out,[cap,view,mode].join('-')+'.json'),JSON.stringify({frames,blocks,roi,depth,cull,anchors,errors,missing},null,2));console.log('PASS',cap,mode,view,Object.values(frames).map(x=>[x.draws,x.tris,x.ms]));
+  if(mode==='driver'){
+   const links=await p.evaluate(()=>window.__wmSwardFailedLinks);
+   await writeFile(resolve(out,'driver-'+cap+'-native-link.json'),JSON.stringify(links,null,2));
+   assert.ok(links?.length>0,'actual native shader link failure required');
+   assert.ok(links.every(l=>l.linked===false&&l.shaders.some(s=>s.type===0x8b30&&s.compiled===false&&s.source.includes('wmDriverFailureWitness()')&&s.source.includes('sampler2DArray wmEastApron')&&s.log.includes('wmDriverFailureWitness'))),'real driver rejected only enhanced meadow');
+   assert.ok(errors.some(msg=>msg.includes('wmDriverFailureWitness')),'genuine compiler diagnostic');
+  }else assert.deepEqual(errors,[]);await writeFile(resolve(out,[cap,view,mode].join('-')+'.json'),JSON.stringify({frames,blocks,roi,depth,cull,anchors,errors,missing},null,2));console.log('PASS',cap,mode,view,Object.values(frames).map(x=>[x.draws,x.tris,x.ms]));
  }
  if(mode.endsWith('404'))assert.ok(missing.length>0);}
  await browser.close();browser=null;

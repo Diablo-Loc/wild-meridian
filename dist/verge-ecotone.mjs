@@ -60,8 +60,10 @@ export function appendPlanes(data,n,planes,L=unit){
 const sat=x=>Math.max(0,Math.min(1,x)),smooth=(a,b,x)=>{x=sat((x-a)/(b-a));return x*x*(3-2*x);};
 export function exposure(d,z,canopy,grass,contact=0){
  const lobes=1.68*Math.sin((z-635)*.132)+1.11*Math.sin((z-625)*.371)+.47*Math.sin((z-622)*.717);
- const rim=15.3+lobes+2.45*(grass-.5)-2.1*(canopy-.5)-1.85*contact;
- return smooth(574,592,z)*(1-smooth(679,698,z))*smooth(6.25,7.75,d)*(1-smooth(rim-2.35,rim+2.15,d));
+ const rim=14.45+1.38*lobes+3.55*(grass-.5)-3.5*(canopy-.5)-2.6*contact;
+ const islands=.54+.26*Math.sin(.18*(z-635)+.64*d)+.20*Math.sin(.59*(z-635)-.43*d);
+ const refuge=smooth(8.6,11.7,d)*smooth(.56,.92,islands)*smooth(.32,.79,canopy+.27*grass+.24*contact);
+ return smooth(574,592,z)*(1-smooth(679,698,z))*smooth(6.25,7.75,d)*(1-smooth(rim-3.1,rim+2.8,d))*(1-.83*refuge)*(1-smooth(21.4,23,d));
 }
 export function enhanceVerge(s,compat=false){
  // Target the existing v62 Pedon composition only, before AO and scene lighting.
@@ -82,8 +84,10 @@ export function enhanceVerge(s,compat=false){
   float vergeD=${d},vergeZ=${p}.y-635.;
   float vergeW=0.;if(vergeD>6.25&&vergeD<23.&&vergeZ>-61.&&vergeZ<63.){
   float vergeLobes=1.68*sin(vergeZ*.132)+1.11*sin((vergeZ+10.)*.371)+.47*sin((vergeZ+13.)*.717);
-  float vergeRim=15.3+vergeLobes+2.45*(grass-.5)-2.1*(canopy-.5)-1.85*${aoField};
-  vergeW=smoothstep(574.,592.,${p}.y)*(1.-smoothstep(679.,698.,${p}.y))*smoothstep(6.25,7.75,vergeD)*(1.-smoothstep(vergeRim-2.35,vergeRim+2.15,vergeD));}
+  float vergeRim=14.45+1.38*vergeLobes+3.55*(grass-.5)-3.5*(canopy-.5)-2.6*${aoField};
+  float islands=.54+.26*sin(.18*vergeZ+.64*vergeD)+.20*sin(.59*vergeZ-.43*vergeD);
+  float refuge=smoothstep(8.6,11.7,vergeD)*smoothstep(.56,.92,islands)*smoothstep(.32,.79,canopy+.27*grass+.24*${aoField});
+  vergeW=smoothstep(574.,592.,${p}.y)*(1.-smoothstep(679.,698.,${p}.y))*smoothstep(6.25,7.75,vergeD)*(1.-smoothstep(vergeRim-3.1,vergeRim+2.8,vergeD))*(1.-.83*refuge)*(1.-smoothstep(21.4,23.,vergeD));}
   vec3 mp=vec3(0.),dp=vec3(0.);vec4 ms=vec4(.5,.5,1.,1.),ds=ms;float pockets=0.;
   float vergeLimit=.029*vergeW;bool vergeOldRoot=vergeW<=.001||smoothstep(6.9,15.5,vergeD)>vergeLimit;
   if(vergeW<.999){${original}}
@@ -101,7 +105,12 @@ export function enhanceVerge(s,compat=false){
     vec4 c=texture(${set}Color,vec3(u,${layer})),sf=texture(${set}Surface,vec3(u,${layer}));
     // Chip crests survive into the organic bank while deep soil gives way to duff.
     float w=clamp(vergeW+(c.a-.5)*1.1*vergeW*(1.-vergeW),0.,1.);
-    dp=mix(dp,c.rgb,w);mp=mix(mp,c.rgb,w);
+    // Match the surrounding dry glacial mineral soil photometrically,
+    // retaining real measured chip contrast. Damp lows stay darker; bright
+    // protruding stones gain more diffuse light, without bleaching peaks.
+    float gain=1.85+1.15*smoothstep(.22,.78,c.a)+.48*(1.-canopy);
+    vec3 track=min(c.rgb*gain,vec3(.82));
+    dp=mix(dp,track,w);mp=mix(mp,track,w);
     ds=mix(ds,sf,w);
     vec2 n=sf.rg*2.-1.,v=vec2(.63*n.x+.777*n.y,.777*n.x-.63*n.y);
     sf.rg=vec2(.91*v.x-.415*v.y,-.415*v.x-.91*v.y)*.5+.5;
