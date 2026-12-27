@@ -24,19 +24,47 @@ jobs:
           out="$RUNNER_TEMP/wm-lake-preview"
           pristine="$RUNNER_TEMP/wm-pristine-v67r3"
           mkdir -p "$out" "$pristine"
+          preview=df2f2ee3ce40c22a3d424793115e68eb9c0f24ea
           prior=e1f31f12037ca42a489fc527bb3f945f58ed6a95
-          git fetch --no-tags --depth=1 origin "$prior"
-          test "$(git cat-file -p HEAD | sed -n 's/^parent //p')" = "$prior"
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse "$prior^{tree}")" = ed47ab19a4e8f8e93835b912259b10b5b46ee0
-          test "$(git rev-parse "$prior:dist")" = 7f7a8a3c0ba54b7d7e46303d658843bc75448e2a
-          test "$(git rev-parse HEAD:dist)" = e105a63696d463ad5a14ba5f6c4082cc10e8a277
-          git archive "$prior" dist | tar -xf - -C "$pristine"
+          preview_tree=42e8ab22f6c7c83220613666fb9d6e3f37f40307
+          baseline_tree=ed47ab19a4e8f8f8e93835b912259b10b5b46ee0
+          baseline_dist=7f7a8a3c0ba54b7d7e46303d658843bc75448e2a
+          candidate_dist=e105a63696d463ad5a14ba5f6c4082cc10e8a277
+          # Write expected provenance immediately, including on a failed fetch.
           {
-            printf 'candidate=%s\ncandidateTree=%s\ncandidateDist=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$(git rev-parse HEAD:dist)"
-            printf 'baseline=%s\nbaselineTree=%s\nbaselineDist=%s\n' "$prior" "$(git rev-parse "$prior^{tree}")" "$(git rev-parse "$prior:dist")"
+            printf 'expectedCandidate=%s\nexpectedPreview=%s\nexpectedPreviewTree=%s\nexpectedCandidateDist=%s\n' "$GITHUB_SHA" "$preview" "$preview_tree" "$candidate_dist"
+            printf 'expectedBaseline=%s\nexpectedBaselineTree=%s\nexpectedBaselineDist=%s\n' "$prior" "$baseline_tree" "$baseline_dist"
             printf 'profile=balanced\nfragmentCap=16\nviewport=720x405\n'
           } | tee "$out/distributions.txt"
+          trap 'rc=$?; printf "preflightExit=%s\n" "$rc" | tee -a "$out/distributions.txt"; exit "$rc"' EXIT
+          git fetch --no-tags --depth=1 origin "$preview" "$prior"
+          head="$(git rev-parse HEAD)"
+          head_tree="$(git rev-parse HEAD^{tree})"
+          head_dist="$(git rev-parse HEAD:dist)"
+          head_parent="$(git cat-file -p HEAD | sed -n '/^$/q;s/^parent //p')"
+          preview_parent="$(git cat-file -p "$preview" | sed -n '/^$/q;s/^parent //p')"
+          actual_preview_tree="$(git rev-parse "$preview^{tree}")"
+          actual_preview_dist="$(git rev-parse "$preview:dist")"
+          actual_baseline_tree="$(git rev-parse "$prior^{tree}")"
+          actual_baseline_dist="$(git rev-parse "$prior:dist")"
+          changed="$(git diff --name-only "$preview" HEAD)"
+          # Emit all actual values before checking any equality.
+          {
+            printf 'candidate=%s\ncandidateTree=%s\ncandidateDist=%s\ncandidateParent=%s\n' "$head" "$head_tree" "$head_dist" "$head_parent"
+            printf 'preview=%s\npreviewTree=%s\npreviewDist=%s\npreviewParent=%s\n' "$preview" "$actual_preview_tree" "$actual_preview_dist" "$preview_parent"
+            printf 'baseline=%s\nbaselineTree=%s\nbaselineDist=%s\n' "$prior" "$actual_baseline_tree" "$actual_baseline_dist"
+            printf 'changedFromPreview=%s\n' "$changed"
+          } | tee -a "$out/distributions.txt"
+          test "$head" = "$GITHUB_SHA"
+          test "$head_parent" = "$preview"
+          test "$preview_parent" = "$prior"
+          test "$actual_preview_tree" = "$preview_tree"
+          test "$actual_preview_dist" = "$candidate_dist"
+          test "$actual_baseline_tree" = "$baseline_tree"
+          test "$actual_baseline_dist" = "$baseline_dist"
+          test "$head_dist" = "$candidate_dist"
+          test "$changed" = .github/workflows/lake-mineral-preview.yml
+          git archive "$prior" dist | tar -xf - -C "$pristine"
       - name: Get stock Firefox from Playwright
         timeout-minutes: 15
         run: |
