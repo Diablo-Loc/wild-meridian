@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import * as T from '../vendor/three.module.min.js';
+import {loadTerrainData} from '../terrain-data.mjs';
+import {createTerrainGeometry} from '../terrain-render.mjs';
+import {loadOuterSurveyData} from '../outer-context-data.mjs';
+import {createOuterGeometry} from '../outer-context-render.mjs';
+import {decodeCanopyMesh,decodeFarSource} from '../canopy.mjs';
+import {createOuterForest,validateOuterForest,createOuterForestVolume,mergeOuterForestReflection,outerForestBudget} from '../outer-forest.mjs';
+const read=n=>readFile(new URL('../'+n,import.meta.url)),json=async n=>JSON.parse(await read(n)),sha=b=>createHash('sha256').update(b).digest('hex');
+const fetchFn=async u=>{try{const b=await readFile(u);return {ok:true,json:()=>JSON.parse(b),arrayBuffer:()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}}catch{return {ok:false}}};
+const inner=await loadTerrainData({fetchFn}),data=await loadOuterSurveyData({fetchFn,innerData:inner}),asset=await json('media/outer-forest/stand.json'),{rows}=validateOuterForest(asset,data),ig=createTerrainGeometry(inner),og=createOuterGeometry(data,ig),ground=new T.Mesh(og,new T.MeshBasicMaterial()),outer={status:'ready',data,mesh:ground};
+const far=decodeFarSource((await json('media/canopy/far-source-geometry.json')).fir),brc=await read('media/canopy/fir-mid.brc'),mid=decodeCanopyMesh(brc.buffer.slice(brc.byteOffset,brc.byteOffset+brc.byteLength));
+const canopy={status:'ready',batches:new Map([['far-fir',new T.Mesh(far,new T.MeshBasicMaterial())],['fir-mid',new T.Mesh(mid,new T.MeshBasicMaterial())]])};
+const geoSHA=g=>Object.fromEntries([['index',g.index],...Object.entries(g.attributes)].map(([n,v])=>[n,sha(Buffer.from(v.array.buffer,v.array.byteOffset,v.array.byteLength))]));
+const exactInner=geoSHA(ig),exactOuter=geoSHA(og),dist=(x,z,ps)=>{let out=Infinity;for(let i=1;i<ps.length;i++){const [a,b]=ps[i-1],[u,v]=ps[i],dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));out=Math.min(out,Math.hypot(x-a-dx*t,z-b-dz*t));}return out;};
+test('exact registered real source and actual probable canopy, representative source row reservations and supported footprints',async()=>{
+ for(const [n,s]of Object.entries(asset.sourceHashes))assert.equal(sha(await read('media/outer-survey/'+n)),s,n);
+ for(const [n,h]of [['source/historical-access-observation.json',asset.historicCorridorSHA256],['source/ortho-outer.png',asset.orthoSHA256],['media/canopy/far-source-crowns.webp',asset.sourceCrownAtlasSHA256]])assert.equal(sha(await read(n)),h,n);
+ assert.deepEqual((await json('source/historical-access-observation.json')).coordinatesLocalXZ,asset.historicCorridorLocalXZ);assert.equal(asset.sourceCells,100521);assert.equal(rows.length,2792);assert.equal(asset.crownCount,770);assert.equal(asset.clusterCount,2022);assert(asset.representedCells/asset.eligibleCells>.93);assert(asset.footprintCells/asset.eligibleCells>.45);
+ const bad=structuredClone(asset);bad.rows[0][2]++;assert.throws(()=>validateOuterForest(bad,data),/row/);let minLake=Infinity,minRoad=Infinity,maxHeight=0,maxVisualRoot=0;
+ for(const r of rows){assert.equal(data.appearance[r.id],3);assert.equal(data.lakeMask[r.id],0);assert.equal(r.y,data.sampleVisualTerrain(r.x,r.z));assert(!data.insideInner(r.x,r.z));assert(r.support>=.78);minLake=Math.min(minLake,data.distanceToLake(r.x,r.z)-r.r);minRoad=Math.min(minRoad,dist(r.x,r.z,asset.historicCorridorLocalXZ)-r.r);maxHeight=Math.max(maxHeight,r.h);maxVisualRoot=Math.max(maxVisualRoot,Math.abs(data.sampleTerrain(r.x,r.z)-r.y));}
+ assert(minLake>=5-.001&&minRoad>=5-.001);console.log('OUTER_FOREST_SOURCE',JSON.stringify({representatives:rows.length,sourceCells:asset.sourceCells,eligible:asset.eligibleCells,represented:asset.representedCells,approximateFootprint:asset.footprintCells,minLake,minRoad,maxHeight,maxVisualVsNativeRootOffsetM:maxVisualRoot}));
+});
+test('actual outer source ray anchors and opaque 3D volume top heights, no inner/outer terrain mutation',()=>{
+ const points=rows,ray=new T.Raycaster();ground.updateMatrixWorld(true);let maxRay=0;
+ for(const r of points){ray.set(new T.Vector3(r.x,2500,r.z),new T.Vector3(0,-1,0));const h=ray.intersectObject(ground,false)[0]?.point.y;assert(Number.isFinite(h),'actual exterior ground missing '+r.id);maxRay=Math.max(maxRay,Math.abs(h-r.y));}assert(maxRay<.001);
+ const g=createOuterForestVolume(rows,data,asset.sourceCrownMedianRGB),p=g.attributes.position;assert.equal(g.index.count/3,2022*8);let pi=0,above=Infinity;
+ for(const r of rows.filter(r=>r.kind==='cluster')){assert(Math.abs(p.getX(pi)-r.x)<.0001&&Math.abs(p.getZ(pi)-r.z)<.0001&&Math.abs(p.getY(pi)-r.y-r.h)<.0001);for(let j=0;j<6;j++){const x=p.getX(pi+j),z=p.getZ(pi+j),y=p.getY(pi+j),h=data.sampleVisualTerrain(x,z);if(Number.isFinite(h))above=Math.min(above,y-h);assert(!data.lakeContains(x,z));assert(data.distanceToLake(x,z)>=5-.002);assert(dist(x,z,asset.historicCorridorLocalXZ)>=5-.002);}pi+=6;}
+ assert(above>=-.0001,'volume vertices underground '+above);assert.deepEqual(geoSHA(ig),exactInner);assert.deepEqual(geoSHA(og),exactOuter);console.log('OUTER_FOREST_MESH',JSON.stringify({sourceRayRows:points.length,maxRayErrorM:maxRay,realVolumeFaces:g.index.count/3,minVertexHeightAboveGroundM:above}));g.dispose();
+});
+test('source far and promotable true 3D mid roots intersect identical rendered surface and stay within reserved radius',()=>{
+ const rr=g=>{const p=g.attributes.position;let d=0;for(let i=0;i<p.count;i++)d=Math.max(d,Math.hypot(p.getX(i),p.getZ(i)));return d;},radius=Math.max(rr(far),rr(mid));let real=0,farRoots=0,minClear=Infinity,minCross=Infinity;const misses=[];
+ for(const r of rows.filter(r=>r.kind==='crown'))for(const [k,g]of [['far',far],['mid',mid]]){if(k==='mid'&&Math.max(Math.abs(r.x),Math.abs(r.z))>98.75+20.6)continue;const p=g.attributes.position,d=new Float64Array(p.count).fill(NaN),scale=r.r/radius,sy=r.h/g.boundingBox.max.y,co=Math.cos(r.theta),si=Math.sin(r.theta);
+  for(let i=0;i<p.count;i++){const u=p.getX(i)*scale,v=p.getZ(i)*scale,x=r.x+co*u+si*v,z=r.z-si*u+co*v,y=r.y+p.getY(i)*sy;assert(Math.hypot(x-r.x,z-r.z)<=r.r+1e-6);minClear=Math.min(minClear,data.distanceToLake(x,z),dist(x,z,asset.historicCorridorLocalXZ));if(p.getY(i)>(k==='far'?.35:.19))continue;const h=data.sampleVisualTerrain(x,z)??inner.sampleTerrain(x,z);if(Number.isFinite(h))d[i]=y-h;}
+  let cross=0;for(let i=0;i<g.index.count;i+=3){const a=d[g.index.array[i]],b=d[g.index.array[i+1]],c=d[g.index.array[i+2]];if([a,b,c].every(Number.isFinite)&&Math.min(a,b,c)<=0&&Math.max(a,b,c)>=0)cross++;}if(cross===0)misses.push([r.id,k]);else minCross=Math.min(minCross,cross);if(k==='mid')real++;else farRoots++;
+ }assert(minClear>=5-.002);assert.equal(misses.length,0,JSON.stringify(misses.slice(0,15)));console.log('OUTER_FOREST_ACTUAL_ROOTS',JSON.stringify({farRoots,realPromotableMids:real,minCrossingTriangles:minCross,minActualMeshReservationM:minClear}));
+});
+test('actual measured forest mesh and single merged reflection geometry within all budgets; exact baseline on absence',async()=>{
+ const scene=new T.Scene();scene.add(ground);const f=createOuterForest(scene,outer,canopy,{fetchFn});assert.equal(await f.ready,true,f.error);assert.equal(f.visible,false);assert(f.meshes.every(m=>!m.visible));f.setVisible(true);assert(f.visible);const writes=f.stats.bufferWrites;f.update(1,1,true);f.update(2,2,true);assert.equal(f.stats.bufferWrites,writes,'moving inside same outer allocation rewrote static buffers');
+ const matrix=new T.Matrix4(),v=new T.Vector3(),seen=new Set();let positions=0,maxFaces=0,maxPromoted=0,nearest=Infinity;const xs=[-96.4,-94,-90,-70,0,70,90,94,96.4];
+ for(const z of xs)for(const x of xs){f.update(x,z,true);const s=f.stats;assert(s.faces<=outerForestBudget.maxFaces&&s.draws<=3&&s.nearActualMids<=asset.maxNearPromotions);assert(s.nearestFarDistanceM>=20.6);maxFaces=Math.max(maxFaces,s.faces);maxPromoted=Math.max(maxPromoted,s.nearActualMids);nearest=Math.min(nearest,s.nearestFarDistanceM);seen.clear();for(const m of f.meshes.filter(m=>m.isInstancedMesh))for(let i=0;i<m.count;i++){m.getMatrixAt(i,matrix);v.setFromMatrixPosition(matrix);assert(Math.abs(v.y-data.sampleVisualTerrain(v.x,v.z))<.00003);assert(!seen.has(v.x+':'+v.z));seen.add(v.x+':'+v.z);if(m.name.includes('far'))assert(Math.hypot(v.x-x,v.z-z)>=20.59);}assert.equal(seen.size,770);positions++;}
+ // Even between updates the far safety margin is strictly maintained.
+ assert(outerForestBudget.promote-outerForestBudget.updateStep>outerForestBudget.farMin);const proxy=f.reflectionMesh;assert(proxy&&!proxy.isInstancedMesh&&proxy.geometry.index.count/3===30193+11168&&proxy.geometry.index.count/3<45000);for(const k of ['position','normal','color'])assert.deepEqual(proxy.geometry.attributes[k].array.slice(0,og.attributes[k].array.length),og.attributes[k].array,'exact original reflected terrain '+k);assert.deepEqual(Array.from(proxy.geometry.index.array.slice(0,og.index.array.length)),Array.from(og.index.array));assert.deepEqual(geoSHA(og),exactOuter);assert.deepEqual(geoSHA(ig),exactInner);
+ f.setVisible(false);assert(f.meshes.every(m=>!m.visible));f.dispose();assert.deepEqual(scene.children,[ground]);const missing=createOuterForest(scene,outer,canopy,{fetchFn:async()=>({ok:false})});assert.equal(await missing.ready,false);assert.equal(missing.status,'fallback');assert.deepEqual(scene.children,[ground]);console.log('OUTER_FOREST_BUDGET',JSON.stringify({positions,maxFaces,maxPromoted,nearestFarM:nearest,actualReflectionFaces:proxy.geometry.index.count/3,reflectionDraws:1,missingAssetExactFallback:true}));
+});

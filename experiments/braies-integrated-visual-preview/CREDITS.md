@@ -28,3 +28,9 @@ Exact donor commit e1f31f12037ca42a489fc527bb3f945f58ed6a95, tree ed47ab19a4e8f8
 ## Renderer
 
 `vendor/three.module.min.js`: exact existing Three.js r160 distribution from V67-R3, Copyright 2010–2023 Three.js Authors, SPDX MIT. Full upstream notice copied from the same exact V67-R3 donor: `vendor/THREE-LICENSE.txt`. [Three.js project](https://github.com/mrdoob/three.js).
+
+## Integrated R3 source research derivatives (CC0)
+
+The exterior forest is a visual statistical reconstruction from the same official Bolzano EPSG:25832 DTM/DSM and 2006 orthophoto and S128 official lake already credited above and in `CREDITS-OUTER.md`. The `media/outer-forest/stand.json` table records exact source hashes, measured canopy-height proxy and the conservative known historic-access reservation. It is not a current stem/species census, aerial texture painted onto the terrain, or navigable route. All roots are anchored to the actual rendered coarse source TIN; the native-vs-rendered terrain elevation difference is not concealed. The actual CC0 directional crown and base 3D fir donors are reused; distant sparse crown volumes use median green pixel colour from that exact model atlas.
+
+The new close physical twig geometry uses the exact original CC0 Poly Haven Fir Tree 01 geometry and photographed source twig image (Rico Cilliers / Rob Tuytel), not a fabricated tree. `tools/physical-twig-expected.json` and original canopy provenance preserve source and derivative hashes. The Moss01 colony atlas groups actual existing CC0 moss source-top-projection stamps at their source scale; no new alpha was painted. `media/forest-floor/provenance.json` records original donor and exact derived asset hashes. The project license and all original third-party source notices remain unchanged.

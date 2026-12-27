@@ -94,3 +94,5 @@
 /qa-integrated-native/
 /__pycache__/
 /tools/__pycache__/
+
+/media/outer-forest/stand.json

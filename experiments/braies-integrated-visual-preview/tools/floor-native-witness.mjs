@@ -15,8 +15,8 @@ export function assertFloorNative(d,{missing=false}={}){
  assert.equal(d.floorState,'ready');assert.equal(d.floorVisible,true);
  assert.match(d.groundProgram.name,/four registered real CC0 ground scans/);
  assert.ok(d.groundProgram.samplers>=3);const f=d.floorStats;
- assert.ok(f.near>0&&f.mid>0&&f.nearFaces<=42000&&f.midFaces<=20800&&f.stones<=36&&f.faces<111000&&f.draws<=19&&f.dropped===0);
- assert.equal(f.mossPatches,1500);assert.ok(f.relics>=45);
+ assert.ok(f.near>0&&f.mid>0&&f.nearFaces<=42000&&f.midFaces<=20800&&f.stones<=36&&f.faces<111000&&f.draws<=27&&f.dropped===0);
+ assert.ok(f.mossPatches>=5000&&f.mossActive<=1500&&f.mossFaces<=18000&&f.mossDraws<=9);assert.ok(f.relics>=45);
 }
 function raw(c){const r=Buffer.from(c.rgba,'base64');assert.equal(r.length,c.width*c.height*4);assert.equal(c.glError,0);for(let i=3;i<r.length;i+=4)assert.equal(r[i],255);return r;}
 export async function actualFloorABBA(page,pose){

@@ -427,12 +427,16 @@
       "sha256": "253e56a317724db2210d8c6f427fdc2f0a16d3676581e44fc233fbd16781e717"
     },
     "media/forest-floor/floor-plan-report.json": {
-      "bytes": 1724,
-      "sha256": "218c311b332a5726594daff820afa97a008e51742dd7bf8e7a0b87f875f36924"
+      "bytes": 1777,
+      "sha256": "aaa13186b59c696fda5e44a3469e21d54b361ee45687b588be65ec00b4bde28a"
     },
     "media/forest-floor/floor-plan.json": {
-      "bytes": 2622508,
-      "sha256": "0ab9caf2a5777cc3091e1a426fd256c52f6160d937b82b0217ffad9e115896a0"
+      "bytes": 4388460,
+      "sha256": "6838abeafc7f7bbab3795c84dd6c0faa225e57fc47d7265ad6780e54935de26e"
+    },
+    "media/outer-forest/stand.json": {
+      "bytes": 280969,
+      "sha256": "079599d39ef537ec9a5224db22cf483885391ba0ceeb3412b54ff533ae6b776c"
     },
     "media/outer-survey/appearance-u8.bin": {
       "bytes": 307200,
@@ -461,11 +465,13 @@
   },
   "historicalBase": "cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b",
   "historicalBaseTree": "421822219ca2960d69febb7bf75c09bbab897f21",
-  "integratedManifestSHA256": "a2fe8bdea861cca4a63cf8ee8d6add0a913517d3dd0bbcdd1c8e01022ac9b063",
+  "integratedManifestSHA256": "3650ce441ccc32cf2f0a0834ca5a11897e9b28d942ca132babe9ff8964b112a6",
   "normalDist": "7f7a8a3c0ba54b7d7e46303d658843bc75448e2a",
   "normalV67": "e1f31f12037ca42a489fc527bb3f945f58ed6a95",
-  "parent": "b25789fe846b67e1a0a6720a60cdc5f5d2e47d22",
-  "parentTree": "3400339b931b4029b5a66c0850dd9d7d94bad529",
+  "parent": "184ba8e8be5e3c34aaff280a4d99e7d4f3647786",
+  "parentTree": "dbc2832e019e4b72a38cd77cb59ab3a3ea239a84",
+  "priorRepair": "b25789fe846b67e1a0a6720a60cdc5f5d2e47d22",
+  "priorRepairTree": "3400339b931b4029b5a66c0850dd9d7d94bad529",
   "schema": "braies-integrated-hosted-staging-v1",
   "staged": {
     "BRAIES-FLOOR-CREDITS.md": {
@@ -477,8 +483,12 @@
       "sha256": "e05afa96715a33f00a82a464e1f67c3440afe9a505aa39d30d769bcdb0712bc9"
     },
     "CREDITS.md": {
-      "bytes": 4059,
-      "sha256": "9ffe02f6c3fb3e8fd06bff4a74d29884aefd5dca8f1690d0c51c1970ef03884d"
+      "bytes": 5463,
+      "sha256": "d02a17987e67548b107203b041742cfdbd70bf1b4d29d869680304a2745a62d2"
+    },
+    "R3-RESEARCH-NOTES.md": {
+      "bytes": 4867,
+      "sha256": "c4e4a129aec0c0f096abaa6475395dcfee2b5391e4638f66813d46f1a4d1a050"
     },
     "README-INTEGRATED.md": {
       "bytes": 4274,
@@ -493,24 +503,24 @@
       "sha256": "950b6dcbade1beeb24487fc247826e0cac92b17031064390295bc32df551db09"
     },
     "canopy.mjs": {
-      "bytes": 21386,
-      "sha256": "28e20c1a8bb776ece953038fa75d75e41ec3d79f51ebc12d1f8fdd8e38bb11f1"
+      "bytes": 22091,
+      "sha256": "9f4da7a489abe2e3bcf2d59f43af4cc5f090237e951253e7dfffbea705638e11"
     },
     "controls.mjs": {
       "bytes": 2141,
       "sha256": "0a092bf9cdf4f403f9d02b71467f0c7e402328e446c254555e86ce68e0afa928"
     },
     "forest-floor-data.mjs": {
-      "bytes": 11271,
-      "sha256": "49c484844035cf5e47c6f0c6168b9b54d047671a73139c1a3bc73d6b680f8589"
+      "bytes": 15399,
+      "sha256": "642ef27e12d5643b5b3d5cdfb4bcba771f12f1d964eb24f9b7d480acc3c6b055"
     },
     "forest-floor-geometry.mjs": {
-      "bytes": 7181,
-      "sha256": "c4ae5feefde9d7f805e4acd75039b42512604181245de1152e2f6aff8f44bd6e"
+      "bytes": 7243,
+      "sha256": "69c866d0e0d2026f305c5bafe89adf25c64a2ea32e205d398ec9ffd5c3d242cf"
     },
     "forest-floor.mjs": {
-      "bytes": 19306,
-      "sha256": "d35b2d8f926a2dc0785ea29f602ac25cee903d67356636870bb1f36f4ba96c38"
+      "bytes": 20202,
+      "sha256": "29ad4be7f3360f76f2e445d57326e6ab8e23b2f02eec2dd67733355186e9ef25"
     },
     "index.html": {
       "bytes": 1682,
@@ -536,21 +546,29 @@
       "bytes": 760466,
       "sha256": "ed8f7f10de641d5068666f8403dea663e00a9cb5ddaddde6028d8e2072703a76"
     },
+    "media/canopy/fir-near-physical.webp": {
+      "bytes": 180148,
+      "sha256": "1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2"
+    },
     "media/canopy/fir-near-relief.webp": {
       "bytes": 722506,
       "sha256": "5b16f567a13552d307d668c6e6e4d0f00219c024c60260dae929dc58b41a1fd5"
     },
     "media/canopy/fir-near.brc": {
-      "bytes": 433198,
-      "sha256": "ab61f27c571c465b1f51f401bc60721de545b603f0cf2fb57981f3fd8b4549ed"
+      "bytes": 894469,
+      "sha256": "eda74b124404393a72674ea3a354b1a5e615da7c4ca0ad1d1c0137f99c463834"
     },
     "media/canopy/relief-manifest.json": {
-      "bytes": 3371,
-      "sha256": "a8db016aece3c4d6ebb5daf6fb02ccd9545d03192af7714d944cc9371f6288c0"
+      "bytes": 5506,
+      "sha256": "c73ccc1b2e5c51067ff6a66996ebe805f8b4e8356e4f4cbf2a6ce9c11ac93897"
+    },
+    "media/forest-floor/moss-mats.webp": {
+      "bytes": 826814,
+      "sha256": "efc008cc663bce1e706dacb4986cf5ecb6052e550af5375bc1414d5c5afcf685"
     },
     "media/forest-floor/provenance.json": {
-      "bytes": 7486,
-      "sha256": "434fb086b0f5bb57c0a4dc22eefe40b7a14f48e6caa9330041b4ebe0f39d9380"
+      "bytes": 8497,
+      "sha256": "88c31c82c23a10bfb53b3f9eb0bbf4ff559c871bb5f3c732641f170891e71a5a"
     },
     "media/pilot-light/measured-day.mjs": {
       "bytes": 865,
@@ -568,13 +586,17 @@
       "bytes": 7713,
       "sha256": "078f103deb74b7b269e0e55a6d816bf1659aba590029c01db8bdcd0a07804552"
     },
+    "outer-forest.mjs": {
+      "bytes": 12408,
+      "sha256": "5421607d1075ca51558c8ababd33e8d46b9fc20a1f3962e1989ff793b422b049"
+    },
     "package.json": {
       "bytes": 336,
       "sha256": "d98238cf56c9bf2a407f900d44b4833ec1c70ab9b21584cc6090953fbc5cc050"
     },
     "pilot.mjs": {
-      "bytes": 24282,
-      "sha256": "a3c696ad378a68b5b1e47f4ad28a1d667b1a562729c2a5cc0461182f3a076d4f"
+      "bytes": 26566,
+      "sha256": "8f2e8ebdda82fbf8cb76c0c2d6693152578de8500d1e3c7eaed1e17b00b1d509"
     },
     "provenance/floor-module.sha256": {
       "bytes": 4869,
@@ -637,16 +659,16 @@
       "sha256": "1a66254f32940c514eaab05e11506ea6c5965676f716affb0bf80b8faef391ce"
     },
     "tests/canopy-source.test.mjs": {
-      "bytes": 11425,
-      "sha256": "4d6288bead7a5c1662a1ecb211dff4a286990985f7f8412225260aff804328ab"
+      "bytes": 13827,
+      "sha256": "93c71cd3ead74eee817d8c624d827460c3303d2f50e76ff1f59a163bd7e14078"
     },
     "tests/entry-http.test.mjs": {
       "bytes": 2429,
       "sha256": "d2c110d59a3e53d82901bcdd36ec77dee2de28caf6fb40b0a9a1e7a74ca8a718"
     },
     "tests/forest-floor.test.mjs": {
-      "bytes": 10507,
-      "sha256": "c370fe687e3829472a6873a53bf1708a808392b3d58afc88d9d87cfa58863b1a"
+      "bytes": 11636,
+      "sha256": "51734c1552248283a76e0f8c0f93474bb0f0c332368c189a48337d7576d907de"
     },
     "tests/lake-reflection-404.test.mjs": {
       "bytes": 3289,
@@ -664,9 +686,17 @@
       "bytes": 10334,
       "sha256": "b73f06e388d1009c54e00c42ad59f673ff208cd1d7b337c695df6ad123c09c2d"
     },
+    "tests/outer-forest.test.mjs": {
+      "bytes": 9730,
+      "sha256": "4ac2bf732e9101e6f3a7de65f52c6d605bc913f71691e9bc269bb88fdd1ed51d"
+    },
     "tests/terrain-pilot.test.mjs": {
       "bytes": 10437,
       "sha256": "127a3252903a4cc50e64e2dea9d877f95ecd37e9c09609eb28c82628566e4f48"
+    },
+    "tests/water-coverage-qa.test.mjs": {
+      "bytes": 1715,
+      "sha256": "29ee81849972d927e60ef7c760520d27420ef3ea122b53643ba097a2b7ea1e4a"
     },
     "tools/bake-canopy-assets.mjs": {
       "bytes": 4524,
@@ -676,13 +706,21 @@
       "bytes": 18974,
       "sha256": "74e9467adab9c7047c91ea16ca4de921fc6fd5e141cbfa0a7510abe84cb7eef9"
     },
+    "tools/bake-moss-mats.py": {
+      "bytes": 2548,
+      "sha256": "016f8f9eb79f337e7883b7eecb860ffb5cbd2c4ce866661be48c467bf91f85ce"
+    },
+    "tools/bake-physical-twigs.py": {
+      "bytes": 17853,
+      "sha256": "dc746982a87190fe4bb22d3b07f2c5b7fd1f5faa5dbccd10c9464009b9dca88a"
+    },
     "tools/floor-native-witness.mjs": {
-      "bytes": 3719,
-      "sha256": "0d2796c43b94298c875a93e994de634bb184b4a2e10786d950c983b3ded96992"
+      "bytes": 3773,
+      "sha256": "6a833796bb46cd2a3a53d371bff9df480830474452f0a087c9f16b920af5bfe2"
     },
     "tools/integrated-native-qa.mjs": {
-      "bytes": 18545,
-      "sha256": "407a7341e83504f2cc1be6b874bb0069707902ce92822a1ab9dd59c829f876e5"
+      "bytes": 23991,
+      "sha256": "a33e127441ef641c3062c9901fe37e71793ccda58dd84dc2610c8f67a439702c"
     },
     "tools/lake-native-qa.mjs": {
       "bytes": 12549,
@@ -700,13 +738,25 @@
       "bytes": 2469,
       "sha256": "6afceb157b9124e42ab34e0b362b091634364859f19a05553386de474ffffb6d"
     },
+    "tools/materialize-physical-twigs.py": {
+      "bytes": 2447,
+      "sha256": "4977c3b3bb90fd0c83ff7b1a6948ad98c3ca395be12efc7c53d3c55d2a1cbf65"
+    },
     "tools/pack-ground.py": {
       "bytes": 2675,
       "sha256": "1bef5af09fd37b5e97c568b68f02ae5749bdde719891e1f4b65001e84269c493"
     },
+    "tools/physical-twig-expected.json": {
+      "bytes": 5506,
+      "sha256": "c73ccc1b2e5c51067ff6a66996ebe805f8b4e8356e4f4cbf2a6ce9c11ac93897"
+    },
     "tools/prepare-forest-floor.mjs": {
-      "bytes": 3820,
-      "sha256": "03f73c9b87842d040672f5760df9273902df56b74631415770c7e534e7dbdc1b"
+      "bytes": 3963,
+      "sha256": "f72b2b0c0723639277890ad466c81665052bac6b3624c82cd89141cbeba5d2dc"
+    },
+    "tools/prepare-outer-forest.py": {
+      "bytes": 8455,
+      "sha256": "b8de3c4126ddf83261bd7db01eb1ccf8359e9225bcc8feccea98759a23dc1c51"
     },
     "tools/prepare-outer-survey.py": {
       "bytes": 9575,
@@ -715,6 +765,14 @@
     "tools/prepare-survey.py": {
       "bytes": 6133,
       "sha256": "3fbb74613e4971a811f64e9ae9158f079466fa5d4e331a53e331597c38620c21"
+    },
+    "tools/r2-minimal-floor.mjs": {
+      "bytes": 19600,
+      "sha256": "9e42358c271a2aa781c99ac0b68b7fa7776c3cbd621def5360f094654509faf6"
+    },
+    "tools/r3-minimal-and-cost-native-qa.mjs": {
+      "bytes": 10851,
+      "sha256": "429a214c5a09af026afca5194edd5781fbe54bcf397590a72af95a8354501fe2"
     },
     "tools/relief-expected.json": {
       "bytes": 3371,
@@ -731,6 +789,10 @@
     "tools/verify-integrated-files.mjs": {
       "bytes": 827,
       "sha256": "e47e39b0082679ee6dd7587995096aa737286cdf0fc663eb25dcdcfd41638566"
+    },
+    "tools/water-coverage-qa.mjs": {
+      "bytes": 2081,
+      "sha256": "57942cace3020dfb3dd18902cde556f045c3b1e14331a867981b0cc72c050434"
     }
   }
 }

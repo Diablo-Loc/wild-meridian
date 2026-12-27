@@ -174,9 +174,40 @@
     "duff-color-rgba8.bin": "590ac2c7b2bcdc6cf9fdaf7249b685c49e35d33d735eca558fb8f818c9f2afbd",
     "duff-surface-rgba8.bin": "ce8b792dbd52f372c8bade5ea84f88f7223067c67a1ce926f3b1ddab0f2760d3",
     "floor-field-rgba8.bin": "253e56a317724db2210d8c6f427fdc2f0a16d3676581e44fc233fbd16781e717",
-    "floor-plan.json": "0ab9caf2a5777cc3091e1a426fd256c52f6160d937b82b0217ffad9e115896a0",
-    "floor-plan-report.json": "218c311b332a5726594daff820afa97a008e51742dd7bf8e7a0b87f875f36924"
+    "floor-plan.json": "6838abeafc7f7bbab3795c84dd6c0faa225e57fc47d7265ad6780e54935de26e",
+    "floor-plan-report.json": "aaa13186b59c696fda5e44a3469e21d54b361ee45687b588be65ec00b4bde28a",
+    "moss-mats.webp": "efc008cc663bce1e706dacb4986cf5ecb6052e550af5375bc1414d5c5afcf685"
   },
   "ground": "Original 3 native pilot arrays plus source CC0 duff extra layer, no orthophoto paint.",
-  "note": "Physical botanical cluster silhouettes, source atlas UVs unchanged; moss cushion uses existing Poly Haven Moss 01 projected atlas region."
+  "note": "Physical botanical cluster silhouettes, source atlas UVs unchanged; moss cushion uses existing Poly Haven Moss 01 projected atlas region.",
+  "mossMats": {
+    "method": "physically grouped actual CC0 Moss01 source-top-projection stamps at .24m, varied orientation, no synthetic painted photos; color bleed without alpha change",
+    "source": "beds-color.webp x1024..1280 y0..256 from exact CC0 donor",
+    "report": [
+      {
+        "variant": 0,
+        "physicalSpanM": 1.2,
+        "alphaPassDisc": 0.6556202923818901,
+        "alphaPassTile": 0.4117622375488281
+      },
+      {
+        "variant": 1,
+        "physicalSpanM": 1.2,
+        "alphaPassDisc": 0.6811331522932097,
+        "alphaPassTile": 0.4375572204589844
+      },
+      {
+        "variant": 2,
+        "physicalSpanM": 1.2,
+        "alphaPassDisc": 0.6588815232456773,
+        "alphaPassTile": 0.4394874572753906
+      },
+      {
+        "variant": 3,
+        "physicalSpanM": 1.2,
+        "alphaPassDisc": 0.7028955967111741,
+        "alphaPassTile": 0.465850830078125
+      }
+    ]
+  }
 }

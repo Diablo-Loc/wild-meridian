@@ -30,9 +30,9 @@ function finish(P,N,U,I){const g=new T.BufferGeometry();g.setAttribute('position
 // 256px patch x1024..1280,y0..256). Each irregular relief cushion conforms to
 // the actual source triangle at EVERY vertex. Edges are buried, not hovering.
 export function mossGeometry(rows,data){
- const P=[],U=[],I=[];for(const t of rows){const o=P.length/3,c=Math.cos(t.a),s=Math.sin(t.a);P.push(t.x,data.sampleTerrain(t.x,t.z)+t.h,t.z);U.push(1152/2048,1-128/1024);
+ const P=[],U=[],I=[];for(const t of rows){const o=P.length/3,c=Math.cos(t.a),s=Math.sin(t.a),tx=(t.variant??0)%2*512+256,ty=Math.floor((t.variant??0)/2)*512+256;P.push(t.x,data.sampleTerrain(t.x,t.z)+t.h,t.z);U.push(tx/1024,1-ty/1024);
   for(let j=0;j<12;j++){const a=j*Math.PI/6,n=.87+.10*Math.sin(a*5+t.key*7)+.045*Math.sin(a*3+t.key*23),u=Math.cos(a)*n,v=Math.sin(a)*n,X=u*t.radius,Z=v*t.radius*t.stretch,x=t.x+c*X+s*Z,z=t.z-s*X+c*Z;
-   P.push(x,data.sampleTerrain(x,z)-.012,z);U.push((1152+u*123)/2048,1-(128+v*123)/1024);}
+   P.push(x,data.sampleTerrain(x,z)-.012,z);U.push((tx+u*248)/1024,1-(ty+v*248)/1024);}
   for(let j=0;j<12;j++)I.push(o,o+1+(j+1)%12,o+1+j);
  }return finish(P,null,U,I);
 }

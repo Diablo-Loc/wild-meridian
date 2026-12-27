@@ -3,7 +3,7 @@
 // geometry. Never changes the surveyed TIN, water, trees or player collision.
 import * as T from './vendor/three.module.min.js';
 import {loadGroundScans} from './terrain-render.mjs';
-import {FLOOR_FIELD_SIZE,PLANT_KINDS,floorBudget,indexFloorPlan,selectFloorRows,selectStones} from './forest-floor-data.mjs';
+import {FLOOR_FIELD_SIZE,PLANT_KINDS,floorBudget,indexFloorPlan,selectFloorRows,selectStones,mossCells,selectMossCells} from './forest-floor-data.mjs';
 import {decodeFloorPlant,plantBounds,decodeFloorRelics,decodeFloorStones,mossGeometry,relicGeometry} from './forest-floor-geometry.mjs';
 const BASE=new URL('./media/forest-floor/',import.meta.url),UP=new T.Vector3(0,1,0);
 export const floorGroundSamplerBudget=3;
@@ -92,7 +92,7 @@ export function createForestFloor(scene,data,{terrain,renderer,fetchFn=globalThi
  // it the existing photographic middle geometry, not randomly thinning it.
  const budget=detail==='balanced'?{...floorBudget,nearRadius:9.5,nearTriangles:24500}:floorBudget;
  const state={status:'loading',error:null},meshes=[],materials=[],ownedTextures=new Set(),ownedGeometry=new Set(),groundPeers=new Map(),wind={value:0},verified=new WeakSet();
- let original=null,closed=false,installed=false,suppressed=false,visibleBefore=[],plan=null,index=null,bounds=null,nearB=[],midB=[],stoneB=[],lastX=Infinity,lastZ=Infinity,groundMaterial=null,stats={near:0,mid:0,stones:0,faces:0,draws:0,staticFaces:0,dropped:0},lastReceiver=receiver;
+ let original=null,closed=false,installed=false,suppressed=false,visibleBefore=[],plan=null,index=null,bounds=null,nearB=[],midB=[],stoneB=[],mossB=[],mossPlan=[],relicFaces=0,lastX=Infinity,lastZ=Infinity,groundMaterial=null,stats={near:0,mid:0,stones:0,faces:0,draws:0,staticFaces:0,dropped:0},lastReceiver=receiver;
  const types=new Set([0x8b5e,0x8b60,0x8b5f,0x8b62,0x8dc1,0x8dc4,0x8dc5,0x8dca,0x8dcb,0x8dcc,0x8dcf,0x8dd2,0x8dd3,0x8dd4,0x8dd7]);
  const ownTex=t=>{if(closed){t.dispose();throw Error('Floor canceled');}ownedTextures.add(t);return t;},ownGeo=g=>{if(closed){g.dispose();throw Error('Floor canceled');}ownedGeometry.add(g);return g;},mat=m=>{materials.push(m);return m;};
  const bytes=async n=>{const r=await fetchFn(fp(n),{signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('Optional woodland asset missing: '+n);return new Uint8Array(await r.arrayBuffer());};
@@ -124,7 +124,9 @@ export function createForestFloor(scene,data,{terrain,renderer,fetchFn=globalThi
   for(let i=0;i<PLANT_KINDS.length;i++){fill(nearB[i],sel.near[i].sort((a,b)=>a.id-b.id));fill(midB[i],sel.mid[i].sort((a,b)=>a.id-b.id));}
   for(let i=0;i<3;i++)fill(stoneB[i],stones[i],true);
   const stoneFaces=stoneB.reduce((n,b)=>n+b.m.count*countTris(b.m.geometry),0),nStones=stoneB.reduce((n,b)=>n+b.m.count,0);
-  stats={detail,near:sel.nearN,mid:sel.midN,stones:nStones,nearFaces:sel.nearTriangles,midFaces:sel.midN*8,stoneFaces,staticFaces:stats.staticFaces,faces:stats.staticFaces+sel.faces+stoneFaces,draws:meshes.reduce((n,m)=>n+Number(m.visible),0),dropped:sel.dropped,mossPatches:plan.moss.length,relics:plan.relics.length};
+  const chosen=selectMossCells(mossPlan,x,z,budget),ids=new Set(chosen.cells.map(c=>c.key));
+  for(const b of mossB)b.m.visible=ids.has(b.cell.key);
+  stats={detail,near:sel.nearN,mid:sel.midN,stones:nStones,nearFaces:sel.nearTriangles,midFaces:sel.midN*8,stoneFaces,mossFaces:chosen.faces,mossActive:chosen.count,mossDraws:chosen.cells.length,staticFaces:relicFaces+chosen.faces,faces:relicFaces+chosen.faces+sel.faces+stoneFaces,draws:meshes.reduce((n,m)=>n+Number(m.visible),0),dropped:sel.dropped,mossPatches:plan.moss.length,relics:plan.relics.length};
   return stats;
  }
  function attachReceiver(fn){lastReceiver=fn;if(installed&&fn)for(const m of meshes)fn(m);}
@@ -156,12 +158,12 @@ export function createForestFloor(scene,data,{terrain,renderer,fetchFn=globalThi
  const ready=(async()=>{
   if(!renderer?.capabilities?.isWebGL2)throw Error('Floor requires WebGL2');await terrain.ready;if(terrain.state!=='ready'||closed)throw Error('Original source PBR unavailable');
   original=terrain.ground.material;
-  const [dataPlan,field,duffC,duffS,oldScans,grassC,grassN,bedsC,bedsN,middleC,relicC,stoneC,stoneN,relicBuf,stoneBuf,models]=await Promise.all([
-   json('floor-plan.json'),bytes('floor-field-rgba8.bin'),bytes('duff-color-rgba8.bin'),bytes('duff-surface-rgba8.bin'),loadScans(),tex('grass-color.webp'),tex('grass-normal.webp',false),tex('beds-color.webp'),tex('beds-normal.webp',false),tex('clumps.webp'),tex('relics.webp'),tex('stones-color.webp'),tex('stones-normal.webp',false),bytes('relics.bin'),bytes('stones.bin'),
+  const [dataPlan,field,duffC,duffS,oldScans,grassC,grassN,bedsC,bedsN,middleC,mossC,relicC,stoneC,stoneN,relicBuf,stoneBuf,models]=await Promise.all([
+   json('floor-plan.json'),bytes('floor-field-rgba8.bin'),bytes('duff-color-rgba8.bin'),bytes('duff-surface-rgba8.bin'),loadScans(),tex('grass-color.webp'),tex('grass-normal.webp',false),tex('beds-color.webp'),tex('beds-normal.webp',false),tex('clumps.webp'),tex('moss-mats.webp'),tex('relics.webp'),tex('stones-color.webp'),tex('stones-normal.webp',false),bytes('relics.bin'),bytes('stones.bin'),
    Promise.all(PLANT_KINDS.map(async k=>{const [a,b]=await Promise.all([bytes(k+'-near.bin'),bytes(k+'-mid.bin')]);return [ownGeo(decodeFloorPlant(ab(a))),ownGeo(decodeFloorPlant(ab(b)))];}))
   ]);
   if(closed)throw Error('Floor canceled');
-  if(dataPlan.schema!=='wm-braies-floor-plan-v1'||dataPlan.fieldSize!==FLOOR_FIELD_SIZE||!Array.isArray(dataPlan.plants)||!Array.isArray(dataPlan.moss)||!Array.isArray(dataPlan.relics)||!Array.isArray(dataPlan.stones)||dataPlan.plants.length>15000||dataPlan.moss.length>2000||dataPlan.relics.length>100)throw Error('Invalid woodland plan');
+  if(dataPlan.schema!=='wm-braies-floor-plan-v1'||dataPlan.fieldSize!==FLOOR_FIELD_SIZE||!Array.isArray(dataPlan.plants)||!Array.isArray(dataPlan.moss)||!Array.isArray(dataPlan.relics)||!Array.isArray(dataPlan.stones)||dataPlan.plants.length>15000||dataPlan.moss.length>10000||dataPlan.relics.length>100)throw Error('Invalid woodland plan');
   plan=dataPlan;for(const t of [...plan.plants,...plan.moss,...plan.relics,...plan.stones]){
    const y=data.sampleTerrain(t.x,t.z);if(y===null||!Number.isFinite(t.y)||Math.abs(y-t.y)>.045)throw Error('Floor plan diverges from actual source terrain');
   }
@@ -177,11 +179,18 @@ export function createForestFloor(scene,data,{terrain,renderer,fetchFn=globalThi
    nearB.push(batch('Floor herb near / '+PLANT_KINDS[i],models[i][0],i<2?grassMat:bedsMat,Math.min(n,Math.ceil(budget.nearTriangles/bounds[i].nearTriangles))));
    midB.push(batch('Floor herb middle / '+PLANT_KINDS[i],models[i][1],middleMat,Math.min(n,floorBudget.midInstances)));
   }
-  const mg=ownGeo(mossGeometry(plan.moss,data)),rg=ownGeo(relicGeometry(plan.relics,decodeFloorRelics(ab(relicBuf)),data)),mossMat=surface('Actual CC0 model-projected moss cushions',bedsC,bedsN,true),relicMat=surface('Actual CC0 root/stump/fallen twig scan geometry',relicC);
-  const mossMesh=add(new T.Mesh(mg,mossMat));mossMesh.name='Dry source TIN / clustered real moss cushions';
+  // These two original scan packs use native glTF/top-left atlas UVs.
+  // Preserve their donor flags; TextureLoader's default flipY=true maps
+  // small stone faces to black atlas padding and swaps woody scan tiles.
+  for(const t of [relicC,stoneC,stoneN]){t.flipY=false;t.needsUpdate=true;}
+  mossPlan=mossCells(plan.moss);
+  const rg=ownGeo(relicGeometry(plan.relics,decodeFloorRelics(ab(relicBuf)),data)),mossMat=surface('Actual CC0 Moss01 coalesced relief mats',mossC,null,true),relicMat=surface('Actual CC0 root/stump/fallen twig scan geometry',relicC);
+  // Static conformed source TIN tiles; nearest tiles only, no frame-loop
+  // geometry rebuild, no per-patch material or matrix copy. Keeps the same
+  // former fixed18k moss budget, populated with actual nearby mats.
+  for(const cell of mossPlan){const g=ownGeo(mossGeometry(cell.rows,data)),m=add(new T.Mesh(g,mossMat));m.name='Dry source TIN / clustered real moss cushions '+cell.key;m.visible=false;mossB.push({cell,m});}
   const relicMesh=add(new T.Mesh(rg,relicMat));relicMesh.name='Dry source TIN / seated woody debris and roots';
-  if(countTris(mg)>floorBudget.mossTriangles||countTris(rg)>floorBudget.relicTriangles)throw Error('Static woodland floor budget exceeded');
-  stats.staticFaces=countTris(mg)+countTris(rg);
+  if(countTris(rg)>floorBudget.relicTriangles)throw Error('Static woodland debris budget exceeded');relicFaces=countTris(rg);stats.staticFaces=relicFaces;
   const stones=decodeFloorStones(ab(stoneBuf));stones.slice(0,3).forEach(g=>g.dispose());const stoneMat=surface('Actual CC0 mossy stone scans',stoneC,stoneN);
   for(let i=0;i<3;i++){const g=ownGeo(stones[3+i]);let r=0;for(let j=0;j<g.attributes.position.count;j++)r=Math.max(r,Math.hypot(g.attributes.position.getX(j),g.attributes.position.getZ(j)));if(!(r>0))throw Error('Invalid stone source radius');g.userData.floorRadius=r;stoneB.push(batch('Floor small mossy stones LOD '+i,g,stoneMat,floorBudget.stoneInstances));}
   // Commit only after every actual required source asset/geometry is ready.

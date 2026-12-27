@@ -2,7 +2,7 @@
 // survey. These organic patches/understory roots are authored proxies, NOT
 // a species census or a reconstruction of the 2006 ortho's ground colour.
 export const FLOOR_FIELD_SIZE=384;
-export const floorBudget=Object.freeze({nearRadius:12.5,midRadius:54,updateStep:2.25,nearTriangles:42000,midInstances:2600,mossTriangles:18000,relicTriangles:15500,stoneRadius:17,stoneInstances:36});
+export const floorBudget=Object.freeze({nearRadius:12.5,midRadius:46,updateStep:2.25,nearTriangles:42000,midInstances:2600,mossTriangles:18000,mossCell:25,mossRadius:32,mossDraws:9,relicTriangles:15500,stoneRadius:17,stoneInstances:36});
 const clamp=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t;
 export const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
 export function hash(x,z,s=0){let n=(Math.imul(x|0,0x1f123bb5)^Math.imul(z|0,0x5f356495)^Math.imul(s|0,0x2c9277b5))>>>0;n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return ((n^(n>>>16))>>>0)/4294967296;}
@@ -60,31 +60,68 @@ export function makeHabitatField(data,context,size=FLOOR_FIELD_SIZE){
 export const PLANT_KINDS=['grass0','grass1','fern0','fern1','weed0','weed1','moss-bed'];
 export function planUnderstory(data,ctx,bounds,ray){
  const E=data.survey.nativeExtent,plants=[],moss=[],relics=[];
- const step=.85;
+ // True botanical patch succession: irregular fertile colony nuclei and
+ // neighboring independent actual source plant roots, not a sparse grid of
+ // identical single tufts. Preserve individual physical fern/grass sizes.
+ const step=1.72,occupied=new Map(),occCell=.45,key=(x,z)=>Math.floor(x/occCell)+':'+Math.floor(z/occCell);
+ function freeRoot(x,z){const ix=Math.floor(x/occCell),iz=Math.floor(z/occCell);for(let j=iz-1;j<=iz+1;j++)for(let i=ix-1;i<=ix+1;i++)for(const p of occupied.get(i+':'+j)??[])if(Math.hypot(p[0]-x,p[1]-z)<.165)return false;return true;}
  for(let j=Math.floor(-E/step);j<E/step;j++)for(let i=Math.floor(-E/step);i<E/step;i++){
-  const r=n=>hash(i,j,901+n),x=(i+.14+.72*r(1))*step,z=(j+.14+.72*r(2))*step;
-  if(x*x+z*z>2*E*E||!ctx.clear(x,z,.25,{tree:false}))continue;
-  const h=ctx.habitat(x,z),p=h.plant;
-  // Clustered patch vacancies; between colonies preserve real organic soil.
-  if(r(3)>.80*p)continue;
-  const isFern=h.wet>.54&&h.patch>.38&&r(4)<.20+.12*h.patch,bed=!isFern&&h.moss>.29&&r(5)<.28,leaf=!isFern&&!bed&&r(6)<.27;
-  const k=isFern?2+Math.floor(2*r(7)):bed?6:leaf?4+Math.floor(2*r(7)):Math.floor(2*r(7)),b=bounds[k];
-  let height=isFern?.34+.38*r(8):bed?.21+.18*r(8):leaf?.16+.24*r(8):.13+.23*r(8);
-  const sy=height/b.height,maxRadius=isFern?.65:bed?.52:leaf?.45:.21,sx=Math.min(maxRadius/b.radius,sy*(.87+.28*r(9))),radius=b.radius*sx+.075,plane=ctx.plane(x,z,radius);
-  if(!plane||plane.error>.052||plane.slope>((isFern||leaf) ? .56 : bed ? .70 : .80)||!ctx.clear(x,z,radius))continue;
-  const y=ray(x,z);if(y===null)continue;
-  plants.push({k,x,z,y:y-.018,sx,sy,a:r(10)*Math.PI*2,tint:.87+.23*r(11),normal:plane.normal,radius,fit:plane.error});
+  const r=n=>hash(i,j,901+n),cx=(i+.12+.76*r(1))*step,cz=(j+.12+.76*r(2))*step;
+  if(!ctx.clear(cx,cz,.19,{tree:false}))continue;
+  const center=ctx.habitat(cx,cz),chance=.74*Math.pow(center.plant,.61);
+  if(r(3)>chance||(center.patch<.07&&r(4)>.34))continue;
+  const count=3+Math.floor(3*r(5)),angle=r(6)*Math.PI*2;
+  for(let u=0;u<count;u++){
+   const v=n=>r(29+u*27+n),a=angle+u*2.399963229+(v(1)-.5)*.56,d=u?(.24+.48*v(2)):0,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;
+   if(!ctx.clear(x,z,.12,{tree:false})||!freeRoot(x,z))continue;
+   const h=ctx.habitat(x,z);if(h.plant<.065||h.rock>.70)continue;
+   const f=h.wet>.52&&h.patch>.19&&v(3)<(u===0?.32:.17),bed=!f&&h.moss>.31&&v(4)<(u===0?.44:.12),leaf=!f&&!bed&&v(5)<(u===0?.48:.25);
+   const k=f?2+Math.floor(2*v(6)):bed?6:leaf?4+Math.floor(2*v(6)):Math.floor(2*v(6)),b=bounds[k];
+   const height=f?.40+.38*v(7):bed?.25+.23*v(7):leaf?.22+.25*v(7):.18+.27*v(7);
+   const sy=height/b.height,maxRadius=f?.68:bed?.64:leaf?.52:.245,sx=Math.min(maxRadius/b.radius,sy*(.89+.25*v(8))),radius=b.radius*sx+.075,plane=ctx.plane(x,z,radius);
+   if(!plane||plane.error>.052||plane.slope>((f||leaf) ? .57 : bed ? .71 : .81)||!ctx.clear(x,z,radius))continue;
+   const y=ray(x,z);if(y===null)continue;
+   plants.push({k,x,z,y:y-.018,sx,sy,a:v(9)*Math.PI*2,tint:.91+.18*v(10),normal:plane.normal,radius,fit:plane.error});
+   const K=key(x,z);if(!occupied.has(K))occupied.set(K,[]);occupied.get(K).push([x,z]);
+  }
  }
  // Low actual moss scan cushions, organic wet pockets not a uniform lawn.
- const ms=1.16;
+ const ms=1.16,matBins=new Map(),matCell=1.5;
  for(let j=Math.floor(-E/ms);j<E/ms;j++)for(let i=Math.floor(-E/ms);i<E/ms;i++){
-  const r=n=>hash(i,j,3312+n),x=(i+.09+.82*r(1))*ms,z=(j+.09+.82*r(2))*ms;
-  if(!ctx.clear(x,z,.23,{tree:false}))continue;
-  const h=ctx.habitat(x,z),chance=.86*smooth(.13,.55,h.moss)*(.62+.38*h.patch);
+  const r=n=>hash(i,j,3312+n),x=(i+.07+.86*r(1))*ms,z=(j+.07+.86*r(2))*ms;
+  if(!ctx.clear(x,z,.25,{tree:false}))continue;
+  const h=ctx.habitat(x,z),chance=.92*smooth(.17,.52,h.moss)*(.54+.46*h.patch);
   if(r(3)>chance||h.slope>1.12)continue;
-  const radius=.14+.30*r(4),stretch=.74+.49*r(5);if(!ctx.clear(x,z,radius*Math.max(1,stretch)+.06,{tree:true}))continue;
+  // Actual source motif is a 1.2m colony with original .24m Moss01 stamps;
+  // this scale range preserves the source plant physical dimensions.
+  const radius=.43+.31*r(4),stretch=.84+.31*r(5),extent=radius*Math.max(1,stretch)+.06;
+  if(!ctx.clear(x,z,extent,{tree:false})||!ctx.stems(x,z,t=>Math.hypot(t.x-x,t.z-z)>t.collisionRadius*.53))continue;
+  const fit=ctx.plane(x,z,extent);if(!fit||fit.error>.052)continue;
+  const ix=Math.floor(x/matCell),iz=Math.floor(z/matCell);let clear=true;
+  for(let J=iz-1;J<=iz+1;J++)for(let I=ix-1;I<=ix+1;I++)for(const old of matBins.get(I+':'+J)??[])if(Math.hypot(old.x-x,old.z-z)<.79*(old.extent+extent))clear=false;
+  if(!clear)continue;
   const y=ray(x,z);if(y===null)continue;
-  moss.push({x,z,y,radius,stretch,a:r(6)*6.2831853,h:.018+.045*r(7),key:r(8)});
+  const row={x,z,y,radius,stretch,a:r(6)*6.2831853,h:.029+.049*r(7),key:r(8),variant:Math.floor(r(9)*4),extent};
+  moss.push(row);const K=ix+':'+iz;if(!matBins.has(K))matBins.set(K,[]);matBins.get(K).push(row);
+ }
+ // Small interstitial Moss01 colonies only in naturally wetter, already
+ // fertile habitat. Physically smaller source mats occupy exposed gaps
+ // between large colonies; preserve dry mineral ground, lake/path and
+ // trunk reserves, with the same active geometry cap.
+ const fineStep=.68;
+ for(let j=Math.floor(-E/fineStep);j<E/fineStep;j++)for(let i=Math.floor(-E/fineStep);i<E/fineStep;i++){
+  const r=n=>hash(i,j,7332+n),x=(i+.10+.80*r(1))*fineStep,z=(j+.10+.80*r(2))*fineStep;
+  if(!ctx.clear(x,z,.25,{tree:false}))continue;
+  const h=ctx.habitat(x,z);if(h.moss<.29||h.slope>.94||r(3)>.71*smooth(.30,.65,h.moss)*(.68+.32*h.patch))continue;
+  const radius=.255+.175*r(4),stretch=.86+.26*r(5),extent=radius*Math.max(1,stretch)+.05;
+  if(!ctx.clear(x,z,extent,{tree:false})||!ctx.stems(x,z,t=>Math.hypot(t.x-x,t.z-z)>t.collisionRadius*.63))continue;
+  const fit=ctx.plane(x,z,extent);if(!fit||fit.error>.038)continue;
+  const ix=Math.floor(x/matCell),iz=Math.floor(z/matCell);let clear=true;
+  for(let J=iz-1;J<=iz+1;J++)for(let I=ix-1;I<=ix+1;I++)for(const old of matBins.get(I+':'+J)??[])if(Math.hypot(old.x-x,old.z-z)<.84*(old.extent+extent))clear=false;
+  if(!clear)continue;
+  const y=ray(x,z);if(y===null)continue;
+  const row={x,z,y,radius,stretch,a:r(6)*6.2831853,h:.018+.028*r(7),key:r(8),variant:Math.floor(r(9)*4),extent};
+  moss.push(row);const K=ix+':'+iz;if(!matBins.has(K))matBins.set(K,[]);matBins.get(K).push(row);
  }
  // Actual six licensed relief scans: roots near real proxy stems, occasional
  // stumps in broken open ground, fallen twig clusters. Quiet, not repeated props.
@@ -142,4 +179,14 @@ export function selectFloorRows(plan,x,z,faces,budget=floorBudget,index=null){
 export function selectStones(plan,x,z,budget=floorBudget){
  const rows=plan.stones.map((a,i)=>({a,i,d2:(a.x-x)**2+(a.z-z)**2})).filter(t=>t.d2<=budget.stoneRadius**2).sort((a,b)=>a.d2-b.d2||a.i-b.i).slice(0,budget.stoneInstances),out=[[],[],[]];
  for(const {a}of rows)out[a.k].push(a);return out;
+}
+
+export function mossCells(rows,step=floorBudget.mossCell){
+ const bins=new Map();for(const r of rows){const i=Math.floor(r.x/step),j=Math.floor(r.z/step),k=i+':'+j;if(!bins.has(k))bins.set(k,{key:k,i,j,loX:Infinity,loZ:Infinity,hiX:-Infinity,hiZ:-Infinity,rows:[]});const b=bins.get(k);b.rows.push(r);const e=r.extent??r.radius*Math.max(1,r.stretch)+.06;b.loX=Math.min(b.loX,r.x-e);b.hiX=Math.max(b.hiX,r.x+e);b.loZ=Math.min(b.loZ,r.z-e);b.hiZ=Math.max(b.hiZ,r.z+e);}
+ return [...bins.values()];
+}
+export function selectMossCells(cells,x,z,budget=floorBudget){
+ const all=cells.map(c=>({c,d:Math.hypot(Math.max(c.loX-x,0,x-c.hiX),Math.max(c.loZ-z,0,z-c.hiZ))})).filter(v=>v.d<budget.mossRadius).sort((a,b)=>a.d-b.d||a.c.key.localeCompare(b.c.key));
+ const chosen=[];let faces=0;for(const {c}of all){const n=c.rows.length*12;if(faces+n>budget.mossTriangles||chosen.length>=budget.mossDraws)continue;faces+=n;chosen.push(c);}
+ return {cells:chosen,faces,count:faces/12};
 }

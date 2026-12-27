@@ -5,9 +5,10 @@
   "placementsSHA256": "400eb05bf8b3c1cdadcd52b87d4ef4617c4e19480a488a40a7a063f2e93365f7",
   "models": {
     "fir-near-relief": {
-      "faces": 9654,
+      "faces": 15130,
       "file": "fir-near.brc",
-      "baselineAnchorTop": 1.0
+      "baselineAnchorTop": 1.0,
+      "representation": "original actual physical source twig islands; no projected bough plates"
     },
     "fir-mid-full": {
       "faces": 268,
@@ -23,8 +24,8 @@
   },
   "files": {
     "fir-near.brc": {
-      "sha256": "ab61f27c571c465b1f51f401bc60721de545b603f0cf2fb57981f3fd8b4549ed",
-      "bytes": 433198
+      "bytes": 894469,
+      "sha256": "eda74b124404393a72674ea3a354b1a5e615da7c4ca0ad1d1c0137f99c463834"
     },
     "fir-near-fallback.brc": {
       "sha256": "2ffec1f3451aa56ede4b82ebb11f158a4a225e2a31b08d520c87f09ab1566569",
@@ -49,6 +50,10 @@
     "far-source-geometry.json": {
       "sha256": "625f64e293a3741b493234a33bd55c24d31b97af620c3fb053c776867957c6dc",
       "bytes": 13047
+    },
+    "fir-near-physical.webp": {
+      "bytes": 180148,
+      "sha256": "1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2"
     }
   },
   "sourceLicense": "Poly Haven Fir Tree 01 by Rico Cilliers / Rob Tuytel, CC0 1.0; existing exact source. Pine existing verified CC0 provenance. No external downloads.",
@@ -85,7 +90,7 @@
       "median": 2.4767679289098075
     }
   },
-  "note": "Optional nearest-only G5 actual depth relief; G12 rejected. Base authentic near/mid independent. No native or hardware performance conclusion.",
+  "note": "R2 physical source trial: one coherent actual twig tree, no optional whole-bough mid sheets, distance-only second close pine reservation; source root, base fallback and far unchanged. Native release HOLD.",
   "sourceToolchain": {
     "python": "3.13.5",
     "numpy": "2.2.4",
@@ -96,5 +101,49 @@
     "rasterSHA256": "84b151f50229a8ab70092b132665654170cd3cb3be4734ca27fef3c98ab02e8b",
     "grid": 5,
     "flags": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0"
+  },
+  "physicalSourceTrial": {
+    "baseR2Commit": "184ba8e8be5e3c34aaff280a4d99e7d4f3647786",
+    "baseR2Tree": "dbc2832e019e4b72a38cd77cb59ab3a3ea239a84",
+    "originalSource": {
+      "mature-fir/tree.bin": "317cfc84ec9496d18899387edecdbd5b6575ac15e72d0a3d6d3756cdfad29f27",
+      "mature-fir/twigs.webp": "1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2",
+      "mature-bough/near.bin": "5e480a3035ba63820bda1110b8d3690a7f1bcb5a78aa56c3768ab98837a494c1",
+      "montane-stand/fir-near.bin": "6d2bdc584b94fab62063dc153dd3d18f4ff100d328bbdd8dd40f52694b7a0099"
+    },
+    "sourceWoodFacesMatched": 4316,
+    "newPhysicalLeaves": 8814,
+    "sourceUVIslands": 2335,
+    "wholeAdditionalSourceBranches": 23,
+    "originalSolidFaces": 6316,
+    "sourceAlphaOrthographic40Views": {
+      "old": {
+        "medianIoU": 0.5832335859123876,
+        "medianSourceRecall": 0.5834482891870766,
+        "medianRawArea": 0.24917426705360413
+      },
+      "R2G5": {
+        "medianIoU": 0.728567263028184,
+        "medianSourceRecall": 0.8427627951044543,
+        "medianRawArea": 0.5564745344975547
+      },
+      "physical": {
+        "medianIoU": 0.820282841905636,
+        "medianSourceRecall": 0.8207837046170211,
+        "medianRawArea": 0.5174947381019592
+      },
+      "physicalVsG5RawMedianRatio": 0.9693809467067335,
+      "physicalVsG5RawWorstRatio": 1.039274443165834
+    },
+    "optionalFullMidEnabled": false,
+    "closestPineReserve": {
+      "max": 2,
+      "enterM": 8,
+      "exitM": 10,
+      "onlyWhenPhysicalNearAvailable": true
+    },
+    "sourceLicense": "Poly Haven Fir Tree 01 B, Rico Cilliers / Rob Tuytel, CC0-1.0; exact original source and twig texture",
+    "sourcePhoto": "fir-near-physical.webp",
+    "R2PreviousG5SHA256": "ab61f27c571c465b1f51f401bc60721de545b603f0cf2fb57981f3fd8b4549ed"
   }
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
 import * as T from '../vendor/three.module.min.js';
 import {loadTerrainData,findSpawn} from '../terrain-data.mjs';
+import {planPilotWitnesses} from '../qa-poses.mjs';
 import {createCanopy,decodeCanopyMesh,decodeFarSource,validateCanopyRows,canopyBudget} from '../canopy.mjs';
 const root=new URL('../media/canopy/',import.meta.url),read=n=>readFile(new URL(n,root)),json=async n=>JSON.parse(await read(n));
 const ab=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),sha=b=>createHash('sha256').update(b).digest('hex');
@@ -44,10 +45,10 @@ test('actual source root meshes intersect identical rendered TIN at every near a
  console.log('ROOT_ALIGNMENT',JSON.stringify({checkedRootModels:checked,stemCount:rows.length,minCrossingTriangles:minCrossings,minimumGroundPenetrationM:minBottomDepth,maxTrunkRootEnvelopeM:maxRootDistance,largestCenterYErrorM:largestYError,maxTINslope:maxSlope}));
 });
 test('bounded actual geometry/draw allocation, stable collisions and fake-load source matrix checks',async()=>{
- const scene=new T.Scene(),canopy=createCanopy(scene,terrain,{fetchFn,loadTexture});assert.equal(await canopy.ready,true,canopy.error);assert.equal(canopy.status,'ready');
+ const scene=new T.Scene(),req=[],canopy=createCanopy(scene,terrain,{fetchFn:async u=>{req.push(u.pathname);return fetchFn(u);},loadTexture:async u=>{req.push(u.pathname);return loadTexture(u);}});assert.equal(await canopy.ready,true,canopy.error);assert(req.some(u=>u.endsWith('/fir-near-physical.webp')));assert(!req.some(u=>u.endsWith('/fir-mid-full.brc')||u.endsWith('/fir-mid-full.webp')||u.endsWith('/fir-near-relief.webp')));assert.equal(canopy.status,'ready');
  const rows=canopy.collisionBounds,world=new T.Vector3(),matrix=new T.Matrix4(),seen=new Map(),max={faces:0,nearFaces:0,midFaces:0,nearTrees:0,draws:0,shadowDraws:0,reliefNearTrees:0,fullMidTrees:0};let views=0;
  for(let z=-90;z<=90;z+=10)for(let x=-90;x<=90;x+=10){if(!terrain.walkable(x,z))continue;canopy.update(x,z,true);const st=canopy.stats;
-  assert.equal(st.nearTrees+st.midTrees+st.farTrees,rows.length);assert(st.nearTrees<=canopyBudget.maxNearTrees&&st.nearFaces<=canopyBudget.nearFaces&&st.midFaces<=canopyBudget.midFaces&&st.draws<=canopyBudget.maxDraws&&st.shadowDraws<=canopyBudget.maxShadowDraws);assert(st.reliefNearTrees<=1&&st.fullMidTrees<=4&&st.nearestFarDistanceM>=20);
+  assert.equal(st.nearTrees+st.midTrees+st.farTrees,rows.length);assert(st.nearTrees<=canopyBudget.maxNearTrees&&st.nearFaces<=canopyBudget.nearFaces&&st.midFaces<=canopyBudget.midFaces&&st.draws<=canopyBudget.maxDraws&&st.shadowDraws<=canopyBudget.maxShadowDraws);assert(st.reliefNearTrees<=1&&st.fullMidTrees===0&&st.nearestFarDistanceM>=20&&st.faces<=128004);
   let actualFaces=0;seen.clear();for(const b of canopy.batches.values())for(let i=0;i<b.count;i++){
    actualFaces+=(b.geometry.index?.count??b.geometry.attributes.position.count)/3;b.getMatrixAt(i,matrix);world.setFromMatrixPosition(matrix);
    // Float32 instance matrix tolerance, exact shared input double center height.
@@ -81,7 +82,7 @@ test('source relief preserves actual woody/root positions, winding and UV byte r
   for(let j=0;j<a.ix.length;j+=3)if(keep[a.ix[j]]){assert(keep[a.ix[j+1]]&&keep[a.ix[j+2]]);indices.push(ids.get(a.ix[j]),ids.get(a.ix[j+1]),ids.get(a.ix[j+2]));}
   assert.equal(indices.length/3,solidFaces);assert.deepEqual(b.ix.slice(0,indices.length),indices);
  }
- assert.equal(meta.models['fir-near-relief'].faces,9654);assert.equal(meta.models['fir-mid-full'].faces,268);
+ assert.equal(meta.models['fir-near-relief'].faces,15130);assert.equal(meta.models['fir-mid-full'].faces,268);assert.equal(meta.physicalSourceTrial.newPhysicalLeaves,8814);assert.equal(meta.physicalSourceTrial.originalSolidFaces,6316);assert.equal(meta.physicalSourceTrial.sourceUVIslands,2335);assert.equal(meta.physicalSourceTrial.optionalFullMidEnabled,false);assert.equal(sha(await read('fir-near-physical.webp')),'1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2');
 });
 test('continuous-player clearance: exact source-cell radius inflation reserves every tree within 20m as source 3D',()=>{
  const {rows}=validateCanopyRows(placements,terrain,manifest),r=canopyBudget.farMinM+Math.SQRT2*1.25+1e-5;let max=0,nmax=0;
@@ -90,4 +91,20 @@ test('continuous-player clearance: exact source-cell radius inflation reserves e
  for(let i=0;i<terrain.dtm.length;i++){const p=terrain.nativePosition(i);let faces=0,n=0;for(const a of rows){if((a.x-p.x)**2+(a.z-p.z)**2<=r*r){faces+=manifest.models[a.kind+'-mid'].faces;n++;}}max=Math.max(max,faces);nmax=Math.max(nmax,n);}
  const premiumExtra=canopyBudget.maxFullMidTrees*(268-manifest.models['fir-mid'].faces);assert(max+premiumExtra<canopyBudget.midFaces);
  console.log('CONTINUOUS_FAR_SAFETY',JSON.stringify({nativeCenters:terrain.dtm.length,clearance:canopyBudget.farMinM,maxTreeCount:nmax,maxBaseMidFaces:max,optionalExtra:premiumExtra,midBudget:canopyBudget.midFaces}));
+});
+
+test('physical twig and two nearest existing pine reservations at exact R2 source witness, no angle-selected LOD',async()=>{
+ const scene=new T.Scene(),c=createCanopy(scene,terrain,{fetchFn,loadTexture,shadow:false});assert.equal(await c.ready,true,c.error);
+ const spawn=findSpawn(terrain,c.blocked);c.update(spawn.x,spawn.z);const plan=planPilotWitnesses(terrain,c.blocked,c.collisionBounds,spawn);
+ for(const p of [...plan.views,...[249,293,311].map(deg=>({...plan.views[0],yaw:deg*Math.PI/180})),plan.canopyWitness])c.update(p.x,p.z,true);
+ const t=c.stats,identify=b=>Array.from({length:b.count},(_,i)=>{const a=b.instanceMatrix.array.slice(i*16,i*16+16);return c.collisionBounds.find(r=>Math.hypot(r.x-a[12],r.z-a[14])<.001).id;});
+ assert.equal(t.reliefTreeId,365);assert.equal(t.nearFaces,68558);assert.equal(t.draws,7);assert.equal(t.fullMidTrees,0);assert(t.faces<=128004&&t.nearestFarDistanceM>=20);
+ assert.deepEqual(identify(c.batches.get('pine-near')).sort((a,b)=>a-b),[175,579]);assert.deepEqual(identify(c.batches.get('fir-near-relief')),[365]);
+ assert(!c.batches.has('fir-mid-full'));assert.equal(c.blocked(spawn.x,spawn.z,.48),false);
+ // Same position/head-turn cannot change selection; force after hysteresis
+ // reached fixed point, then sub-step should keep exact same source matrices.
+ const before=JSON.stringify([...c.batches].map(([k,b])=>[k,b.count,Array.from(b.instanceMatrix.array.slice(0,b.count*16))]));
+ c.update(spawn.x,spawn.z,true);c.update(spawn.x+.01,spawn.z+.01);
+ assert.equal(JSON.stringify([...c.batches].map(([k,b])=>[k,b.count,Array.from(b.instanceMatrix.array.slice(0,b.count*16))])),before);
+ c.dispose();
 });

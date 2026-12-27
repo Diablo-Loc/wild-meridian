@@ -20,17 +20,20 @@ jobs:
           test "$GITHUB_REF" = refs/heads/experiment/braies-integrated-visual-preview
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 4
+          fetch-depth: 5
           persist-credentials: false
       - name: Exact direct preview parent and unchanged normal game
         run: |
           set -euo pipefail
+          R2=184ba8e8be5e3c34aaff280a4d99e7d4f3647786
           R1=b25789fe846b67e1a0a6720a60cdc5f5d2e47d22
           B=cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b
           V=e1f31f12037ca42a489fc527bb3f945f58ed6a95
           P="$RUNNER_TEMP/braies-integrated-proof"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git show -s --format=%P HEAD)" = "$R1"
+          test "$(git show -s --format=%P HEAD)" = "$R2"
+          test "$(git rev-parse "$R2^{tree}")" = dbc2832e019e4b72a38cd77cb59ab3a3ea239a84
+          test "$(git show -s --format=%P "$R2")" = "$R1"
           test "$(git rev-parse "$R1^{tree}")" = 3400339b931b4029b5a66c0850dd9d7d94bad529
           test "$(git show -s --format=%P "$R1")" = "$B"
           test "$(git rev-parse "$B^{tree}")" = 421822219ca2960d69febb7bf75c09bbab897f21
@@ -45,16 +48,46 @@ jobs:
               *) echo "Unexpected scope: $f" >&2; exit 1 ;;
             esac
           done < "$P/changed-files.txt"
-          git diff --name-only "$R1" HEAD | tee "$P/repair-files.txt"
-          test "$(wc -l < "$P/repair-files.txt")" -eq 6
-          while IFS= read -r f; do
-            case "$f" in
-              .github/workflows/braies-integrated-visual-preview.yml|experiments/braies-integrated-visual-preview/forest-floor.mjs|experiments/braies-integrated-visual-preview/tests/forest-floor.test.mjs|experiments/braies-integrated-visual-preview/INTEGRATED-ASSETS.json|experiments/braies-integrated-visual-preview/INTEGRATED-MANIFEST.sha256|experiments/braies-integrated-visual-preview/STAGING-CONTRACT.json) ;;
-              *) echo "Unexpected repair path: $f" >&2; exit 1 ;;
-            esac
-          done < "$P/repair-files.txt"
+          git diff --name-only "$R2" HEAD | tee "$P/r3-changed-files.txt"
+          cat > "$P/r3-expected-files.txt" <<'EXACT_R3_PATHS'
+          .github/workflows/braies-integrated-visual-preview.yml
+          experiments/braies-integrated-visual-preview/.gitignore
+          experiments/braies-integrated-visual-preview/CREDITS.md
+          experiments/braies-integrated-visual-preview/INTEGRATED-ASSETS.json
+          experiments/braies-integrated-visual-preview/INTEGRATED-MANIFEST.sha256
+          experiments/braies-integrated-visual-preview/R3-RESEARCH-NOTES.md
+          experiments/braies-integrated-visual-preview/STAGING-CONTRACT.json
+          experiments/braies-integrated-visual-preview/canopy.mjs
+          experiments/braies-integrated-visual-preview/forest-floor-data.mjs
+          experiments/braies-integrated-visual-preview/forest-floor-geometry.mjs
+          experiments/braies-integrated-visual-preview/forest-floor.mjs
+          experiments/braies-integrated-visual-preview/media/canopy/fir-near-physical.webp
+          experiments/braies-integrated-visual-preview/media/canopy/fir-near.brc
+          experiments/braies-integrated-visual-preview/media/canopy/relief-manifest.json
+          experiments/braies-integrated-visual-preview/media/forest-floor/moss-mats.webp
+          experiments/braies-integrated-visual-preview/media/forest-floor/provenance.json
+          experiments/braies-integrated-visual-preview/outer-forest.mjs
+          experiments/braies-integrated-visual-preview/pilot.mjs
+          experiments/braies-integrated-visual-preview/tests/canopy-source.test.mjs
+          experiments/braies-integrated-visual-preview/tests/forest-floor.test.mjs
+          experiments/braies-integrated-visual-preview/tests/outer-forest.test.mjs
+          experiments/braies-integrated-visual-preview/tests/water-coverage-qa.test.mjs
+          experiments/braies-integrated-visual-preview/tools/bake-moss-mats.py
+          experiments/braies-integrated-visual-preview/tools/bake-physical-twigs.py
+          experiments/braies-integrated-visual-preview/tools/floor-native-witness.mjs
+          experiments/braies-integrated-visual-preview/tools/integrated-native-qa.mjs
+          experiments/braies-integrated-visual-preview/tools/materialize-physical-twigs.py
+          experiments/braies-integrated-visual-preview/tools/physical-twig-expected.json
+          experiments/braies-integrated-visual-preview/tools/prepare-forest-floor.mjs
+          experiments/braies-integrated-visual-preview/tools/prepare-outer-forest.py
+          experiments/braies-integrated-visual-preview/tools/r2-minimal-floor.mjs
+          experiments/braies-integrated-visual-preview/tools/r3-minimal-and-cost-native-qa.mjs
+          experiments/braies-integrated-visual-preview/tools/water-coverage-qa.mjs
+          EXACT_R3_PATHS
+          diff -u "$P/r3-expected-files.txt" "$P/r3-changed-files.txt"
           git worktree add --detach "$RUNNER_TEMP/braies-base" "$B"
-          printf 'parent=%s\nhistoricalBase=%s\ntree=%s\ndist=%s\n' "$R1" "$B" "$(git rev-parse HEAD^{tree})" "$(git rev-parse HEAD:dist)" >> "$P/identity.txt"
+          git worktree add --detach "$RUNNER_TEMP/braies-r2" "$R2"
+          printf 'parent=%s\npriorRepair=%s\nhistoricalBase=%s\ntree=%s\ndist=%s\n' "$R2" "$R1" "$B" "$(git rev-parse HEAD^{tree})" "$(git rev-parse HEAD:dist)" >> "$P/identity.txt"
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'
@@ -73,6 +106,27 @@ jobs:
             2>&1 | tee "$P/base-regenerate.log"
           node tools/materialize-preview.mjs verify | tee "$P/base-exact.json"
           npm test 2>&1 | tee "$P/base-cpu-http.log"
+      - name: Materialize, verify and test immutable exact integrated R2 baseline
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/braies-integrated-proof"
+          B="$RUNNER_TEMP/braies-base/experiments/braies-surveyed-walking"
+          I="$RUNNER_TEMP/braies-r2/experiments/braies-integrated-visual-preview"
+          cd "$I"
+          node tools/seed-integrated-preview.mjs "$B" "$GITHUB_WORKSPACE" | tee "$P/r2-seed.json"
+          docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
+            --volume "$I:/pilot:rw" --workdir /pilot \
+            --env OPENBLAS_NUM_THREADS=1 --env OMP_NUM_THREADS=1 --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONHASHSEED=0 \
+            braies-base-asset-tools:exact sh -ec 'python3 tools/prepare-outer-survey.py && python3 tools/prepare-integrated-duff.py' 2>&1 | tee "$P/r2-python-regenerate.log"
+          node tools/prepare-forest-floor.mjs 2>&1 | tee "$P/r2-floor-regenerate.log"
+          node tools/verify-integrated-files.mjs | tee "$P/r2-exact.json"
+          sha256sum -c INTEGRATED-MANIFEST.sha256 > "$P/r2-manifest-check.log"
+          npm test 2>&1 | tee "$P/r2-cpu-http.log"
+          git -C "$RUNNER_TEMP/braies-r2" diff --exit-code
+          test -z "$(git -C "$RUNNER_TEMP/braies-r2" status --porcelain)"
+          cp -a "$I" "$RUNNER_TEMP/braies-r2-minimal"
+          cp "$GITHUB_WORKSPACE/experiments/braies-integrated-visual-preview/tools/r2-minimal-floor.mjs" "$RUNNER_TEMP/braies-r2-minimal/forest-floor.mjs"
+          printf '%s  %s\n' 9e42358c271a2aa781c99ac0b68b7fa7776c3cbd621def5360f094654509faf6 "$RUNNER_TEMP/braies-r2-minimal/forest-floor.mjs" | sha256sum -c
       - name: Seed exact integrated public sources from old base and pinned V67 donors
         working-directory: experiments/braies-integrated-visual-preview
         run: |
@@ -86,7 +140,7 @@ jobs:
           docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
             --volume "$I:/pilot:rw" --workdir /pilot \
             --env OPENBLAS_NUM_THREADS=1 --env OMP_NUM_THREADS=1 --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONHASHSEED=0 \
-            braies-base-asset-tools:exact sh -ec 'python3 tools/prepare-outer-survey.py && python3 tools/prepare-integrated-duff.py' 2>&1 | tee "$P/integrated-python-regenerate.log"
+            braies-base-asset-tools:exact sh -ec 'python3 tools/prepare-outer-survey.py && python3 tools/prepare-integrated-duff.py && python3 tools/prepare-outer-forest.py' 2>&1 | tee "$P/integrated-python-regenerate.log"
           cd "$I"
           node tools/prepare-forest-floor.mjs 2>&1 | tee "$P/integrated-floor-regenerate.log"
       - name: All exact integrated files and unchanged source
@@ -110,7 +164,7 @@ jobs:
           "$RUNNER_TEMP/braies-pw/node_modules/.bin/playwright" install --with-deps firefox 2>&1 | tee "$RUNNER_TEMP/braies-integrated-proof/firefox-install.log"
           command -v xvfb-run
       - name: Actual integrated native cap16/32, matched visual/controls and optional failure
-        timeout-minutes: 28
+        timeout-minutes: 34
         working-directory: experiments/braies-integrated-visual-preview
         run: |
           set -euo pipefail
@@ -118,10 +172,21 @@ jobs:
           export WM_PILOT_CAPS=16,32
           export WM_PILOT_INTEGRATED_EXTRAS=1
           export WM_PILOT_QA_OUT="$RUNNER_TEMP/braies-integrated-proof/native"
+          export WM_PILOT_R3_COMPARE_OUT="$RUNNER_TEMP/braies-integrated-proof/minimal-and-cost"
+          export WM_PILOT_R2_BASE="$RUNNER_TEMP/braies-r2/experiments/braies-integrated-visual-preview"
+          export WM_PILOT_R2_MINIMAL="$RUNNER_TEMP/braies-r2-minimal"
           export LIBGL_ALWAYS_SOFTWARE=1
-          bash tools/run-integrated-native-xvfb.sh 2>&1 | tee "$RUNNER_TEMP/braies-integrated-proof/native.log"
+          # Preserve independent actual evidence even if another gate fails;
+          # both exit codes and both exact result receipts are required to pass.
+          main=0
+          bash tools/run-integrated-native-xvfb.sh 2>&1 | tee "$RUNNER_TEMP/braies-integrated-proof/native.log" || main=$?
+          minimal=0
+          xvfb-run -a -s '-screen 0 1280x800x24' node tools/r3-minimal-and-cost-native-qa.mjs 2>&1 | tee "$RUNNER_TEMP/braies-integrated-proof/minimal-and-cost.log" || minimal=$?
+          printf 'integrated=%s\nminimal-cost=%s\n' "$main" "$minimal" > "$RUNNER_TEMP/braies-integrated-proof/native-exit-codes.txt"
+          if [ "$main" -ne 0 ] || [ "$minimal" -ne 0 ]; then exit 1; fi
           test -s "$WM_PILOT_QA_OUT/native-result.json"
-          node -e 'const r=require(process.argv[1]);if(r.status!=="PASS_ACTUAL_INTEGRATED_WEBGL2"||r.hardwareFPS!==false||r.results.length!==8)process.exit(1)' "$WM_PILOT_QA_OUT/native-result.json"
+          node -e 'const r=require(process.argv[1]);if(r.status!=="PASS_ACTUAL_INTEGRATED_WEBGL2"||r.hardwareFPS!==false||r.results.length!==9)process.exit(1)' "$WM_PILOT_QA_OUT/native-result.json"
+          node -e 'const r=require(process.argv[1]);if(r.status!=="PASS_ACTUAL_R2_MINIMAL_AND_R3_COST"||r.hardwareFPS!==false||r.results.length!==2||r.failures.length!==0)process.exit(1)' "$WM_PILOT_R3_COMPARE_OUT/minimal-cost-result.json"
       - name: Preserve actual experiment evidence on pass or failure (no deploy)
         if: always()
         uses: actions/upload-artifact@v4

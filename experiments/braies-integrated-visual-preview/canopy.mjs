@@ -4,7 +4,7 @@
 import * as T from './vendor/three.module.min.js';
 import {clusterMaterial} from './canopy-cluster-material.mjs';
 const root=new URL('./media/canopy/',import.meta.url),kinds=['fir','pine'],levels=['near','mid'];
-export const canopyBudget=Object.freeze({nearFaces:72000,midFaces:42000,maxNearTrees:6,nearEnterM:24,nearExitM:30,midEnterM:70,midExitM:76,updateStepM:2.25,maxDraws:8,maxShadowDraws:2,farMinM:20,maxReliefTrees:1,reliefEnterM:18,reliefExitM:24,maxFullMidTrees:4,fullMidEnterM:26,fullMidExitM:46});
+export const canopyBudget=Object.freeze({nearFaces:72000,midFaces:42000,maxNearTrees:6,nearEnterM:24,nearExitM:30,midEnterM:70,midExitM:76,updateStepM:2.25,maxDraws:7,maxShadowDraws:2,farMinM:20,maxReliefTrees:1,reliefEnterM:18,reliefExitM:24,maxFullMidTrees:0,physicalPineEnterM:8,physicalPineExitM:10});
 export function decodeCanopyMesh(buf){
  if(!(buf instanceof ArrayBuffer)||buf.byteLength<16||buf.byteLength>1800000)throw Error('canopy BRC1 byte length');
  const d=new DataView(buf),n=d.getUint32(4,true),ni=d.getUint32(8,true),stride=d.getUint32(12,true);
@@ -31,8 +31,10 @@ function material(k,l,maps,relief=false){
  if(l==='mid'){const mat=clusterMaterial(bark,trunk,leaf,k);mat.vertexColors=true;return mat;}
  const common={map:bark,alphaTest:.29,alphaToCoverage:true,side:T.DoubleSide,vertexColors:true};
  const m=l==='near'?new T.MeshStandardMaterial({...common,roughness:.98,metalness:0,normalMap:normal,normalScale:new T.Vector2(.6,.6)}):new T.MeshLambertMaterial(common);
- m.name='Braies actual-source '+k+' '+l+(relief?' source depth relief':'');
- const tint=k==='fir'?'vec4(.72,1.20,1.04,1.)':'vec4(.96,1.16,.89,1.)';
+ m.name='Braies actual-source '+k+' '+l+(relief?' physical source twigs':'');
+ // The original full-resolution source leaf photo is used without the
+ // old projected-bough green multiplier; this is actual source albedo.
+ const tint=relief?'vec4(1.)':k==='fir'?'vec4(.72,1.20,1.04,1.)':'vec4(.96,1.16,.89,1.)';
  m.onBeforeCompile=sh=>{
   sh.uniforms.wmCanopyTrunk={value:trunk};sh.uniforms.wmCanopyLeaf={value:leaf};
   sh.vertexShader='attribute float wmPart; varying float vPilotPart;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPilotPart=wmPart;');
@@ -46,7 +48,7 @@ function material(k,l,maps,relief=false){
    `+source.slice(at));}
   }
  };
- m.customProgramCacheKey=()=>`braies-cc0-canopy-${k}-${l}-${relief?'relief':'base'}-2`;return m;
+ m.customProgramCacheKey=()=>`braies-cc0-canopy-${k}-${l}-${relief?'physical-source-3':'base-2'}`;return m;
 }
 function depthMaterial(maps){
  const m=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:maps.bark,alphaTest:.29,side:T.DoubleSide});
@@ -129,13 +131,20 @@ export function createCanopy(scene,terrain,{fetchFn=globalThis.fetch,loadTexture
  function refresh(x,z,force=false){
   if(!finite(x,z))return;pos={x,z};if(!baseReady||(!force&&Math.hypot(x-lastX,z-lastZ)<budget.updateStepM))return;lastX=x;lastZ=z;
   const picks=new Map([...batches.keys()].map(k=>[k,[]])),next=new Map();
-  const sorted=rows.map(a=>{const d=Math.hypot(a.x-x,a.z-z),old=prior.get(a.id)??'';return {a,d,old,priority:d-(old==='fir-near-relief'?6:old.includes('-near')?4:old.includes('-mid')?3:0)};}).sort((a,b)=>Number(b.d<budget.farMinM)-Number(a.d<budget.farMinM)||a.priority-b.priority||a.a.id-b.a.id);
+  let sorted=rows.map(a=>{const d=Math.hypot(a.x-x,a.z-z),old=prior.get(a.id)??'';return {a,d,old,priority:d-(old==='fir-near-relief'?6:old.includes('-near')?4:old.includes('-mid')?3:0)};}).sort((a,b)=>Number(b.d<budget.farMinM)-Number(a.d<budget.farMinM)||a.priority-b.priority||a.a.id-b.a.id);
   // Stable nearest relief, only one actual complete source reconstruction.
   // Hold it until exit radius; avoid angle-selected geometry/pop on head turn.
   let reliefId=-1;if(optionalReady&&batches.has('fir-near-relief')){
    const candidates=sorted.filter(({a,d,old})=>a.kind==='fir'&&d<(old==='fir-near-relief'?budget.reliefExitM:budget.reliefEnterM)).sort((a,b)=>a.priority-b.priority||a.a.id-b.a.id);
    reliefId=candidates[0]?.a.id??-1;
   }
+  // The actual R2 near-camera pine-mid cards are large source projections.
+  // Reserve two closest real physical pines only when the one whole-source
+  // twig fir is available. No camera-angle or frame-dependent selection.
+  // 15,130 + 2*21,349 + one base fir still fits the exact 72k near budget.
+  const closePines=optionalReady&&reliefId>=0?sorted.filter(({a,d,old})=>a.kind==='pine'&&d<(old==='pine-near'?budget.physicalPineExitM:budget.physicalPineEnterM)).sort((a,b)=>a.priority-b.priority||a.a.id-b.a.id).slice(0,2):[];
+  const reserve=closePines.length===2?new Set([reliefId,...closePines.map(q=>q.a.id)]):new Set();
+  if(reserve.size)sorted=sorted.sort((a,b)=>Number(b.d<budget.farMinM)-Number(a.d<budget.farMinM)||Number(reserve.has(b.a.id))-Number(reserve.has(a.a.id))||a.priority-b.priority||a.a.id-b.a.id);
   let nt=0,nf=0,mf=0,mt=0,ff=0,ft=0,rt=0,fmt=0,closestFar=Infinity;
   for(const {a,d,old} of sorted){
    let tag='far-'+a.kind,l='far';
@@ -146,10 +155,9 @@ export function createCanopy(scene,terrain,{fetchFn=globalThis.fetch,loadTexture
    if(canNear&&nf+rn<=budget.nearFaces){tag=wantRelief?'fir-near-relief':nTag;l='near';nf+=rn;nt++;if(wantRelief)rt++;}
    else if(canNear&&nf+nn<=budget.nearFaces){tag=nTag;l='near';nf+=nn;nt++;}
    else{
-    // Preserve a complete source model on the nearest relief→mid transition.
-    // Four at most, beyond the mandatory near safety radius; base mids
-    // remain independently real 3D for all nearby stems.
-    const wantsFull=optionalReady&&a.kind==='fir'&&fmt<budget.maxFullMidTrees&&(old==='fir-near-relief'||(old==='fir-mid-full'?d<budget.fullMidExitM:d>=budget.fullMidEnterM&&d<budget.fullMidExitM));
+    // R2's optional full-bough mids produced paper-like source sheets.
+    // Keep all exact base 3D mids; do not request or show extra projections.
+    const wantsFull=false;
     const fn=wantsFull?updateManifest.models['fir-mid-full'].faces:mn;
     if((d<budget.farMinM||d<(old.includes('-mid')||old.includes('-near')?budget.midExitM:budget.midEnterM))&&mf+fn<=budget.midFaces){tag=wantsFull?'fir-mid-full':mTag;l='mid';mf+=fn;mt++;if(wantsFull)fmt++;}
     else if((d<budget.farMinM||d<(old.includes('-mid')||old.includes('-near')?budget.midExitM:budget.midEnterM))&&mf+mn<=budget.midFaces){tag=mTag;l='mid';mf+=mn;mt++;}
@@ -164,7 +172,7 @@ export function createCanopy(scene,terrain,{fetchFn=globalThis.fetch,loadTexture
  async function init(){
   try{
    const [data,assets,upgraded,farSource]=await Promise.all([get('placements.json'),get('asset-manifest.json'),get('relief-manifest.json'),get('far-source-geometry.json')]);if(disposed)return false;
-   if(upgraded.schema!==1||upgraded.basePilotCommit!=='cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b'||upgraded.models?.['far-fir']?.faces!==24||upgraded.models?.['far-pine']?.faces!==24)throw Error('Canopy relief asset manifest');
+   if(upgraded.schema!==1||upgraded.basePilotCommit!=='cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b'||upgraded.models?.['far-fir']?.faces!==24||upgraded.models?.['far-pine']?.faces!==24||upgraded.physicalSourceTrial?.newPhysicalLeaves!==8814||upgraded.models?.['fir-near-relief']?.faces!==15130)throw Error('Canopy relief asset manifest');
    manifest=assets;updateManifest=upgraded;({rows,bins}=validateCanopyRows(data,terrain,assets));state.status='loading-base';
    const tasks=[['far-atlas',()=>tex('far-source-crowns.webp',false,true)]];
    // Base near/mids are mandatory real 3D source assets before optional
@@ -184,8 +192,8 @@ export function createCanopy(scene,terrain,{fetchFn=globalThis.fetch,loadTexture
    baseReady=true;baseAssets=new Set(owned);refresh(pos.x,pos.z,true);
    if(!relief){state.status='ready';return true;}
    state.status='loading-relief';
-   const premium=await all([['near',()=>geo('fir-near.brc',upgraded.models['fir-near-relief'].faces)],['mid',()=>geo('fir-mid-full.brc',upgraded.models['fir-mid-full'].faces)],['near-leaf',()=>tex('fir-near-relief.webp',false,true)],['mid-leaf',()=>tex('fir-mid-full.webp',false,true)]]);if(disposed)return false;
-   for(const [l,key] of [['near','relief'],['mid','full']]){const maps={bark:a['fir-bark'],trunk:a['fir-trunk'],normal:a['fir-normal'],leaf:premium[l+'-leaf']};add('fir-'+l+'-'+key,premium[l],material('fir',l,maps,l==='near'),maps);}
+   const premium=await all([['near',()=>geo('fir-near.brc',upgraded.models['fir-near-relief'].faces)],['near-leaf',()=>tex('fir-near-physical.webp',false,true)]]);if(disposed)return false;
+   {const maps={bark:a['fir-bark'],trunk:a['fir-trunk'],normal:a['fir-normal'],leaf:premium['near-leaf']};add('fir-near-relief',premium.near,material('fir','near',maps,true),maps);}
    optionalReady=true;state.status='ready';refresh(pos.x,pos.z,true);return true;
   }catch(e){
    if(disposed)return false;
