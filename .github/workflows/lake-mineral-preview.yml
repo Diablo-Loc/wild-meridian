@@ -1,0 +1,74 @@
+name: Lake mineral native preview
+on:
+  push:
+    branches: [experiment/lake-mineral-native-preview]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/experiment/lake-mineral-native-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and export the exact released distribution
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/wm-lake-preview"
+          pristine="$RUNNER_TEMP/wm-pristine-v67r3"
+          mkdir -p "$out" "$pristine"
+          prior=e1f31f12037ca42a489fc527bb3f945f58ed6a95
+          git fetch --no-tags --depth=1 origin "$prior"
+          test "$(git cat-file -p HEAD | sed -n 's/^parent //p')" = "$prior"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "$prior^{tree}")" = ed47ab19a4e8f8e93835b912259b10b5b46ee0
+          test "$(git rev-parse "$prior:dist")" = 7f7a8a3c0ba54b7d7e46303d658843bc75448e2a
+          test "$(git rev-parse HEAD:dist)" = e105a63696d463ad5a14ba5f6c4082cc10e8a277
+          git archive "$prior" dist | tar -xf - -C "$pristine"
+          {
+            printf 'candidate=%s\ncandidateTree=%s\ncandidateDist=%s\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$(git rev-parse HEAD:dist)"
+            printf 'baseline=%s\nbaselineTree=%s\nbaselineDist=%s\n' "$prior" "$(git rev-parse "$prior^{tree}")" "$(git rev-parse "$prior:dist")"
+            printf 'profile=balanced\nfragmentCap=16\nviewport=720x405\n'
+          } | tee "$out/distributions.txt"
+      - name: Get stock Firefox from Playwright
+        timeout-minutes: 15
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wm-qa" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install firefox
+          # Use the same real-browser preflight as the release browser suite.
+          probe='const {firefox}=require(process.argv[1]); (async()=>{const b=await firefox.launch({headless:false});try{const p=await b.newPage();if(!await p.evaluate(()=>!!document.createElement("canvas").getContext("webgl2")))throw Error("WebGL2 unavailable")}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})'
+          if ! xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"; then
+            "$RUNNER_TEMP/wm-qa/node_modules/.bin/playwright" install-deps firefox
+            xvfb-run -a node -e "$probe" "$RUNNER_TEMP/wm-qa/node_modules/playwright"
+          fi
+      - name: Run full native Balanced cap16 preview and genuine rollbacks
+        timeout-minutes: 35
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/wm-lake-preview"
+          export WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/wm-qa/node_modules/playwright"
+          export WM_LAKE_BASE="$RUNNER_TEMP/wm-pristine-v67r3/dist"
+          export WM_LAKE_CAP=16 WM_LAKE_WIDTH=720 WM_LAKE_PROFILE=balanced WM_LAKE_OUT="$out"
+          # All poses, both rollback routes, literal controls and resident ABBA timing.
+          # The harness rejects smoke or a custom Chromium binary on hosted CI.
+          xvfb-run -a node tools/lake-shallows-native-qa.mjs 2>&1 | tee "$out/native.log"
+          test -s "$out/measured.json"
+          test "$(find "$out" -type f -name '*.png' -size +0c | wc -l)" -eq 42
+          test "$(find "$out" -type f -name '*.rgba.gz' -size +0c | wc -l)" -eq 46
+          git diff --exit-code
+      - name: Save native frames, raw pixels, measurements and partial failure receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lake-mineral-balanced16-preview-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wm-lake-preview
+          if-no-files-found: error
+          retention-days: 7
