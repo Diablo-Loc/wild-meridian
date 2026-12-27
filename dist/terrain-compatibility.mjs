@@ -229,7 +229,7 @@ export function inspectProgram(gl,program,cap){
  }
  return {linked,samplers,within:linked&&samplers<=cap,error:linked?'':String(gl.getProgramInfoLog(program)??'link failed').slice(0,600)};
 }
-export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,source,roadSource,base,field,originalGeometry,contact,headwall=true,eastArt=null,closure=null){
+export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,source,roadSource,base,field,originalGeometry,contact,headwall=true,eastArt=null){
  const gl=renderer.getContext(),caps=renderer.capabilities,cap=caps.maxTextures,webgl2=caps.isWebGL2;
  let mode=webgl2?chooseTerrainProfile(caps):'photo-base',reason=mode==='full'?'':webgl2?'Giới hạn texture của GPU':'WebGL1 · nền ảnh tương thích',oldRoad=false,baseEmergency=false,compactFailed=false,compact=null,compactTill=null,scans=null,asked=false,air=null,roadSafe=null;
  const calibrate=m=>{if(contact)applyGroundContact(m,contact);applyGroundDetail(m);if(headwall)applyHeadwallPhoto(m);return m;};
@@ -264,7 +264,7 @@ export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,so
  // A rejected optional array/shader must restore the original working
  // district before reducing the whole terrain profile. Retain prior art
  // until real linked materials succeed; a retry of untouched v59 is safe.
- function restoreDistrict(){if(closure?.rollback()){prepared.clear();return true;}if(!eastArt?.rollback?.())return false;prepared.clear();return true;}
+ function restoreDistrict(){if(!eastArt?.rollback?.())return false;prepared.clear();return true;}
  function recover(why){if(restoreDistrict())return true;if(mode==='full'){mode='compatible';reason=why;apply();request();return true;}if(mode==='compatible'&&compact){compactFailed=true;compact=compactTill=null;mode='photo-base';reason=why;apply();return true;}if(mode==='compatible'||mode==='photo-base'){reason=why;emergency();return true;}return false;}
  if(mode!=='full'){apply();request();}
  function inspect(m,drawn=false){
@@ -285,8 +285,8 @@ export function createTerrainCompatibility(renderer,scene,groundMesh,roadMesh,so
  function before(cam){
   pruneTills();
   if(mode==='compatible'&&!compact&&!compactFailed&&scans){
-   const m=installCompactMaterial(fresh(),uniform);m.name='Terrain / compatible real scans';eastArt?.install(m,'compact');applyAir(m);closure?.register(m,'terrain');
-   const till=installCompactMaterial(fresh(),uniform,true);till.name='Terrain / compatible till scans';eastArt?.install(till,'compact-till');applyAir(till);closure?.register(till,'terrain');
+   const m=installCompactMaterial(fresh(),uniform);m.name='Terrain / compatible real scans';eastArt?.install(m,'compact');applyAir(m);
+   const till=installCompactMaterial(fresh(),uniform,true);till.name='Terrain / compatible till scans';eastArt?.install(till,'compact-till');applyAir(till);
    try{if(stage(m,groundMesh,cam)||(restoreDistrict()&&stage(m,groundMesh,cam))){compact=m;compactTill=till;apply();}else{m.dispose();till.dispose();compactFailed=true;mode='photo-base';reason='Shader ảnh đất không liên kết';apply();}}
    catch{m.dispose();till.dispose();if(!restoreDistrict()){compactFailed=true;mode='photo-base';reason='Không biên dịch được ảnh đất';}apply();}
   }

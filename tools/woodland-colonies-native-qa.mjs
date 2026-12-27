@@ -1,4 +1,3 @@
-import {replyHistoricalCanopy} from './historical-canopy-isolation.mjs';
 // Expensive native visual QA. Invoke only when scheduling native WebGL is
 // approved. Real WebGL frames are evidence; this script alone is not.
 import assert from 'node:assert/strict';
@@ -44,7 +43,6 @@ window.__wmBedRows=()=>{const gl=render.getContext();return scene.children.filte
 let mode=null,literal=false,order;const ledger={},serverErrors=[],control={},scheduleReceipts={},anchorOrder={};
 const server=createServer(async(req,res)=>{try{
  const pathname=new URL(req.url,'http://localhost').pathname,root=mode==='base'?base:candidate,file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(root+sep))throw Error('Path outside scene');
- if(!literal&&replyHistoricalCanopy(res,pathname,'v65-colonies-pinned'))return;
  const isTarget=pathname==='/woodland-colonies.mjs'||pathname.startsWith('/media/woodland-colonies/');
  const lost=(mode.endsWith('no-module')&&pathname==='/woodland-colonies.mjs')||(mode.endsWith('no-map')&&pathname==='/media/woodland-colonies/beds-color.webp');
  const receipts=ledger[mode],record=status=>res.once('finish',()=>receipts.push([pathname,status]));
@@ -66,7 +64,7 @@ try{
    const settle=await stagePassFlora(page);await page.goto('http://127.0.0.1:'+server.address().port+'/?qa=1&graphics=balanced&view=pass-ground-feedback&worldTime=14&floraTime=14',{waitUntil:'domcontentloaded',timeout:120000});await stageApronOrder(page,order);await settle();
    await page.waitForFunction(({cap,good})=>{const s=window.__wmJoinReady?.(),rows=window.__wmBedRows?.();return s?.drawn==='webgl'&&s.ground&&s.humus==='ready'&&s.tree==='ready'&&s.plant==='ready'&&s.sky==='ready'&&s.sward==='ready'&&s.growth==='ready'&&s.bough==='ready'&&s.near==='ready'&&s.middle==='ready'&&s.hero==='ready'&&s.stand?.pine==='ready'&&s.d?.scan===(cap===16?'ready':'full')&&rows?.length===4&&rows.every(o=>o.colony===good);},{cap,good:mode==='new'},{timeout:150000});
    await page.waitForFunction(()=>window.__wmBedState().coat==='ready'&&window.__wmBedState().air,null,{timeout:90000});
-   assert.equal(await page.evaluate(()=>__wmBedState().release),mode==='base'?'v64':'v66');
+   assert.equal(await page.evaluate(()=>__wmBedState().release),mode==='base'?'v64':'v65');
    await settleTextureProfile(page);await page.evaluate(()=>window.__wmJoinPose([-609.1,635,293,12,-.23]));
    await settleWoodlandShade(page,{installed:true});await settleTextureProfile(page);
    await page.evaluate(()=>window.__wmFreeze());await page.waitForFunction(()=>window.__wmStopped===true);await page.evaluate(()=>window.__wmJoinWarmPine());
@@ -104,7 +102,7 @@ try{
  }
  literal=true;
  for(mode of ['literal-new','literal-no-module','literal-no-map']){
-  ledger[mode]=[];control[mode]=await verifyLiteralRoute(browser,'http://127.0.0.1:'+server.address().port+'/',cap,'v66');
+  ledger[mode]=[];control[mode]=await verifyLiteralRoute(browser,'http://127.0.0.1:'+server.address().port+'/',cap,'v65');
   const active=ledger[mode];if(mode==='literal-no-module')assert.deepEqual(active,[['/woodland-colonies.mjs',404]]);
   else{assert.deepEqual(active.map(([url])=>url).sort(),want);assert.ok(active.every(([p,s])=>s===(mode==='literal-no-map'&&p.endsWith('/beds-color.webp')?404:200)));}
  }

@@ -1,4 +1,3 @@
-import {replyHistoricalCanopy} from './historical-canopy-isolation.mjs';
 import {verifyLiteralRoute} from './literal-route-controls.mjs';
 // Render three independent sessions: pinned v62, healthy full v63, and real
 // module 404s in v63. Read the native color attachment BEFORE the independent
@@ -64,7 +63,6 @@ let mode='baseline',ledger=[],serverErrors=[];
 const server=createServer(async(req,res)=>{const root=mode==='baseline'?resolve(base):dist,events=ledger,m=mode;
  try{const u=new URL(req.url,'http://localhost'),f=resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+sep))throw Error('outside dist');
   const record=status=>res.once('finish',()=>events.push([u.pathname,status]));
-  if(m!=='literal'&&replyHistoricalCanopy(res,u.pathname,'v63-pinned'))return;
   if(m!=='literal'&&['/verge-ecotone.mjs','/layered-aerial.mjs','/vehicle-coachwork.mjs','/woodland-colonies.mjs'].includes(u.pathname)){record(404);res.writeHead(404);res.end('V63 isolated photographic comparison: later optional module unavailable');return;}
   if(m==='offline'&&features.includes(u.pathname)){record(404);res.writeHead(404);res.end('V63 optional module unavailable');return;}
   const bytes=await readFile(f),src=m==='literal'?bytes:instrumentFixedSource(u.pathname,bytes,bridges);record(200);res.writeHead(200,{'Content-Type':mime[extname(f)]??'application/octet-stream','Cache-Control':'no-store'});res.end(src);
@@ -91,7 +89,7 @@ try{
   await writeFile(resolve(dir,kind+'-'+name+'-programs.json'),JSON.stringify({cap,components,depth:shot.depth,programs:shot.programs},null,2));
   console.log('native canopy program witness',cap,kind,name,JSON.stringify(components.compiled));
   verifyPose(shot,cap,false);assert.ok(components.compiled.length>0&&components.compiled.every(a=>a.linked&&budget(a,cap)&&a.strata===(kind==='candidate')&&a.wind===(kind==='candidate')),'actual linked canopy programs');
-  assert.equal(components.static,kind!=='baseline');assert.equal(components.release,kind==='baseline'?null:'v66');
+  assert.equal(components.static,kind!=='baseline');assert.equal(components.release,kind==='baseline'?null:'v65');
   assert.equal(raw.length,beauty.w*beauty.h*4);assert.ok(beauty.w>=400&&beauty.h>=225);assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
   assert.ok(shot.fullColors>9&&shot.fullAlpha===255&&beauty.draws>1&&beauty.tris>100000);
   const row={kind,name,file,width:beauty.w,height:beauty.h,rgbaSHA:createHash('sha256').update(raw).digest('hex'),pngSHA:createHash('sha256').update(png).digest('hex'),draws:beauty.draws,tris:beauty.tris,camera:shot.camera,geometry:shot.geometry,depth:shot.depth,components};
@@ -108,7 +106,7 @@ try{
  }finally{await p.close();}}
  // Finally open the ordinary no-query entry, without camera/source injection,
  // and use only UI, keyboard and the user-facing diagnostic to prove controls.
- mode='literal';ledger=[];report.literal=await verifyLiteralRoute(browser,'http://127.0.0.1:'+server.address().port+'/',cap,'v66');
+ mode='literal';ledger=[];report.literal=await verifyLiteralRoute(browser,'http://127.0.0.1:'+server.address().port+'/',cap,'v65');
  for(const name of Object.keys(poses)){
   const a=frames['baseline-'+name],b=frames['candidate-'+name];assert.deepEqual(a.row.camera,b.row.camera);assert.deepEqual(a.row.geometry,b.row.geometry);assert.equal(a.raw.length,b.raw.length);
   let changed=0;for(let i=0;i<a.raw.length;i+=4){assert.equal(a.raw[i+3],255);assert.equal(b.raw[i+3],255);if(Math.max(...[0,1,2].map(k=>Math.abs(a.raw[i+k]-b.raw[i+k])))>4)changed++;}

@@ -1,4 +1,3 @@
-import {replyHistoricalCanopy} from './historical-canopy-isolation.mjs';
 import {replyHistoricalPassResource} from './historical-pass-scenery.mjs';
 import {stableBeauty,observeWoodlandShade,settleWoodlandShade} from './settled-woodland-shade.mjs';
 // Independent close-ground WebGL2 A/B and control check. Captures only the requested
@@ -20,7 +19,6 @@ const server=createServer(async(req,res)=>{try{
  // The woody scan mounts only on refined ground. Exclude its separate +1 draw
  // and 9,192 triangles from the original before/after terrain budget. This
  // fixture already disables living flora, so do not also pin crown motion.
- if(replyHistoricalCanopy(res,p,'ground-geometry-pair'))return;
  if(replyHistoricalPassResource(res,p.slice(1),{stillCanopy:false}))return;
  // This old geometry-only toggle predates the V64 mineral scan and aerial
  // receiver compositor. Both are independently exercised with genuine 200/

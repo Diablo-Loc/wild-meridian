@@ -106,7 +106,7 @@ export function createTerrainSplit(g,source){
  }catch{return null;}
  const part=partition(g);if(!part)return null;
  const h=materialFor(source,'humus'),c=materialFor(source,'close');let version=source.version;
- return {...part,materials:[source,h,c],sync(){if(version!==source.version){for(const mat of [h,c]){if(source.defines?.WM_LOCAL_CROWN_TRANSFER)mat.defines={...mat.defines,WM_LOCAL_CROWN_TRANSFER:1};else if(mat.defines?.WM_LOCAL_CROWN_TRANSFER){const d={...mat.defines};delete d.WM_LOCAL_CROWN_TRANSFER;mat.defines=d;}mat.needsUpdate=true;}version=source.version;}}};
+ return {...part,materials:[source,h,c],sync(){if(version!==source.version){h.needsUpdate=c.needsUpdate=true;version=source.version;}}};
 }
 
 
