@@ -2,6 +2,7 @@
 // material/texture bindings are retained by the loopback-only witness so the
 // exact old scans can be selected without rebooting two asynchronous forests.
 import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';
+import {massifNativeTerrainReady} from './massif-terrain-ready.mjs';
 import{createRequire}from'node:module';import{createServer}from'node:http';import{dirname,resolve,extname,sep}from'node:path';
 import{readFile,writeFile,mkdir}from'node:fs/promises';import{performance}from'node:perf_hooks';
 const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright'),bin=process.env.WM_CHROMIUM;
@@ -33,7 +34,7 @@ const server=createServer(async(q,r)=>{try{const requested=new URL(q.url,'http:/
  window.wmMeta=()=>({terrain:stats.terrainDiagnostics?.(),hero:heroVehicle?.state,apron:[stats.eastApronTreeState,stats.eastApronPlantState],forest:stats.matureForestState,
   survey:scene.getObjectByName('Alpine ridges')?.userData,cam:cam.position.toArray(),rot:cam.quaternion.toArray(),hour,clock:worldClock(),fov:cam.fov});
  window.wmRead=(opt='meta')=>{
-  const gl=render.getContext(),t=performance.now();render.render(scene,cam);const pixel=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+  const gl=render.getContext(),t=performance.now();stats.terrainBefore?.(cam);render.render(scene,cam);stats.terrainAfter?.();const pixel=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
   const ms=performance.now()-t;if(opt==='time')return ms;const meta=wmMeta();const list=[];
   scene.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];
    for(const m of ms)if((m?.name||'').includes('Terrain /')||o.name==='Alpine ridges'){const p=render.properties.get(m).currentProgram?.program;if(!p||list.some(v=>v.name===(m.name||o.name)))continue;let units=0;for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(p,i);if([gl.SAMPLER_2D,gl.SAMPLER_2D_ARRAY,gl.SAMPLER_CUBE,gl.SAMPLER_2D_SHADOW].includes(u.type))units+=u.size;}list.push({name:m.name||o.name,linked:gl.getProgramParameter(p,gl.LINK_STATUS),units});}});
@@ -50,6 +51,10 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  if(mode==='base')assert.equal(execFileSync('git',['rev-parse',rev+':dist'],{encoding:'utf8'}).trim(),'84c99e1c8b2651d245740406ad13698a47e6aed6');
  browser=bin?await pw.chromium.launch({executablePath:bin,headless:true,env:{...process.env,LD_LIBRARY_PATH:dirname(bin)},args:['--no-sandbox','--no-zygote','--in-process-gpu','--disable-dev-shm-usage','--renderer-process-limit=1','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}):await pw.firefox.launch({headless:false});
  const errors=[],missing=[];
+ async function waitTerrain(page,label){
+  try{await page.waitForFunction(massifNativeTerrainReady,cap,{polling:100,timeout:150000});}
+  catch(error){const d=await page.evaluate(()=>window.wmMeta?.()?.terrain);await writeFile(resolve(out,label.replace(/[^a-z0-9-]+/gi,'-')+'-terrain-not-ready.json'),JSON.stringify({label,cap,diagnostics:d,errors},null,2));throw new Error(label+' terrain/road did not link: '+JSON.stringify(d),{cause:error});}
+ }
  async function start(source='',localMode=mode){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
  await p.bringToFront();
  await p.route('**/alpine-sward.mjs',r=>r.fulfill({status:404,body:'not found'})); // isolate v59 vs v58; live sward/controls tested separately
@@ -59,6 +64,9 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  await p.goto('http://127.0.0.1:'+server.address().port+'/'+source+'?qa=1&graphics=balanced&view=user003&worldTime=14&floraTime=14',{waitUntil:'domcontentloaded',timeout:150000});
  console.log('Loaded native page',cap,localMode);const debug=setInterval(()=>p.evaluate(()=>({d:document.querySelector('#game')?.dataset?.qaLivingFloraMiddleState,m:window.wmMeta?.(),tick:window.wmTick})).then(q=>console.log('settling',q.d,q.m?.forest,q.m?.survey,q.m?.hero,q.tick,'errors:',errors)).catch(()=>{}),30000);debug.unref();
  await p.waitForFunction(()=>{const d=document.querySelector('#game')?.dataset,m=window.wmMeta?.();return m?.survey?.survey==='ready'&&m?.hero==='ready'&&m.forest==='ready'&&m.apron.every(x=>x==='ready')&&d?.qaPassSky==='ready'&&d.qaPassGroundActive==='true'&&d.qaBoughs==='ready'&&d.qaLivingFloraMiddleState==='ready'&&d.qaShoulderBlend==='true';},null,{timeout:180000});
+ // A ready procedural pass is not a native compact scan. RAF remains live
+ // until named production terrain and road programs actually link.
+ await waitTerrain(p,localMode+' initial real terrain');
  clearInterval(debug);console.log('Native game assets ready',localMode,cap);if(localMode==='candidate')await p.waitForFunction(()=>window.wmScarpMode&&window.wmRidgeMode,null,{timeout:90000});
  return p;}
  // Stock headed Firefox may hide the first page when the second window is
@@ -76,6 +84,7 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
    const state=await page.evaluate(()=>({visibility:document.visibilityState,tick:window.wmTick,parked:window.wmParked,view:document.querySelector('#game')?.dataset.visualView}));
    throw new Error(label+' '+view+' did not advance native scene: '+JSON.stringify({first,...state}),{cause:error});
   }
+  await waitTerrain(page,label+' '+view);
   const progress=await page.evaluate(()=>{window.wmParked=true;return {tick:wmTick,visibility:document.visibilityState};});
   assert.ok(progress.tick>=first+4&&progress.visibility==='visible',label+' must render while foregrounded');
   console.log('Native view ready',label,view,first,'→',progress.tick,progress.visibility);
@@ -104,8 +113,10 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
   await selectView(p,view,mode);
   let frames={},blocks=[],roi=null;for(const state of mode==='candidate'?(process.env.WM_STONE_ABLATE==='1'?['old','new']:['new']):[mode]){
    const f=await p.evaluate(k=>{if(k==='old'||k==='new'){wmRidgeMode(k==='new');wmScarpMode(k==='new');}return wmRead('shot');},state);
+   // Keep failed native evidence as well as successful images.
+   const {img,...meta}=f;await writeFile(resolve(out,[cap,view,state].join('-')+'.png'),Buffer.from(img.split(',')[1],'base64'));await writeFile(resolve(out,[cap,view,state].join('-')+'-linked.json'),JSON.stringify(meta,null,2));
    assert.equal(f.alpha,255);assert.ok(f.list.length>=1);const group=cap===16?'Terrain / compatible real scans':'natural:forest_ground_04';for(const id of [group,'Road']){const actual=f.meta.terrain.groups[id];assert.ok(actual?.linked&&actual.samplers>0&&actual.samplers<=f.cap,group+' real linked terrain/road');}assert.ok(f.list.every(o=>o.linked&&o.units<=f.cap));if(cap===16)assert.equal(f.meta.terrain.mode,'compatible');if(mode==='module404')assert.ok(!f.meta.survey.massifStone);if(mode==='asset404')assert.equal(f.meta.survey.massifStone,'survey');if(mode==='candidate')assert.equal(f.meta.survey.massifStone,'ready');
-   const {img,...meta}=f;await writeFile(resolve(out,[cap,view,state].join('-')+'.png'),Buffer.from(img.split(',')[1],'base64'));frames[state]=meta;
+   frames[state]=meta;
   }
   if(mode==='candidate'&&frames.old){assert.deepEqual(frames.old.meta.cam,frames.new.meta.cam);assert.deepEqual(frames.old.meta.rot,frames.new.meta.rot);assert.equal(frames.old.draws,frames.new.draws);assert.equal(frames.old.tris,frames.new.tris);
    if(process.env.WM_STONE_TIMING==='1'&&['user003','user114','user080'].includes(view)){

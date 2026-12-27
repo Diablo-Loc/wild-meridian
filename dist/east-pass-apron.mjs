@@ -1,6 +1,7 @@
 // Mixed-age woodland edge and genuine scanned alpine meadow at Đèo Gió.
 // No changed terrain geometry, collision, route, texture download or update loop.
 import * as T from './vendor/three.module.min.js';
+import {registerApronAnchorRows} from './apron-anchor-rows.mjs';
 import {roadX,WATER,fb,smooth,seedRand,stops} from './world.mjs';
 import {decodeBoughVolume} from './bough-volume.mjs';
 import {spruceGeometry} from './forest.mjs';
@@ -236,7 +237,7 @@ export function createEastApronPlanting(scene,plan,addInst,botany){
  const originals={grass:tuftGeometry(1,true),weed:meadowLeafGeometry(),fern:fernGeometry()};
  for(const {kind,rows} of buckets.values()){
   const m=addInst(scene,originals[kind].clone(),new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),rows,0xffffff);
-  m.name='East apron herb '+kind;plantMeshes.push([kind,m]);
+  m.name='East apron herb '+kind;registerApronAnchorRows(m);plantMeshes.push([kind,m]);
  }
  botany?.prepare().then(pack=>{
   if(!pack){plantState='fallback';return;}

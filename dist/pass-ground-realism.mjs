@@ -1,6 +1,7 @@
 // Opaque close pass terrain with one shared physical mineral finish on the
 // existing road and adjacent ground. No stacked decal and no guessed height.
 import * as T from './vendor/three.module.min.js';
+import {applyApronAnchorRows} from './apron-anchor-rows.mjs';
 import {roadX,roadHeight,terrain,smooth,fb,noise,seedRand,clamp,HALF} from './world.mjs';
 import {roadSkinHeight} from './road.mjs';
 import {surface as naturalSurface} from './materials.mjs';
@@ -195,6 +196,14 @@ export function groundAnchorSync(scene,base,surface){
  return active=>{
   for(const m of scene.children){
    if(!m.isInstancedMesh||!(names.test(m.name)||m.userData.wmOldGrowthAnchor===true))continue;
+   // Eastern apron roots are authored once and have stable IDs across
+   // the optional sward worker and every camera-driven compact prefix.
+   // Keep their true Y tied to the canonical base, not an upload version.
+   if(applyApronAnchorRows(m,active,(x,y,z)=>{
+    if(passWeight(x,z)<.001||roadSection(x,z).ad<5.70)return y;
+    const previous=base(x,z),next=surface(x,z,previous),delta=next-previous;
+    return Number.isFinite(delta)&&Math.abs(delta)>=.0005?y+delta:y;
+   }))continue;
    const attr=m.instanceMatrix,a=attr.array,old=saved.get(m);
    if(old&&old.version===attr.version&&old.active===active)continue;
    if(!active){

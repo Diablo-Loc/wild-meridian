@@ -290,3 +290,11 @@ jobs:
           path: ${{ runner.temp }}/wm-v64-evidence
           if-no-files-found: error
           retention-days: 7
+      - name: Save genuine massif terrain-link and beauty witnesses
+        if: ${{ !cancelled() && matrix.phase == 'massif-stone' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-massif-stone-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/wm-massif-proof
+          if-no-files-found: error
+          retention-days: 7

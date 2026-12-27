@@ -2,6 +2,7 @@
 // reuse actual mesh/tints. A cell is rejected only when its entire inflated
 // physical box is outside one of the current camera's six clip planes.
 import * as T from './vendor/three.module.min.js';
+import {apronAnchorRows,writeApronAnchorRow,restoreApronAnchorRows} from './apron-anchor-rows.mjs';
 const SIZE=10, pad=.025;
 export function makeSwardSubmission(groups,plan){
  const cells=[],keys=new Map(),plants=[],stones=[],active=groups.map(()=>[]),serial=groups.map(()=>0),stamps=groups.map(()=>-1),previous=groups.map(()=>new Uint8Array(0)),slots=groups.map(()=>new Uint8Array(0));
@@ -63,19 +64,33 @@ export function indexEstablishedApron(meshes){
  for(const m of meshes){
   if(!m?.isInstancedMesh||!m.count||!m.visible||m.castShadow||!m.instanceColor||m.parent?.isScene!==true||!m.matrix.equals(mt.identity())||m.morphTexture||m.geometry.morphAttributes?.position?.length)continue;
   const geom=m.geometry;if(!geom.boundingBox)geom.computeBoundingBox();if(geom.boundingBox.isEmpty())continue;
-  const n=m.count,ma=m.instanceMatrix.array.slice(0,16*n),ca=m.instanceColor.array.slice(0,3*n),ix=new Uint16Array(n),used=new Set();
+  const anchor=apronAnchorRows(m),n=m.count,ma=anchor?.base??m.instanceMatrix.array.slice(0,16*n),ca=m.instanceColor.array.slice(0,3*n),ix=new Uint16Array(n),used=new Set();
+  if(anchor&&(anchor.heights.length!==n||anchor.order.some((v,i)=>v!==i)))continue; // fail open if another owner already compacted the original rows
   for(let i=0;i<n;i++){mt.fromArray(ma,16*i);worldBox.copy(geom.boundingBox).applyMatrix4(mt).expandByScalar(1.05);
    const key=Math.floor(ma[16*i+12]/SIZE)*65536+Math.floor(ma[16*i+14]/SIZE);let id=keys.get(key);
    if(id===undefined){id=cells.length;keys.set(key,id);cells.push(new T.Box3());}cells[id].union(worldBox);ix[i]=id;used.add(id);
   }
-  blocks.push({m,geom,n,ma,ca,ix,used:[...used]});
+  blocks.push({m,geom,n,ma,ca,ix,used:[...used],anchor,anchorRevision:-1});
  }
  const bits=new Uint8Array(cells.length).fill(1),old=bits.slice(),vp=new T.Matrix4(),prior=new T.Matrix4(),f=new T.Frustum();
  let allLast=true,valid=false;
- function restore(b){const {m,n,ma,ca}=b;m.count=n;m.visible=true;m.instanceMatrix.array.set(ma);m.instanceColor.array.set(ca);m.instanceMatrix.clearUpdateRanges();m.instanceColor.clearUpdateRanges();m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;}
+ // Account for both old and refined elevations in the already bounded
+ // conservative cell boxes. Revisit only the first seating/terrain toggle,
+ // never a normal camera frame, and do not contract prior safe bounds.
+ function includeAnchorHeights(b){
+  const {m,geom,anchor,ma,n,ix}=b;if(!anchor||b.released||b.anchorRevision===anchor.revision)return false;
+  b.anchorRevision=anchor.revision;
+  for(let i=0;i<n;i++){
+   const y=anchor.heights[i];if(y===ma[i*16+13])continue;
+   mt.fromArray(ma,16*i);mt.elements[13]=y;worldBox.copy(geom.boundingBox).applyMatrix4(mt).expandByScalar(1.05);cells[ix[i]].union(worldBox);
+  }
+  return true;
+ }
+ function restore(b){const {m,n,ma,ca}=b;m.count=n;m.visible=true;m.instanceMatrix.array.set(ma);restoreApronAnchorRows(b.anchor,m.instanceMatrix,n);m.instanceColor.array.set(ca);m.instanceMatrix.clearUpdateRanges();m.instanceColor.clearUpdateRanges();m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;}
  function reset(){for(const b of blocks)if(b.m.count!==b.n)restore(b);allLast=true;valid=false;bits.fill(1);}
  return {reset,get metrics(){return {original:blocks.reduce((n,b)=>n+b.n,0),submitted:blocks.reduce((n,b)=>n+b.m.count,0),cells:cells.length,groups:blocks.length};},select(cam,all=false){
   for(const b of blocks){if(!b.released&&(b.m.castShadow||b.m.geometry!==b.geom)){if(b.m.count!==b.n)restore(b);b.released=true;}}
+  for(const b of blocks)if(includeAnchorHeights(b))valid=false;
   if(all||!cam?.isPerspectiveCamera){if(!allLast)reset();return;}
   cam.updateWorldMatrix(true,false);vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);if(valid&&vp.equals(prior))return;prior.copy(vp);valid=true;allLast=false;f.setFromProjectionMatrix(vp,cam.coordinateSystem);
   old.set(bits);for(let i=0;i<cells.length;i++)bits[i]=+f.intersectsBox(cells[i]);
@@ -83,7 +98,7 @@ export function indexEstablishedApron(meshes){
    if(b.released)continue;
    let changed=false;for(const i of b.used)if(bits[i]!==old[i]){changed=true;break;}if(!changed)continue;
    let q=0;const dest=m.instanceMatrix.array,dye=m.instanceColor.array;
-   for(let i=0;i<n;i++)if(bits[ix[i]]){for(let k=0;k<16;k++)dest[16*q+k]=ma[16*i+k];for(let k=0;k<3;k++)dye[3*q+k]=ca[3*i+k];q++;}
+   for(let i=0;i<n;i++)if(bits[ix[i]]){for(let k=0;k<16;k++)dest[16*q+k]=ma[16*i+k];writeApronAnchorRow(b.anchor,m.instanceMatrix,q,i);for(let k=0;k<3;k++)dye[3*q+k]=ca[3*i+k];q++;}
    m.count=q;m.visible=q!==0;
    for(const [attr,len] of [[m.instanceMatrix,q*16],[m.instanceColor,q*3]]){attr.clearUpdateRanges();if(len){attr.addUpdateRange(0,len);attr.needsUpdate=true;}}
   }
