@@ -20,7 +20,7 @@ export function wagonContact(){
   pose.value[2]=Math.sin(yaw);pose.value[3]=Math.cos(yaw);
  }};
 }
-export function installWagonContact(material,{pose}){
+export function installWagonContact(material,{pose},seat=null){
  const compile=material.onBeforeCompile,key=material.customProgramCacheKey.call(material);
  material.onBeforeCompile=function(shader,renderer){
   compile.call(this,shader,renderer);
@@ -37,6 +37,7 @@ export function installWagonContact(material,{pose}){
     outgoingLight*=1.-wmShade;
    }
    #include <opaque_fragment>`);
+  seat?.apply(shader);
  };
- material.customProgramCacheKey=()=>key+':wagon-contact-v1';
+ material.customProgramCacheKey=()=>key+':wagon-contact-v1'+(seat?':licensed-road-seat-v1':'');
 }
