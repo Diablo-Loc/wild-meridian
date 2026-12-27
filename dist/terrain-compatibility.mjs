@@ -4,6 +4,7 @@
 // No additional terrain geometry, clipping, transparent surface or network
 // telemetry. This module uses only the existing, licensed local scan assets.
 import * as T from './vendor/three.module.min.js';
+let verge=null;
 let soil=null; // Optional, a missing module must not break the playable baseline.
 import {HALF,roadX,lakeWalk,WATER} from './world.mjs';
 import {groundColorSampler,makeShoulderStrip} from './shoulder-strip.mjs';
@@ -29,6 +30,7 @@ export function loadCompatibleScans(){
  if(packPromise)return packPromise;
  packState='loading';
  packPromise=(async()=>{
+  const extra=import('./verge-ecotone.mjs').then(m=>{verge=m;return m.loadVerge();}).catch(()=>null);
   const pedon=import('./pedon-floor.mjs').then(m=>{soil=m;return m.loadPedon();}).catch(()=>null);
   const files=channels.flat(),images=await Promise.allSettled(files.map(async f=>{
    const res=await fetch(new URL(f,root),{mode:'same-origin',signal:AbortSignal.timeout(30000)});
@@ -37,7 +39,8 @@ export function loadCompatibleScans(){
   }));
   try{
    if(images.some(s=>s.status!=='fulfilled'))throw Error('Incomplete compatible scan set');
-   const stride=dim*dim*4,data=[new Uint8Array(channels.length*stride),new Uint8Array(channels.length*stride)];
+   const planes=await pedon,edge=await extra,extend=!!planes&&edge?.length===2,depth=channels.length+(extend?1:0);
+   const stride=dim*dim*4,data=[new Uint8Array(depth*stride),new Uint8Array(depth*stride)];
    const cn=document.createElement('canvas');cn.width=cn.height=dim;
    const ctx=cn.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Scan decode unavailable');
    ctx.translate(0,dim);ctx.scale(1,-1);ctx.globalCompositeOperation='copy';
@@ -48,8 +51,8 @@ export function loadCompatibleScans(){
     data[i%2].set(ctx.getImageData(0,0,dim,dim).data,(i>>1)*stride);
     await new Promise(r=>setTimeout(r,0));
    }
-   const planes=await pedon,active=!!soil?.replaceSoilLayers(data,0,planes);
-   return data.map((p,i)=>{const t=new T.DataArrayTexture(p,dim,dim,channels.length);
+   const active=!!soil?.replaceSoilLayers(data,0,planes),margin=extend&&active&&verge.appendPlanes(data,channels.length,edge);
+   return data.map((p,i)=>{const t=new T.DataArrayTexture(p,dim,dim,depth);t.userData.wmVerge=margin;
     t.userData.wmPedon=active;t.colorSpace=i?T.NoColorSpace:T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;
     t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
    });
@@ -196,6 +199,7 @@ const tillPatch=`
 `;
 export function installCompactMaterial(mat,u,till=false){
  const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey.call(mat);
+ const ground=()=>{const p=u.wmCompatColor?.value?.userData?.wmPedon&&soil?soil.pedonFragment(patch,true):patch;return u.wmCompatColor?.value?.userData?.wmVerge&&verge?verge.enhanceVerge(p,true):p;};
  mat.onBeforeCompile=function(s,r){
   prev.call(this,s,r);Object.assign(s.uniforms,u);
   s.vertexShader='attribute float meadowCover;varying float vWmCompatMeadow;varying vec3 vWmCompatWorld;'+(till?'\nattribute vec3 tillBlend;varying vec3 vWmCompatTill;':'')+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWmCompatWorld=position;vWmCompatMeadow=meadowCover;'+(till?'\n vWmCompatTill=tillBlend;':''));
@@ -205,12 +209,12 @@ export function installCompactMaterial(mat,u,till=false){
  uniform vec4 wmCompatFieldBounds;
  uniform float wmCompatCloseOn,wmCompatGravelReady;
  `+(till?'varying vec3 vWmCompatTill;\n':'')+scope+s.fragmentShader
-   .replace('#include <normal_fragment_begin>',(u.wmCompatColor?.value?.userData?.wmPedon&&soil?soil.pedonFragment(patch,true):patch)+(till?tillPatch:'')+'\n#include <normal_fragment_begin>')
+   .replace('#include <normal_fragment_begin>',ground()+(till?tillPatch:'')+'\n#include <normal_fragment_begin>')
    .replace('#include <clearcoat_normal_fragment_begin>',`if(microW>.001)normal=normalize(mix(normal,normalize(nonPerturbedNormal+mat3(viewMatrix)*vec3(micro.x,0.,-micro.y)*.94),clamp(microW,0.,1.)));\n#include <clearcoat_normal_fragment_begin>`)
    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectDiffuse*=ambientAO;reflectedLight.indirectSpecular*=ambientAO;')
    .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n if(wide>.001){material.specularColor*=mix(1.,.035,wide);material.specularF90*=mix(1.,.08,wide);}');
  };
- mat.customProgramCacheKey=()=>key+':wm-compatible-terrain-16-v1:'+Number(till)+(u.wmCompatColor?.value?.userData?.wmPedon?':wm-pedon-1':'');mat.needsUpdate=true;return mat;
+ mat.customProgramCacheKey=()=>key+':wm-compatible-terrain-16-v1:'+Number(till)+(u.wmCompatColor?.value?.userData?.wmPedon?':wm-pedon-1':'')+(u.wmCompatColor?.value?.userData?.wmVerge?':wm-verge-1':'');mat.needsUpdate=true;return mat;
 }
 
 // Conservatively count EVERY active sampler including arrays, regardless of

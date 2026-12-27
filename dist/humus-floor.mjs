@@ -1,6 +1,7 @@
 // Two actual scan assemblages mapped at their measured size. No new geometry,
 // overlay or additional sampler units. Original PBR layer stays on failure.
 import * as T from './vendor/three.module.min.js';
+let verge=null;
 let soil=null; // Optional, a missing module must not break the playable baseline.
 import {smooth} from './world.mjs';
 export const moisture=(x,z,g,c)=>.37+.19*Math.sin(.32*x+.17*z+.9*Math.sin(.21*z))+.13*Math.sin(.51*z-.13*x)+.37*g-.13*c;
@@ -28,17 +29,20 @@ export function understoryHabitat(t,grass,canopy,clear,d){
 const dim=768,assets=new URL('./media/humus/',import.meta.url),old=new URL('./media/pass-apron/',import.meta.url);
 let state='idle',pending=null;export const humusState=()=>state;
 async function arrays(){
- const L=dim*dim*4,arr=[new Uint8Array(3*L),new Uint8Array(3*L)];
+ const L=dim*dim*4;
+ const extra=import('./verge-ecotone.mjs').then(m=>{verge=m;return m.loadVerge();}).catch(()=>null);
  const urls=[[new URL('litter-color.webp',old),new URL('moss-albedo.webp',assets),new URL('duff-albedo.webp',assets)],[new URL('litter-normal.webp',old),new URL('moss-surface.webp',assets),new URL('duff-surface.webp',assets)]];
  const pedon=import('./pedon-floor.mjs').then(m=>{soil=m;return m.loadPedon();}).catch(()=>null);
  const imgs=await Promise.allSettled(urls.flat().map(async u=>{const r=await fetch(u,{mode:'same-origin',signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error('Missing forest scan');return createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});}));
  try{
   if(imgs.some(r=>r.status!=='fulfilled'))throw Error('Missing scan');
+  const planes=await pedon,edge=(await extra),extend=!!planes&&edge?.length===2,depth=extend?4:3;
+  const arr=[new Uint8Array(depth*L),new Uint8Array(depth*L)];
   const canvas=document.createElement('canvas');canvas.width=canvas.height=dim;const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Unpack unsupported');
   ctx.translate(0,dim);ctx.scale(1,-1);ctx.globalCompositeOperation='copy';
   for(let i=0;i<6;i++){const im=imgs[i].value;if(im.width!==dim||im.height!==dim)throw Error('Unexpected scan size');ctx.drawImage(im,0,0);arr[Math.floor(i/3)].set(ctx.getImageData(0,0,dim,dim).data,(i%3)*L);await new Promise(r=>setTimeout(r,0));}
-  const planes=await pedon,active=!!soil?.replaceSoilLayers(arr,1,planes);
-  return arr.map((bytes,i)=>{const t=new T.DataArrayTexture(bytes,dim,dim,3);t.userData.wmPedon=active;t.colorSpace=i?T.NoColorSpace:T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;});
+  const active=!!soil?.replaceSoilLayers(arr,1,planes),margin=extend&&active&&verge.appendPlanes(arr,3,edge);
+  return arr.map((bytes,i)=>{const t=new T.DataArrayTexture(bytes,dim,dim,depth);t.userData.wmVerge=margin;t.userData.wmPedon=active;t.colorSpace=i?T.NoColorSpace:T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;});
  }finally{for(const r of imgs)if(r.status==='fulfilled')r.value.close();}
 }
 const organic=`
@@ -77,9 +81,10 @@ export function useHumusShader(material,a,b,enhance){
   s=s.replace('uniform sampler2D wmPassApronLitter;','').replace('uniform sampler2D wmPassApronLitterNormal;','').replaceAll('texture2D(wmPassApronLitter,','wmOriginalAlbedo(').replaceAll('texture2D(wmPassApronLitterNormal,','wmOriginalNormal(');
   if(enhance)s=enhance(s);
   if(a?.userData?.wmPedon&&soil)s=soil.pedonFragment(s);
+  if(a?.userData?.wmVerge&&verge)s=verge.enhanceVerge(s);
   shader.fragmentShader='uniform highp sampler2DArray wmHumColor,wmHumSurface;\nvec4 wmOriginalAlbedo(vec2 uv){return texture(wmHumColor,vec3(uv,0.));}\nvec4 wmOriginalNormal(vec2 uv){return texture(wmHumSurface,vec3(uv,0.));}\n'+s;
   shader.uniforms.wmHumColor={value:a};shader.uniforms.wmHumSurface={value:b};
- };material.customProgramCacheKey=()=>key+':scanned-humus-v1'+(enhance?':photo-relief-v1':'')+(a?.userData?.wmPedon?':wm-pedon-1':'');material.needsUpdate=true;
+ };material.customProgramCacheKey=()=>key+':scanned-humus-v1'+(enhance?':photo-relief-v1':'')+(a?.userData?.wmPedon?':wm-pedon-1':'')+(a?.userData?.wmVerge?':wm-verge-1':'');material.needsUpdate=true;
 }
 export function prepareHumus(material,enhance){
  if(typeof document==='undefined'||typeof createImageBitmap==='undefined')return;

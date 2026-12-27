@@ -116,6 +116,12 @@ export async function installPassSky(scene,materials,classic){
  // Blocking either file preserves the shipped moving photographs AND v61 light.
  let transport=null,scatter=null;
  if(advanced)try{const mod=await import('./sky-transport.mjs');transport=mod.measuredSky();scatter=mod.waterCloudScatter;}catch{}
+ // Daylight air borrows the same accepted horizon plates. A 404 is atomic:
+ // keep the prior measured sky, climate, and terrain programs byte-for-byte.
+ let layered=null;
+ if(transport&&scene.userData.nativeWebGL2)try{
+  layered=(await import('./layered-aerial.mjs')).createLayeredAerial();
+ }catch{}
  const result=await Promise.allSettled(advanced?advanced.textures:[plate('low'),plate('high')]);
  if(!result.every(t=>t.status==='fulfilled')){
   for(const t of result)if(t.status==='fulfilled')t.value.dispose();
@@ -130,6 +136,7 @@ export async function installPassSky(scene,materials,classic){
  const keyLow=from(R.low.directLinear),keyHigh=from(R.high.directLinear),kh=new T.Color(),fogHue=new T.Color(),top=extras.photographedHorizon.value;
  const hLow=from(R.low.horizonSRGB).convertSRGBToLinear(),hHigh=from(R.high.horizonSRGB).convertSRGBToLinear();
  if(transport){hLow.fromArray(data.low.horizonLinear);hHigh.fromArray(data.high.horizonLinear);scene.userData.measuredSkyAir=transport;}
+ if(layered)scene.userData.layeredAerial=layered;
  for(const mat of materials){Object.assign(mat.uniforms,extras);mat.fragmentShader=mat.fragmentShader.replace(classic,full);mat.needsUpdate=true;}
  scene.add(probe);scene.userData.passSky='ready';scene.userData.movingSky=advanced?'ready':'v51';
  const appeared=performance.now();
@@ -137,6 +144,7 @@ export async function installPassSky(scene,materials,classic){
  return function update({t,sy,dir,mist,sun,hemi}){
   const factors=skyFactors(sy,mist),{stage,direct,strength,density}=factors;
   const w=factors.w*smooth(0,900,performance.now()-appeared);
+  layered?.update(w,stage,mist);
   const inv=1/(Math.hypot(dir.x,dir.z)||1),s=dir.x*inv,c=dir.z*inv;
   extras.skyPhase.value.set(w,stage,s,c);const driftNow=(advanced?.drift??drift)(t);extras.skyDrift.value.fromArray(driftNow);
   probe.intensity=w*strength;

@@ -95,3 +95,8 @@ The non-playable outer mountains adapt two **CC0 1.0** distributions from the **
 
 ### West pass: exposed root systems and decaying deadwood
 [Poly Haven Pine Roots](https://polyhaven.com/a/pine_roots) and [Tree Stump 02](https://polyhaven.com/a/tree_stump_02), Rob Tuytel; [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), Rico Cilliers. Geometry and albedo under [CC0 1.0](https://polyhaven.com/license). Six source meshes reduced to metric LODs; registered photos packed into one atlas. Exact source files and SHA-256 checksums: `dist/media/forest-relics/provenance.json`.
+
+**West pass weathered verge (optional):** [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path), eye-candy.xyz via Poly Haven, [CC0](https://polyhaven.com/license). Adaptation: combined unlit albedo, registered OpenGL normal, ambient occlusion, roughness and scan displacement for the west pass mineral-to-duff transition. Source and output hashes: `dist/media/verge-ecotone/provenance.json`.
+
+### Roadside radiance for SUV coachwork and glazing
+The optional clear-coat/glazing/metal response uses the actual route TIN and tree placements, the existing [Poly Haven Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium) photographic distant crown (Rico Cilliers, Rob Tuytel), and the existing sky photographs credited in `dist/media/moving-sky/sources.json`. These photographic inputs are [CC0](https://polyhaven.com/license). No replacement car model; the vehicle remains vinish.dev's CC BY 4.0 Luxury SUV. Provenance and output hash: `dist/media/vehicle-coachwork/provenance.json`.

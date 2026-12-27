@@ -1,0 +1,53 @@
+{
+  "description": "Four local angular proxies from actual roadside TIN, planting, photographic crown LOD and day/night sky. These are NOT realtime scene captures.",
+  "sources": {
+    "dist/media/fir/far-crowns.png": "7b3d17614ddef36b3054360dcaeebfa0772f6bbdec9c4017f87412c31622e79e",
+    "dist/media/moving-sky/dawn.webp": "d40dac831d555d8546aa8e66df94d44070e93dc559e7be16759773f8f62a0723",
+    "dist/media/moving-sky/day.webp": "177bf0caba3a06ac1b7e734d648ba0f539ec993ccfb10dd23bff790ddcfdd127"
+  },
+  "method": "Premultiplied linear reflected ground and alpha-coded sky visibility (.0627 to 1), with mip-safe 8px borders. Actual stop anchors and source seed. See tools/bake-vehicle-probe-site.mjs and bake-vehicle-probes.py.",
+  "anchors": [
+    {
+      "x": -604.5027286165093,
+      "y": 80.28681299582865,
+      "z": 638,
+      "nearbyTrees": 3889,
+      "projectedTrees": 2812,
+      "upperSkyFraction": 0.83067
+    },
+    {
+      "x": -305.0477955457662,
+      "y": 22.309999923706055,
+      "z": -82,
+      "nearbyTrees": 3960,
+      "projectedTrees": 1948,
+      "upperSkyFraction": 0.87941
+    },
+    {
+      "x": -535.915467909724,
+      "y": 62.88726495558469,
+      "z": -927,
+      "nearbyTrees": 4323,
+      "projectedTrees": 2314,
+      "upperSkyFraction": 0.8773
+    },
+    {
+      "x": -706.4816169453326,
+      "y": 166.37366210862004,
+      "z": -1807,
+      "nearbyTrees": 1381,
+      "projectedTrees": 255,
+      "upperSkyFraction": 0.83749
+    }
+  ],
+  "angularRays": 640,
+  "distancesPerRay": 210,
+  "product": {
+    "file": "radiance.webp",
+    "width": 1024,
+    "height": 512,
+    "bytes": 43778,
+    "sha256": "b158adac5b8fc402812a909425361169ab08925e39bc8ed2a6b5c56983e1f257"
+  },
+  "license": "CC0 photo derivatives; see original far-crowns-provenance.json and moving-sky/sources.json."
+}

@@ -24,16 +24,16 @@ export function createValleyAir(){
  // AND its dawn haze is needed. A failed/blocked import never changes GLSL or
  // the historical program key. Retain the matched variant across noon/night
  // to avoid recompiling repeatedly as the sun passes the haze threshold.
- let owner=null,matched=false;
+ let owner=null,matched=false,layered=null;
  const live=new Set();
  function track(mat){
   if(live.has(mat))return;
   live.add(mat);
   mat.addEventListener('dispose',function retired(){live.delete(mat);mat.removeEventListener('dispose',retired);});
  }
- function matchesSky(next){
-  if(next===matched)return;
-  matched=next;
+ function matchesSky(next,feature){
+  if(next===matched&&feature===layered)return;
+  matched=next;layered=feature;
   // Three caches the program per material version: changing only the callback
   // or key would leave a previously linked shader live. Invalidate once on
   // the genuine mode transition; uncompiled materials simply take the new key.
@@ -86,16 +86,18 @@ uniform vec3 ${matched?'wmAirSun,wmAirBack,wmAirFront':'wmAirSun'};
   }
  }
  #include <opaque_fragment>`);
+     layered?.patch(shader);
     };
-    mat.customProgramCacheKey=()=>key+(matched?':valley-air-matched-v2':':valley-air-v1');
+    mat.customProgramCacheKey=()=>key+(layered?':valley-air-layered-v1':matched?':valley-air-matched-v2':':valley-air-v1');
    }
   });
  }
  function update(dir,mist,hour){
   sun.value.copy(dir);density.value=valleyAirStrength(hour,mist);
   const air=owner?.userData.measuredSkyAir;
-  matchesSky(!!air&&(matched||density.value>.0001));
-  if(air&&density.value>0){back.value.copy(air.cool);forward.value.copy(air.warm);}
+  const feature=air?owner?.userData.layeredAerial??null:null;
+  matchesSky(!!air&&(matched||density.value>.0001||!!feature),feature);
+  if(air&&(density.value>0||feature)){back.value.copy(air.cool);forward.value.copy(air.warm);}
   else{back.value.fromArray(cool);forward.value.fromArray(warm);}
  }
  return {install,update,installMaterial:mat=>install({traverse:fn=>fn({isMesh:true,material:mat})})};

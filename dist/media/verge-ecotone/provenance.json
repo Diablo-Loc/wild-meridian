@@ -1,0 +1,47 @@
+{
+  "atlas": {
+    "bytes": 834176,
+    "frames": [
+      "sRGB unlit albedo",
+      "GL normal X, normal Y, roughness",
+      "AO, displacement, displacement"
+    ],
+    "sha256": "88ee1b681e7d84b1495b2f55885e201edc320ee3b9edfd5ffc677c7b07e3a46f",
+    "size": 768
+  },
+  "authors": {
+    "eye-candy.xyz": "All"
+  },
+  "bounded_apparent_relief_m": 0.018,
+  "inputs": {
+    "Diffuse": {
+      "md5": "8fd2cfd0f6498288510429bd5a0bf0a1",
+      "sha256": "a662000ff3f7f64e23c25d2b8cd5947b9c8fd893510c5ed49c0daa2847004758",
+      "size": 1234067,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_diff_1k.jpg"
+    },
+    "Displacement": {
+      "md5": "ad826a9329e5c4f364139385c1d863d6",
+      "sha256": "85fa1329cacd71485af9ff6c72ce8327384514ecafaff7c46033585a8ac580a8",
+      "size": 639210,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_disp_1k.jpg"
+    },
+    "arm": {
+      "md5": "aa4afa93d80b336bd8ca2c8aaaf54110",
+      "sha256": "e38820894100350df10c2490dbe8a1b4c31dc523266a84c6c7a1a829d2792502",
+      "size": 848546,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_arm_1k.jpg"
+    },
+    "nor_gl": {
+      "md5": "4a7c5fc32e1a057bd54507212554114b",
+      "sha256": "2866303f71066f42bd218410bf6d38d9a21cda34c6e3543a8ac92900b7a09c75",
+      "size": 1416394,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stony_dirt_path/stony_dirt_path_nor_gl_1k.jpg"
+    }
+  },
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://polyhaven.com/license",
+  "note": "Depth range for this style is an authored 18 mm upper bound, not a source-calibrated physical elevation. World positions, depth and collisions are unchanged.",
+  "source": "https://polyhaven.com/a/stony_dirt_path",
+  "tile_span_m": 2.17
+}

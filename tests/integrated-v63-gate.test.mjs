@@ -9,11 +9,11 @@ import {createCrownBreeze,firstStem} from '../dist/crown-breeze.mjs';
 const get=f=>read(new URL('../'+f,import.meta.url),'utf8');
 const buffer=f=>{const a=read(new URL('../dist/media/'+f,import.meta.url));return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);};
 test('V63 emits independently versioned diagnostics and adds six required native gates without removing earlier phases',()=>{
- const wf=get('.github/workflows/webgl-probe.yml'),phases=wf.match(/phase: \[([^\]]+)\]/)[1].split(', ');
+ const wf=get('.github/workflows/webgl-probe.yml'),phases=wf.match(/phase: \[([^\]]+)\]/)[1].split(', ').filter(p=>!p.startsWith('v64-'));
  assert.equal(new Set(phases).size,58);assert.equal(phases.length,58);
  for(const p of ['integrated-v62','forest-edge-r3','old-growth','headwall-survey','gameplay','v63-strata','v63-breeze','v63-relics','v63-static','v63-compare-16','v63-compare-32'])assert.ok(phases.includes(p));
  assert.match(wf,/if-no-files-found: error/);assert.match(wf,/actions\/upload-artifact@v4/);assert.match(wf,/11620ab255bef640f281ab9082d4e9d2a56bc71a/);
- assert.match(get('dist/index.html'),/data-release="v63"/);assert.match(get('dist/game.mjs'),/JSON\.stringify\(\{\.\.\.d,release,sceneBuild,massifBuild/);
+ assert.match(get('dist/index.html'),/data-release="v64"/);assert.match(get('dist/game.mjs'),/JSON\.stringify\(\{\.\.\.d,release,sceneBuild,massifBuild/);
  const gate=get('tools/integrated-v63-qa.mjs');assert.match(gate,/\['baseline','candidate','offline'\]/);assert.match(gate,/report\.images\.length,12/);
  assert.match(gate,/__wm63NearDepth/);assert.match(gate,/readRenderTargetPixels/);assert.match(gate,/res\.writeHead\(404\)/);
 });

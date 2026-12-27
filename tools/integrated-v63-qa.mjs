@@ -1,3 +1,4 @@
+import {verifyLiteralRoute} from './literal-route-controls.mjs';
 // Render three independent sessions: pinned v62, healthy full v63, and real
 // module 404s in v63. Read the native color attachment BEFORE the independent
 // ground/depth oracle renders any diagnostic colors. No overlays, mock scenes,
@@ -62,6 +63,7 @@ let mode='baseline',ledger=[],serverErrors=[];
 const server=createServer(async(req,res)=>{const root=mode==='baseline'?resolve(base):dist,events=ledger,m=mode;
  try{const u=new URL(req.url,'http://localhost'),f=resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+sep))throw Error('outside dist');
   const record=status=>res.once('finish',()=>events.push([u.pathname,status]));
+  if(m!=='literal'&&['/verge-ecotone.mjs','/layered-aerial.mjs','/vehicle-coachwork.mjs'].includes(u.pathname)){record(404);res.writeHead(404);res.end('V63 isolated photographic comparison: later optional module unavailable');return;}
   if(m==='offline'&&features.includes(u.pathname)){record(404);res.writeHead(404);res.end('V63 optional module unavailable');return;}
   const bytes=await readFile(f),src=m==='literal'?bytes:instrumentFixedSource(u.pathname,bytes,bridges);record(200);res.writeHead(200,{'Content-Type':mime[extname(f)]??'application/octet-stream','Cache-Control':'no-store'});res.end(src);
  }catch(e){if(e.code!=='ENOENT')serverErrors.push(String(e));res.writeHead(404);res.end();}
@@ -87,7 +89,7 @@ try{
   await writeFile(resolve(dir,kind+'-'+name+'-programs.json'),JSON.stringify({cap,components,depth:shot.depth,programs:shot.programs},null,2));
   console.log('native canopy program witness',cap,kind,name,JSON.stringify(components.compiled));
   verifyPose(shot,cap,false);assert.ok(components.compiled.length>0&&components.compiled.every(a=>a.linked&&budget(a,cap)&&a.strata===(kind==='candidate')&&a.wind===(kind==='candidate')),'actual linked canopy programs');
-  assert.equal(components.static,kind!=='baseline');assert.equal(components.release,kind==='baseline'?null:'v63');
+  assert.equal(components.static,kind!=='baseline');assert.equal(components.release,kind==='baseline'?null:'v64');
   assert.equal(raw.length,beauty.w*beauty.h*4);assert.ok(beauty.w>=400&&beauty.h>=225);assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
   assert.ok(shot.fullColors>9&&shot.fullAlpha===255&&beauty.draws>1&&beauty.tris>100000);
   const row={kind,name,file,width:beauty.w,height:beauty.h,rgbaSHA:createHash('sha256').update(raw).digest('hex'),pngSHA:createHash('sha256').update(png).digest('hex'),draws:beauty.draws,tris:beauty.tris,camera:shot.camera,geometry:shot.geometry,depth:shot.depth,components};
@@ -104,30 +106,7 @@ try{
  }finally{await p.close();}}
  // Finally open the ordinary no-query entry, without camera/source injection,
  // and use only UI, keyboard and the user-facing diagnostic to prove controls.
- mode='literal';ledger=[];const user=await browser.newPage({viewport:{width:640,height:360},deviceScaleFactor:1}),problems=[];
- try{
- user.on('pageerror',e=>problems.push(String(e)));user.on('console',m=>{if(m.type()==='error'&&/shader error|context lost|too many|validate_status|invalid_operation/i.test(m.text()))problems.push(m.text());});
- await user.addInitScript(cap=>{const p=WebGL2RenderingContext.prototype,g=p.getParameter;p.getParameter=function(v){const n=g.call(this,v);if(v===this.MAX_TEXTURE_IMAGE_UNITS)return cap===16?Math.min(16,n):n;return v===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS&&cap===16?Math.min(32,n):n;};},cap);
- const wait=(fn,arg=null)=>user.waitForFunction(fn,arg,{timeout:120000});
- await user.goto('http://127.0.0.1:'+server.address().port+'/',{waitUntil:'domcontentloaded',timeout:120000});assert.equal(new URL(user.url()).search,'');
- await user.getByRole('button',{name:'Bắt đầu khám phá'}).click({timeout:120000});
- await wait(()=>document.querySelector('#game')?.dataset.renderer==='webgl'&&document.querySelector('#intro').hidden);
- const map=async()=>{await user.keyboard.press('KeyM');await user.locator('#journal[open]').waitFor();};
- await map();assert.equal(await user.locator('#quality').inputValue(),'auto');await user.locator('#quality').selectOption('1');await user.locator('#close').click();
- const diag=async()=>{await map();const x=JSON.parse(await user.locator('#terrainDiag').textContent());await user.locator('#close').click();return x;};
- const ready=async()=>{let d;for(let i=0;i<24;i++){d=await diag();if(d.scan===(cap===16?'ready':'full'))break;await user.waitForTimeout(500);}
-  assert.equal(d.api,'WebGL2');assert.equal(d.release,'v63');assert.equal(d.fragmentUnits,cap);assert.equal(d.mode,cap===16?'compatible':'full');assert.equal(d.scan,cap===16?'ready':'full');
-  assert.ok(Object.values(d.groups).filter(Boolean).every(x=>x.linked&&x.within&&x.samplers<=cap));return d;};
- const dist=(a,b)=>Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z);
- const step=async(n,d)=>{await user.keyboard.down('KeyW');try{await wait(k=>parseInt(document.querySelector('#velocity').textContent)>k,n);await user.waitForTimeout(d);}finally{await user.keyboard.up('KeyW');}};
- const start=await ready();assert.equal(await user.locator('#mode').textContent(),'Đi bộ');let walking=start;for(let i=0;i<4&&dist(start,walking)<1;i++){await step(0,400);walking=await diag();}
- assert.ok(dist(start,walking)>=1);await user.keyboard.press('KeyE');await wait(()=>document.querySelector('#mode').textContent==='Lái xe');
- const car=await diag();await step(6,850);await user.keyboard.down('Space');try{await wait(()=>document.querySelector('#velocity').textContent==='0 km/h');}finally{await user.keyboard.up('Space');}
- const stopped=await diag();assert.ok(dist(car,stopped)>1);await user.keyboard.press('KeyC');await wait(()=>document.querySelector('#status').textContent==='Góc nhìn thứ nhất');await user.keyboard.press('KeyC');await wait(()=>document.querySelector('#status').textContent==='Góc nhìn thứ ba');
- await user.keyboard.press('KeyE');await wait(()=>document.querySelector('#mode').textContent==='Đi bộ');await map();await user.locator('#close').click();
- assert.ok(await user.evaluate(()=>typeof window.__wmJoinReady==='undefined'&&typeof window.__wm63Components==='undefined'));
- assert.deepEqual(problems,[]);report.literal={cap,release:start.release,walking:dist(start,walking),driving:dist(car,stopped),braked:true,view:true,map:true,exited:true};
- }finally{await user.close();}
+ mode='literal';ledger=[];report.literal=await verifyLiteralRoute(browser,'http://127.0.0.1:'+server.address().port+'/',cap,'v64');
  for(const name of Object.keys(poses)){
   const a=frames['baseline-'+name],b=frames['candidate-'+name];assert.deepEqual(a.row.camera,b.row.camera);assert.deepEqual(a.row.geometry,b.row.geometry);assert.equal(a.raw.length,b.raw.length);
   let changed=0;for(let i=0;i<a.raw.length;i+=4){assert.equal(a.raw[i+3],255);assert.equal(b.raw[i+3],255);if(Math.max(...[0,1,2].map(k=>Math.abs(a.raw[i+k]-b.raw[i+k])))>4)changed++;}
