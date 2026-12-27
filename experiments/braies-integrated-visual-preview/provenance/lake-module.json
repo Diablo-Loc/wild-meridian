@@ -1,0 +1,115 @@
+{
+  "schema": "wm-braies-lake-reflection-overlay-v1",
+  "version": "1.0.0",
+  "status": "HOLD_UNTESTED_NATIVE",
+  "purpose": "Standalone Braies 200m pilot water only; optional exact exterior visual surface. No V67 modifications or deployment.",
+  "dependencies": {
+    "innerPilotZIP": "1cbff31aee8972544e9dbf3b19bd8228021fe6fbb31bb1257560b79e15964504",
+    "surveyMeta": "56e6c8062a78a90127b7c674d81c8bf7f76ee3297a7eb5912fcf9ac6cc55db18",
+    "shoreClips": "89615a4a8a0fe08c08041490a7f4353d608e9146c4750c250526d25d3233af8b",
+    "groundColor": "ed210ac8fd0cd687ddbcd5338eb60763c9925719d7a8fd338f36eb6b46c15e9d",
+    "originalCanopyManifest": "75fb2e5ee2cc6a0c3f1798aa73bacf07031a1f6f5d4a4460774de258aa0e32ed",
+    "outerMetaCPUFixture": "69a207eac4ce2f85a0eb11db2e3865ad3406d00dceeb90b568ab8067da76317c",
+    "outerClipsCPUFixture": "45767905491e7c5bf07b90679386e31d874145a052fd47a134f28ed1e9d208b1",
+    "revisedFarAtlas": "904066477603b5ee011e27aea2eba7f0adbf4b8fe5d55b103e2ea50351e91d0c",
+    "revisedFarGeometry": "625f64e293a3741b493234a33bd55c24d31b97af620c3fb053c776867957c6dc",
+    "revisedCanopyModule": "28e20c1a8bb776ece953038fa75d75e41ec3d79f51ebc12d1f8fdd8e38bb11f1",
+    "sharedLightingModule": "61813d7ab3d1af3c572d6f12addec3af6e9a71e4e8758c58a498d4ce267dae17"
+  },
+  "tests": {
+    "fullPilotBeforeFinalGuardAddition": "19/19 passed, original+lake+outer+real404",
+    "finalFocused": "8/8 passed, including explicit duplicate-exterior and revised-far-incomplete guard code",
+    "actualRevisedProxyCPU": "actual source fir/pine meshes/atlas, 778 rows same transforms, 28354 local faces/3 draws, maximum source transform position error 0.0000049251 m",
+    "sharedSkySourceComposition": "actual braiesSkyGLSL helper composed once; actual native link pending",
+    "native": "not run; local browser unavailable; root combined native only"
+  },
+  "proof": {
+    "originalWaterFaces": 17,
+    "outerWaterFaces": 88,
+    "outerOfficialAreaM2": 324672.25867693004,
+    "outerFloat32ProjectedAreaM2": 324672.2596285745,
+    "originalClosureFaces": 758,
+    "outerClosureFaces": 1588,
+    "outerSourceEdgeSegments": 794,
+    "outerSourceVertexHeightMaxErrorM": 4.687636270261919e-07,
+    "exactWetInnerSharedIntervals": {
+      "xW": [
+        [
+          70.80731201171875,
+          98.75
+        ]
+      ],
+      "xE": [],
+      "zN": [
+        [
+          33.28144836425781,
+          60.57907485961914
+        ]
+      ],
+      "zS": [
+        [
+          -98.75,
+          27.611576080322266
+        ]
+      ]
+    },
+    "originalLandFaces": 9682,
+    "wholeOpticalAtlas": [
+      554,
+      1252
+    ],
+    "wholeDistanceMaxErrorM": 0.46359614329365706,
+    "wholeAtlasInnerBorderContinuityErrorM": 0.00019867246510330006,
+    "provisionalLocalY": 0,
+    "bathymetry": false,
+    "actualOldProxyFaces": 23686,
+    "actualRevisedProxyFaces": 28354,
+    "outerProxyFacesExpected": 30193,
+    "totalRevisedProxyFacesExpected": 58547,
+    "actualOldProxyDraws": 4,
+    "actualRevisedProxyDraws": 3,
+    "totalRevisedProxyDrawsExpected": 4,
+    "maxShaderSamplers": 4,
+    "maxLiveProxyHz": 8,
+    "nativeShaderLink": false,
+    "gpuTimingMeasured": false
+  },
+  "files": {
+    "overlay/lake-reflection.mjs": {
+      "sha256": "8c446630bc008e3fa5024f48e2d55d5c485d095a74636f46d233f789f95c277e",
+      "bytes": 29716
+    },
+    "overlay/tests/lake-reflection.test.mjs": {
+      "sha256": "cf9b4d0908929405c7ba8b101ee5058abd126b973f782757ce644b9354a4c34f",
+      "bytes": 6994
+    },
+    "overlay/tests/lake-reflection-outer.test.mjs": {
+      "sha256": "b25e8f1e8343967b68e49d6ac609143c40277f4e3dbb64042a714cd0ab146016",
+      "bytes": 7271
+    },
+    "overlay/tests/lake-reflection-404.test.mjs": {
+      "sha256": "ffd6a078832d3fba56eca1ddcba9338ff6d746572ff5d7361b6c063e1831cc78",
+      "bytes": 3289
+    },
+    "overlay/tools/lake-native-qa.mjs": {
+      "sha256": "949759f7a0bcaae71e4286624c3ca4adb4a8a8dd36e5877f968ecd1581c8926f",
+      "bytes": 12549
+    },
+    "overlay/BRAIES-LAKE-INTEGRATION.md": {
+      "sha256": "14eea97ac3cb1a774e9c54b6c3108b566d59b21aa8ce2682991509bf282ff890",
+      "bytes": 10623
+    },
+    "integration/pilot-lake-hooks.patch": {
+      "sha256": "41f65559f3264099d7dca37bb4908a4ac3c662629c668179411199c0dbe06d00",
+      "bytes": 13973
+    },
+    "integration/pilot-local-water-example.mjs": {
+      "sha256": "48e29f47dfae8e77006e2646adba8e01f7e7c4cc693e99ac7b0082c795183f78",
+      "bytes": 14282
+    },
+    "verification/full-pilot-19-tests.log": {
+      "sha256": "58e27353ff819dad075872cd8c2f3c9b355bcbfed4571271229688946764c851",
+      "bytes": 5520
+    }
+  }
+}

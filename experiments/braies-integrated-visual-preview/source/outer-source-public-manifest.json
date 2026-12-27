@@ -1,0 +1,95 @@
+{
+  "schema": "wm-braies-outer-public-source-v1",
+  "crs": "EPSG:25832 ETRS89/UTM32N",
+  "register": {
+    "affine": [
+      735398.7500008999,
+      2.5,
+      0.0,
+      5176701.249878633,
+      0.0,
+      -2.5
+    ],
+    "width": 480,
+    "height": 640,
+    "nativeStepM": 2.5,
+    "sourceNoData": -9999.0,
+    "sourceValidCount": 307200,
+    "outerEdgesEN": [
+      735398.7500008999,
+      5175101.249878633,
+      736598.7500008999,
+      5176701.249878633
+    ],
+    "outerNativeCenterXZ": [
+      -598.75,
+      -348.75,
+      598.75,
+      1248.75
+    ],
+    "orthoSize": [
+      1200,
+      1600
+    ],
+    "orthoPixelM": 1,
+    "innerOverlapPixelOffsetXY": [
+      200,
+      100
+    ],
+    "innerOverlapCountDTM": 6400,
+    "innerOverlapCountDSM": 6400,
+    "innerDTMSourceHash": "dcce3676f0b240d83e4786a90014a947daa203159ea5723004432af297b9245d",
+    "innerDSMSourceHash": "404511a0f1903c5e405e3bdf5ab4566e854cb58e178294e822d251265018206c",
+    "centerE": 735998.7500008999,
+    "centerN": 5176351.249878633,
+    "h0": 1490.4100341796875,
+    "h0Note": "Existing pilot local vertical origin only. NOT verified level or bathymetry."
+  },
+  "actualStats": {
+    "dtmMinM": 1480.3399658203125,
+    "dtmMaxM": 2090.14990234375,
+    "dsmMinM": 1481.20751953125,
+    "dsmMaxM": 2092.32373046875,
+    "dsmMinusDtmP95M": 19.8768310546875
+  },
+  "actualFiles": {
+    "dtm-outer.tif": {
+      "sha256": "5bd3c1398a414dabf4e075b173153652b64cef707c3cd3b6abac0608073edd77",
+      "bytes": 1966500,
+      "httpStatus": 200,
+      "URL": "https://geoservices9.civis.bz.it/geoserver/ows?service=WCS&version=2.0.1&request=GetCoverage&coverageId=p_bz-Elevation__DigitalTerrainModel-2.5m&subset=E(735400,736600)&subset=N(5175100,5176700)&format=image/tiff"
+    },
+    "dsm-outer.tif": {
+      "sha256": "1c25094d13c8d240f301015981d6ea0a046f3257e876e462b5874bf1d7461f51",
+      "bytes": 1966500,
+      "httpStatus": 200,
+      "URL": "https://geoservices9.civis.bz.it/geoserver/ows?service=WCS&version=2.0.1&request=GetCoverage&coverageId=p_bz-Elevation__DigitalElevationModel-2.5m&subset=E(735400,736600)&subset=N(5175100,5176700)&format=image/tiff"
+    },
+    "ortho-outer.png": {
+      "sha256": "2979552fbf1550b2cf1c4c09e9e754f54e8d4dd9417620142b130d8625e84865",
+      "bytes": 3230579,
+      "httpStatus": 200,
+      "URL": "https://geoservices.buergernetz.bz.it/mapproxy/ows?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=p_bz-Orthoimagery%3AAerial-2006-RGB&STYLES=&SRS=EPSG%3A25832&BBOX=735398.7500008999%2C5175101.249878633%2C736598.7500008999%2C5176701.249878633&WIDTH=1200&HEIGHT=1600&FORMAT=image%2Fpng"
+    },
+    "lake-wfs-feature.json": {
+      "sha256": "4553252c3b28a50f1cc5f66a412e8b455c21f3424c8febbdd45f5a0c3c12fff2",
+      "bytes": 3414,
+      "httpStatus": "copied prior verified official source",
+      "URL": "https://data.civis.bz.it/it/dataset/laghi/resource/97ba7eda-6394-4bfc-8f90-6a14e48a7107"
+    }
+  },
+  "sourceAttribution": {
+    "dtm_dataset": "https://data.civis.bz.it/it/dataset/modello-digitale-del-terreno-dtm-25m",
+    "dtm_wcs_resource": "https://data.civis.bz.it/it/dataset/modello-digitale-del-terreno-dtm-25m/resource/28b5248b-b568-4bc9-8f68-d86ee40198ff",
+    "dsm_wcs_resource": "https://data.civis.bz.it/dataset/modello-digitale-della-superficie-dsm-25m/resource/68c8660e-5909-4ff4-ac00-15dcb09f0301",
+    "ortho_wms_resource": "https://data.civis.bz.it/dataset/ortofoto-2006/resource/71f65a3b-63b0-4ac5-bd07-35d8c6a0136a",
+    "lake_wfs_resource": "https://data.civis.bz.it/it/dataset/laghi/resource/97ba7eda-6394-4bfc-8f90-6a14e48a7107",
+    "road_wfs_resource": "https://data.civis.bz.it/dataset/elementi-della-rete-di-trasporto-per-linterrogazione/resource/78825401-bad8-464a-b592-e50607b7629f",
+    "forest_wfs_resource": "https://data.civis.bz.it/dataset/foreste-tipi-forestali-tipologie-forestali/resource/dabbebd1-da1c-4a37-99f1-c67f57603cdc",
+    "elevation_technical": "https://natura-territorio.provincia.bz.it/it/modelli-digitali-di-elevazione",
+    "official_lake_report": "https://ambiente.provincia.bz.it/it/acqua/laghi-alto-adige/lago-di-braies",
+    "publisher": "Autonomous Province of Bolzano / South Tyrol; Ufficio Pianificazione territoriale e cartografia (DTM, DSM, ortho), Ufficio Gestione sostenibile delle risorse idriche (lake), Ripartizione Informatica (road), Ufficio Pianificazione forestale (ForestTypes).",
+    "licence": "CC0 1.0 Universal, verified official dataset and source resource metadata (specific DTM WCS resource linked from CCZero dataset, also prior project recorded). Technical datum ETRS89, orthometric heights based on province geoid. Do not claim exact 2026 appearance."
+  },
+  "notes": "Actual official raw DTM/DSM WCS & co-registered WMS 2006. CC0 source license per official dataset resources, no new guessed geometry. Raw DTM inner overlap exact. Do not interpret DTM under lake as bathymetry or infer official access. Source tile bounded, no route, no lake level change."
+}

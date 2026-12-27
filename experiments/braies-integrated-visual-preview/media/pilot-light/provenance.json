@@ -1,0 +1,107 @@
+{
+  "source": {
+    "product": "day.webp",
+    "asset": "sunflowers_puresky",
+    "authors": [
+      "Sergej Majboroda",
+      "Jarod Guest"
+    ],
+    "license": "CC0-1.0",
+    "licenseURL": "https://polyhaven.com/license",
+    "infoURL": "https://polyhaven.com/a/sunflowers_puresky",
+    "filesAPI": "https://api.polyhaven.com/files/sunflowers_puresky",
+    "source": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/sunflowers_puresky_4k.hdr",
+    "sourceBytes": 21248671,
+    "sourceMD5": "7ca3349587930ac40b2eb7720e093839",
+    "sourceSHA256": "d5bd90316896c6f9619f19752590f1ccac7b7190032aea28b808ccdbbc3b590e",
+    "productBytes": 120014,
+    "productSHA256": "177bf0caba3a06ac1b7e734d648ba0f539ec993ccfb10dd23bff790ddcfdd127",
+    "resolution": [
+      1536,
+      1536
+    ],
+    "sourceSolarElevationDegrees": 43.022461,
+    "exposure": 1.19
+  },
+  "previousMethod": "bake-moving-sky.py: true upper hemisphere octahedral directions, linear radiance sample, isolated solar disk removed when present, global luminance shoulder and sRGB. Existing scene-calibrated ambient/key retained.",
+  "lightingCoefficients": {
+    "asset": "sunflowers_puresky",
+    "sourceSHA256": "d5bd90316896c6f9619f19752590f1ccac7b7190032aea28b808ccdbbc3b590e",
+    "elevation": 0.7508836,
+    "beamRadius": 2,
+    "horizontalTarget": 3.08,
+    "upwardDiffuseRGB": [
+      0.956414,
+      1.039712,
+      1.037816
+    ],
+    "beamRGB": [
+      3.747939,
+      2.937041,
+      1.650243
+    ],
+    "horizonLinear": [
+      0.5402730107307434,
+      0.6018630266189575,
+      0.5527219772338867
+    ],
+    "horizonSunward": [
+      0.6743689775466919,
+      0.678396999835968,
+      0.5669670104980469
+    ],
+    "horizonAntisolar": [
+      0.5205219984054565,
+      0.5882449746131897,
+      0.5527219772338867
+    ],
+    "sh": [
+      [
+        0.919981,
+        0.882233,
+        0.756601
+      ],
+      [
+        0.175453,
+        0.292369,
+        0.388669
+      ],
+      [
+        0.337365,
+        0.321575,
+        0.260145
+      ],
+      [
+        -0.007931,
+        -0.002603,
+        0.002201
+      ],
+      [
+        -0.020279,
+        -0.015188,
+        -0.008355
+      ],
+      [
+        0.378716,
+        0.364292,
+        0.300586
+      ],
+      [
+        0.208419,
+        0.202119,
+        0.160885
+      ],
+      [
+        0.006729,
+        0.003446,
+        -0.000418
+      ],
+      [
+        -0.010243,
+        0.000541,
+        0.001249
+      ]
+    ]
+  },
+  "derivation": "Exact existing CC0 upper hemisphere photometric plate and measured SH/direct beam; no additional panorama or painted detail. Pilot is illustrative daylight at matching measured solar elevation, not a location photograph or exact capture date."
+}

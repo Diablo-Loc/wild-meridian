@@ -1,0 +1,121 @@
+name: Braies integrated visual research preview
+on:
+  push:
+    branches:
+      - experiment/braies-integrated-visual-preview
+permissions:
+  contents: read
+jobs:
+  exact-integrated-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Initialize actual experiment proof
+        run: |
+          mkdir -p "$RUNNER_TEMP/braies-integrated-proof"
+          printf 'ref=%s\nsha=%s\nstatus=pending actual verification\n' "$GITHUB_REF" "$GITHUB_SHA" > "$RUNNER_TEMP/braies-integrated-proof/identity.txt"
+          test "$GITHUB_REF" = refs/heads/experiment/braies-integrated-visual-preview
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Exact direct preview parent and unchanged normal game
+        run: |
+          set -euo pipefail
+          B=cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b
+          V=e1f31f12037ca42a489fc527bb3f945f58ed6a95
+          P="$RUNNER_TEMP/braies-integrated-proof"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = "$B"
+          test "$(git rev-parse "$B^{tree}")" = 421822219ca2960d69febb7bf75c09bbab897f21
+          test "$(git show -s --format=%P "$B")" = "$V"
+          test "$(git rev-parse "$V^{tree}")" = ed47ab19a4e8f8f8e93835b912259b10b5b46ee0
+          test "$(git rev-parse HEAD:dist)" = 7f7a8a3c0ba54b7d7e46303d658843bc75448e2a
+          git diff --exit-code "$B" HEAD -- dist .github/workflows/ci.yml .github/workflows/webgl-probe.yml .github/workflows/braies-walking-preview.yml experiments/braies-surveyed-walking
+          git diff --name-only "$B" HEAD | tee "$P/changed-files.txt"
+          while IFS= read -r f; do
+            case "$f" in
+              .github/workflows/braies-integrated-visual-preview.yml|experiments/braies-integrated-visual-preview/*) ;;
+              *) echo "Unexpected scope: $f" >&2; exit 1 ;;
+            esac
+          done < "$P/changed-files.txt"
+          git worktree add --detach "$RUNNER_TEMP/braies-base" "$B"
+          printf 'parent=%s\ntree=%s\ndist=%s\n' "$B" "$(git rev-parse HEAD^{tree})" "$(git rev-parse HEAD:dist)" >> "$P/identity.txt"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Materialize the exact historical native-verified base
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/braies-base/experiments/braies-surveyed-walking"
+          P="$RUNNER_TEMP/braies-integrated-proof"
+          cd "$B"
+          node tools/materialize-preview.mjs seed 2>&1 | tee "$P/base-seed.log"
+          docker build --platform linux/amd64 --tag braies-base-asset-tools:exact - < Dockerfile.assets 2>&1 | tee "$P/base-toolchain.log"
+          docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
+            --volume "$B:/pilot:rw" --workdir /pilot \
+            --env OPENBLAS_NUM_THREADS=1 --env OMP_NUM_THREADS=1 --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONHASHSEED=0 \
+            braies-base-asset-tools:exact sh -ec 'python3 tools/assert-python-toolchain.py && python3 tools/prepare-survey.py && python3 tools/pack-ground.py && python3 tools/place-canopy.py source media/canopy' \
+            2>&1 | tee "$P/base-regenerate.log"
+          node tools/materialize-preview.mjs verify | tee "$P/base-exact.json"
+          npm test 2>&1 | tee "$P/base-cpu-http.log"
+      - name: Seed exact integrated public sources from old base and pinned V67 donors
+        working-directory: experiments/braies-integrated-visual-preview
+        run: |
+          set -euo pipefail
+          node tools/seed-integrated-preview.mjs "$RUNNER_TEMP/braies-base/experiments/braies-surveyed-walking" "$GITHUB_WORKSPACE" | tee "$RUNNER_TEMP/braies-integrated-proof/integrated-seed.json"
+      - name: Regenerate actual outer survey and floor arrays offline
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/braies-integrated-proof"
+          I="$GITHUB_WORKSPACE/experiments/braies-integrated-visual-preview"
+          docker run --rm --network none --platform linux/amd64 --user "$(id -u):$(id -g)" \
+            --volume "$I:/pilot:rw" --workdir /pilot \
+            --env OPENBLAS_NUM_THREADS=1 --env OMP_NUM_THREADS=1 --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONHASHSEED=0 \
+            braies-base-asset-tools:exact sh -ec 'python3 tools/prepare-outer-survey.py && python3 tools/prepare-integrated-duff.py' 2>&1 | tee "$P/integrated-python-regenerate.log"
+          cd "$I"
+          node tools/prepare-forest-floor.mjs 2>&1 | tee "$P/integrated-floor-regenerate.log"
+      - name: All exact integrated files and unchanged source
+        working-directory: experiments/braies-integrated-visual-preview
+        run: |
+          set -euo pipefail
+          node tools/verify-integrated-files.mjs | tee "$RUNNER_TEMP/braies-integrated-proof/integrated-exact.json"
+          sha256sum -c INTEGRATED-MANIFEST.sha256 > "$RUNNER_TEMP/braies-integrated-proof/manifest-check.log"
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+      - name: Integrated source geometry and actual local HTTP verification
+        working-directory: experiments/braies-integrated-visual-preview
+        run: |
+          set -euo pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/braies-integrated-proof/integrated-cpu-http.log"
+      - name: Install pinned stock Playwright Firefox
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/braies-pw" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/braies-pw/node_modules/.bin/playwright" install --with-deps firefox 2>&1 | tee "$RUNNER_TEMP/braies-integrated-proof/firefox-install.log"
+          command -v xvfb-run
+      - name: Actual integrated native cap16/32, matched visual/controls and optional failure
+        timeout-minutes: 28
+        working-directory: experiments/braies-integrated-visual-preview
+        run: |
+          set -euo pipefail
+          export WM_PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/braies-pw/node_modules/playwright"
+          export WM_PILOT_CAPS=16,32
+          export WM_PILOT_INTEGRATED_EXTRAS=1
+          export WM_PILOT_QA_OUT="$RUNNER_TEMP/braies-integrated-proof/native"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          bash tools/run-integrated-native-xvfb.sh 2>&1 | tee "$RUNNER_TEMP/braies-integrated-proof/native.log"
+          test -s "$WM_PILOT_QA_OUT/native-result.json"
+          node -e 'const r=require(process.argv[1]);if(r.status!=="PASS_ACTUAL_INTEGRATED_WEBGL2"||r.hardwareFPS!==false||r.results.length!==8)process.exit(1)' "$WM_PILOT_QA_OUT/native-result.json"
+      - name: Preserve actual experiment evidence on pass or failure (no deploy)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: braies-integrated-actual-${{ github.sha }}
+          path: ${{ runner.temp }}/braies-integrated-proof/
+          if-no-files-found: error
+          retention-days: 14

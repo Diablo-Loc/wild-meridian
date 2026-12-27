@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "basePilotCommit": "cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b",
+  "sourceV67": "e1f31f12037ca42a489fc527bb3f945f58ed6a95",
+  "placementsSHA256": "400eb05bf8b3c1cdadcd52b87d4ef4617c4e19480a488a40a7a063f2e93365f7",
+  "models": {
+    "fir-near-relief": {
+      "faces": 9654,
+      "file": "fir-near.brc",
+      "baselineAnchorTop": 1.0
+    },
+    "fir-mid-full": {
+      "faces": 268,
+      "file": "fir-mid-full.brc",
+      "baselineAnchorTop": 0.991943359375
+    },
+    "far-fir": {
+      "faces": 24
+    },
+    "far-pine": {
+      "faces": 24
+    }
+  },
+  "files": {
+    "fir-near.brc": {
+      "sha256": "ab61f27c571c465b1f51f401bc60721de545b603f0cf2fb57981f3fd8b4549ed",
+      "bytes": 433198
+    },
+    "fir-near-fallback.brc": {
+      "sha256": "2ffec1f3451aa56ede4b82ebb11f158a4a225e2a31b08d520c87f09ab1566569",
+      "bytes": 588985
+    },
+    "fir-near-relief.webp": {
+      "sha256": "5b16f567a13552d307d668c6e6e4d0f00219c024c60260dae929dc58b41a1fd5",
+      "bytes": 722506
+    },
+    "fir-mid-full.brc": {
+      "sha256": "4e9a924a7326b2f4b189e250512a12e59a90b82625de531d4ef3d706b3b34380",
+      "bytes": 16600
+    },
+    "fir-mid-full.webp": {
+      "sha256": "ed8f7f10de641d5068666f8403dea663e00a9cb5ddaddde6028d8e2072703a76",
+      "bytes": 760466
+    },
+    "far-source-crowns.webp": {
+      "sha256": "904066477603b5ee011e27aea2eba7f0adbf4b8fe5d55b103e2ea50351e91d0c",
+      "bytes": 111080
+    },
+    "far-source-geometry.json": {
+      "sha256": "625f64e293a3741b493234a33bd55c24d31b97af620c3fb053c776867957c6dc",
+      "bytes": 13047
+    }
+  },
+  "sourceLicense": "Poly Haven Fir Tree 01 by Rico Cilliers / Rob Tuytel, CC0 1.0; existing exact source. Pine existing verified CC0 provenance. No external downloads.",
+  "sourceInputs": {
+    "mature-fir/tree.bin": "317cfc84ec9496d18899387edecdbd5b6575ac15e72d0a3d6d3756cdfad29f27",
+    "montane-stand/fir-near.bin": "6d2bdc584b94fab62063dc153dd3d18f4ff100d328bbdd8dd40f52694b7a0099",
+    "mature-fir/twigs.webp": "1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2",
+    "mature-fir/bark.webp": "c44a0c700389b34baecd588bdf714f55f8bcf853f61ff7b95d57585d1ecaf33a"
+  },
+  "sourceAnalysis": {
+    "baseline": {
+      "rawArea": 0.2491742655019028,
+      "iou": 0.5819384374456098,
+      "sourceRecall": 0.5989327749277265,
+      "union": 3602.0
+    },
+    "nearRelief": {
+      "rawArea": 0.5564745344975547,
+      "iou": 0.7288149020735362,
+      "sourceRecall": 0.8430989583333333,
+      "union": 5629.5
+    },
+    "midFull": {
+      "rawArea": 0.6532814624548844,
+      "iou": 0.6840007927929888,
+      "sourceRecall": 0.8111979166666667,
+      "union": 5579.0
+    },
+    "nearRawRatio": {
+      "median": 2.1038424918234186,
+      "max": 2.4994083759211647
+    },
+    "midRawRatioVsPriorNear": {
+      "median": 2.4767679289098075
+    }
+  },
+  "note": "Optional nearest-only G5 actual depth relief; G12 rejected. Base authentic near/mid independent. No native or hardware performance conclusion.",
+  "sourceToolchain": {
+    "python": "3.13.5",
+    "numpy": "2.2.4",
+    "scipy": "1.15.3",
+    "pillow": "11.1.0",
+    "webp": "1.5.0",
+    "cc": "Debian GCC 14.2.0",
+    "rasterSHA256": "84b151f50229a8ab70092b132665654170cd3cb3be4734ca27fef3c98ab02e8b",
+    "grid": 5,
+    "flags": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0"
+  }
+}

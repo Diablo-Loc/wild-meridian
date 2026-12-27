@@ -1,0 +1,8 @@
+# Braies woodland floor source credits
+All botanical, mineral and woody source assets and scans are CC0 1.0 Universal, https://polyhaven.com/license. Source preserved from exact Wild Meridian donor e1f31f12037ca42a489fc527bb3f945f58ed6a95; read included per-pack original provenance for authors, source URLs, hashes, mesh reductions and exact original donor mappings.
+
+- Original ground: [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Rock](https://polyhaven.com/a/mossy_rock), [Forest Leaves 02](https://polyhaven.com/a/forest_leaves_02); additional genuine duff scan from donor humus provenance (registered colour, GL normal, rough/AO). No orthophoto used as diffuse texture.
+- Botanical source: exact licensed Gras/Weed/Fern plants (see living-flora-provenance.json), [Moss 01](https://polyhaven.com/a/moss_01), [Shrub 03](https://polyhaven.com/a/shrub_03), [Fern 02](https://polyhaven.com/a/fern_02), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02); source reduced real individual foliage and multi-root colonies, actual directional clump projections.
+- Woody source: [Pine Roots](https://polyhaven.com/a/pine_roots), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01) and exact donor stumps/branch scans; original forest-relics provenance included.
+- Stones: actual reduced CC0 mossy rock scans in original Alpine sward pack; exact donor provenance included.
+- Source terrain and reserved corridor remain the original survey pilot's independently cited/licensed sources. Source flora and woody/stone allocations are plausible authored ecological proxies, not field observations.

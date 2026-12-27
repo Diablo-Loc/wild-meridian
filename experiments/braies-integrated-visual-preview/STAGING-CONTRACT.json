@@ -1,0 +1,734 @@
+{
+  "copyFromExactBase": {
+    "media/canopy/asset-manifest.json": {
+      "bytes": 8217,
+      "sha256": "75fb2e5ee2cc6a0c3f1798aa73bacf07031a1f6f5d4a4460774de258aa0e32ed",
+      "source": "media/canopy/asset-manifest.json"
+    },
+    "media/canopy/far-crowns-provenance.json": {
+      "bytes": 2279,
+      "sha256": "df7d281bbda512704537a273668fc042ebb06cdf65b8bf453c4e24eafceccdac",
+      "source": "media/canopy/far-crowns-provenance.json"
+    },
+    "media/canopy/far-crowns.png": {
+      "bytes": 152525,
+      "sha256": "7b3d17614ddef36b3054360dcaeebfa0772f6bbdec9c4017f87412c31622e79e",
+      "source": "media/canopy/far-crowns.png"
+    },
+    "media/canopy/fir-bark.webp": {
+      "bytes": 200536,
+      "sha256": "20aeeefff47602a98a5f75febac8084d4c05c9b48c9cdae442687209b909ab06",
+      "source": "media/canopy/fir-bark.webp"
+    },
+    "media/canopy/fir-boughs-provenance.json": {
+      "bytes": 588,
+      "sha256": "2e06965dbe77be6aa9933dab61af342facc9586732c2f1123d7cf72f536a5740",
+      "source": "media/canopy/fir-boughs-provenance.json"
+    },
+    "media/canopy/fir-mid.brc": {
+      "bytes": 9412,
+      "sha256": "3589cf1951bfae8859abc3d4915342bc663e7d0ba3c07c7ca0e29458ca2d25b3",
+      "source": "media/canopy/fir-mid.brc"
+    },
+    "media/canopy/fir-near-fallback.brc": {
+      "bytes": 588985,
+      "sha256": "2ffec1f3451aa56ede4b82ebb11f158a4a225e2a31b08d520c87f09ab1566569",
+      "source": "media/canopy/fir-near.brc"
+    },
+    "media/canopy/fir-needles.webp": {
+      "bytes": 713238,
+      "sha256": "8164ae92ad07f0f173b43952f5ab04303ae2a88ccdde4db099ffaffef5a48918",
+      "source": "media/canopy/fir-needles.webp"
+    },
+    "media/canopy/fir-normal.webp": {
+      "bytes": 145280,
+      "sha256": "b6df851e2e8f4d134c8528ed060d1b3a753a350e7cd7720fb1a93fa99be87f46",
+      "source": "media/canopy/fir-normal.webp"
+    },
+    "media/canopy/fir-provenance.json": {
+      "bytes": 1867,
+      "sha256": "6b3f56f46c18552bd60c1a825d420d2f4d950428d1d633cf31876cf588b0386d",
+      "source": "media/canopy/fir-provenance.json"
+    },
+    "media/canopy/fir-wood-atlas.webp": {
+      "bytes": 225038,
+      "sha256": "3fb4c9fe8d2f10f71b3c0439f5622934a295d98b07a6ff0aee0c51b0528a6ffd",
+      "source": "media/canopy/fir-wood-atlas.webp"
+    },
+    "media/canopy/mature-bough-provenance.json": {
+      "bytes": 1945,
+      "sha256": "15731ec6daf76195d7d389489f5e9adf5941b98c6864e9afbfae9177f06f2849",
+      "source": "media/canopy/mature-bough-provenance.json"
+    },
+    "media/canopy/montane-stand-provenance.json": {
+      "bytes": 6059,
+      "sha256": "810f32ce3353704f0268f01073269c88577c9ce778832d8cc7b0201891e74575",
+      "source": "media/canopy/montane-stand-provenance.json"
+    },
+    "media/canopy/old-growth-provenance.json": {
+      "bytes": 12552,
+      "sha256": "d60f3287d64ddbd77218bb594f7e04dc4c1a839806d543bfec634eda45e78752",
+      "source": "media/canopy/old-growth-provenance.json"
+    },
+    "media/canopy/pine-bark.webp": {
+      "bytes": 155850,
+      "sha256": "45ab20dce476f1fb4cb2bf8f1bb676588f90c5aaca7e15be6f09527400a7c821",
+      "source": "media/canopy/pine-bark.webp"
+    },
+    "media/canopy/pine-mid-needles.webp": {
+      "bytes": 276388,
+      "sha256": "d941dc181212c444a8904768f47ca996bba4404be63728a5cabddfde98bf32db",
+      "source": "media/canopy/pine-mid-needles.webp"
+    },
+    "media/canopy/pine-mid.brc": {
+      "bytes": 33112,
+      "sha256": "6de8b3b601ec91bad146bc6f3d5ae68b4718838615114931f231f99fb3be1dc8",
+      "source": "media/canopy/pine-mid.brc"
+    },
+    "media/canopy/pine-near-needles.webp": {
+      "bytes": 272522,
+      "sha256": "41a98bf2109a2f4fadda1eb0c989643bd1bd8316265c7b22c27615ae5b20afd6",
+      "source": "media/canopy/pine-near-needles.webp"
+    },
+    "media/canopy/pine-near.brc": {
+      "bytes": 1388941,
+      "sha256": "ee3f5c4af88ef13d59371342490616c51dc7d96091af56da1dcfba0baaa6aad6",
+      "source": "media/canopy/pine-near.brc"
+    },
+    "media/canopy/pine-normal.webp": {
+      "bytes": 311742,
+      "sha256": "6b303b145ac6a61f8a1c9a3a010f8548944c6408ef2948800a5ac05f6b2a163a",
+      "source": "media/canopy/pine-normal.webp"
+    },
+    "media/canopy/pine-wood-atlas.webp": {
+      "bytes": 112452,
+      "sha256": "17c29503c73427ccbb605b04b0e2c31fc542326761933ae0922db4b71f3028f1",
+      "source": "media/canopy/pine-wood-atlas.webp"
+    },
+    "media/canopy/placements.json": {
+      "bytes": 321208,
+      "sha256": "400eb05bf8b3c1cdadcd52b87d4ef4617c4e19480a488a40a7a063f2e93365f7",
+      "source": "media/canopy/placements.json"
+    },
+    "media/canopy/specimen-pine-provenance.json": {
+      "bytes": 1077,
+      "sha256": "57631eb4ed057db4cb9cd364696d114dd9dad83b2fc5a7ca91be65021637c132",
+      "source": "media/canopy/specimen-pine-provenance.json"
+    },
+    "media/humus/moss-albedo.webp": {
+      "bytes": 286854,
+      "sha256": "f52defa3470874f73afdaae1c1846ef906d126290a20a242153ce1147679b9fa",
+      "source": "media/humus/moss-albedo.webp"
+    },
+    "media/humus/moss-surface.webp": {
+      "bytes": 831938,
+      "sha256": "1f4a16f3b055101c33dbc4e05266343102d8447d6482218f7be486deef64baf9",
+      "source": "media/humus/moss-surface.webp"
+    },
+    "media/humus/provenance.json": {
+      "bytes": 4009,
+      "sha256": "5810b2eb9d02c3a9b271a564f961e54689dc6e3031d554b65f1be1672c29d0a9",
+      "source": "media/humus/provenance.json"
+    },
+    "media/materials/forest_ground_04-color.webp": {
+      "bytes": 247214,
+      "sha256": "48bb673f57496ac63bdffc90cb5e9c12df45e2e4c8e09c0500c60bd9cf7184d0",
+      "source": "media/materials/forest_ground_04-color.webp"
+    },
+    "media/materials/forest_ground_04-normal.webp": {
+      "bytes": 283254,
+      "sha256": "bc79eb2f31591b8ec6ff3944ffdb433f8a1557edad026869f11ba7fcd0272aa6",
+      "source": "media/materials/forest_ground_04-normal.webp"
+    },
+    "media/materials/forest_ground_04-rough.webp": {
+      "bytes": 116612,
+      "sha256": "36c3d104246a3e4c9e21877392e8941dd0a01656a1542ae4d8d474ea858d7cb2",
+      "source": "media/materials/forest_ground_04-rough.webp"
+    },
+    "media/materials/mossy_rock-color.webp": {
+      "bytes": 249240,
+      "sha256": "2620d6be3edb1d2deb6c4c543850ee671f10d867a16f91b45771614deb8b6e30",
+      "source": "media/materials/mossy_rock-color.webp"
+    },
+    "media/materials/mossy_rock-normal.webp": {
+      "bytes": 183038,
+      "sha256": "d50781f35ba82e70591d084382634c0fdab73702d31538a96caf2530a79b7874",
+      "source": "media/materials/mossy_rock-normal.webp"
+    },
+    "media/materials/mossy_rock-rough.webp": {
+      "bytes": 183142,
+      "sha256": "183a39c40d915d0c96434233384793cbc173d77b9423f6e79954bb0da3327b30",
+      "source": "media/materials/mossy_rock-rough.webp"
+    },
+    "media/materials/provenance.json": {
+      "bytes": 3245,
+      "sha256": "9881c8634ffcd9d625fad2c65cfe66076b02752a6a53fdf1dc32ab2f34b94b44",
+      "source": "media/materials/provenance.json"
+    },
+    "media/pilot-ground/ground-color-rgba8.bin": {
+      "bytes": 3145728,
+      "sha256": "ed210ac8fd0cd687ddbcd5338eb60763c9925719d7a8fd338f36eb6b46c15e9d",
+      "source": "media/pilot-ground/ground-color-rgba8.bin"
+    },
+    "media/pilot-ground/ground-surface-rgba8.bin": {
+      "bytes": 3145728,
+      "sha256": "25e3331c5a608f4b9549e33b21c004a7548ee10e25164e4d30f0f34f7a8837b7",
+      "source": "media/pilot-ground/ground-surface-rgba8.bin"
+    },
+    "media/pilot-ground/provenance.json": {
+      "bytes": 2277,
+      "sha256": "10b164975615e2f24e2f88e7a1d3fdddfe047857e5619d8797809836b4146004",
+      "source": "media/pilot-ground/provenance.json"
+    },
+    "media/survey/dsm-f32le.bin": {
+      "bytes": 25600,
+      "sha256": "cfd83bf6139298dcb3874c7e8176ec71c05cddf66f1a833def056f350200c30f",
+      "source": "media/survey/dsm-f32le.bin"
+    },
+    "media/survey/dtm-f32le.bin": {
+      "bytes": 25600,
+      "sha256": "ab164bca83b1ffa4c0571ca38ba7e3dc8d2b2b0b82817cfa20c22c6088bc9168",
+      "source": "media/survey/dtm-f32le.bin"
+    },
+    "media/survey/shore-clips.json": {
+      "bytes": 86309,
+      "sha256": "89615a4a8a0fe08c08041490a7f4353d608e9146c4750c250526d25d3233af8b",
+      "source": "media/survey/shore-clips.json"
+    },
+    "media/survey/survey.json": {
+      "bytes": 7318,
+      "sha256": "56e6c8062a78a90127b7c674d81c8bf7f76ee3297a7eb5912fcf9ac6cc55db18",
+      "source": "media/survey/survey.json"
+    },
+    "media/survey/water-mask-u8.bin": {
+      "bytes": 6400,
+      "sha256": "0c6b056ad9c48b58d3b873c282d57e0410ebaad9fced5c4d349a0dc04f22ca55",
+      "source": "media/survey/water-mask-u8.bin"
+    },
+    "source/dsm-sample.tif": {
+      "bytes": 26004,
+      "sha256": "404511a0f1903c5e405e3bdf5ab4566e854cb58e178294e822d251265018206c",
+      "source": "source/dsm-sample.tif"
+    },
+    "source/dtm-sample.tif": {
+      "bytes": 26004,
+      "sha256": "dcce3676f0b240d83e4786a90014a947daa203159ea5723004432af297b9245d",
+      "source": "source/dtm-sample.tif"
+    },
+    "source/lake-wfs-feature.json": {
+      "bytes": 3414,
+      "sha256": "4553252c3b28a50f1cc5f66a412e8b455c21f3424c8febbdd45f5a0c3c12fff2",
+      "source": "source/lake-wfs-feature.json"
+    },
+    "source/ortho-sample.png": {
+      "bytes": 260042,
+      "sha256": "4c21601e40537671221b03c6ce81ed4cdd36a0e7293b05d281d90de3f74de086",
+      "source": "source/ortho-sample.png"
+    },
+    "source/source-public-manifest.json": {
+      "bytes": 2660,
+      "sha256": "2eb8196461a547842210a217bd4bcfdf6acf0ff3d00f8db2e924e134973b8170",
+      "source": "source/source-public-manifest.json"
+    },
+    "vendor/THREE-LICENSE.txt": {
+      "bytes": 1081,
+      "sha256": "852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d",
+      "source": "vendor/THREE-LICENSE.txt"
+    },
+    "vendor/three.module.min.js": {
+      "bytes": 670681,
+      "sha256": "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6",
+      "source": "vendor/three.module.min.js"
+    }
+  },
+  "copyFromPinnedV67": {
+    "media/forest-floor/alpine-stones-provenance.json": {
+      "bytes": 4464,
+      "sha256": "71c257e52f955c11927f9ac95b6283705f531554695088d99fd83a475f80e9fb",
+      "source": "dist/media/alpine-sward/provenance.json"
+    },
+    "media/forest-floor/beds-color.webp": {
+      "bytes": 322690,
+      "sha256": "bcd0021063774f9224a09432a628214be4e0316572aa33a8a8b9eebec53e1019",
+      "source": "dist/media/woodland-colonies/beds-color.webp"
+    },
+    "media/forest-floor/beds-normal.webp": {
+      "bytes": 198578,
+      "sha256": "c5a0948f1a6e3d174e189102d0213e3439730412c4859df5e44f34a84feb7de4",
+      "source": "dist/media/woodland-colonies/beds-normal.webp"
+    },
+    "media/forest-floor/clumps.webp": {
+      "bytes": 111618,
+      "sha256": "53cfa44ac5144024439d563dfdccd623957cfe836fe067e2b664379288138bd3",
+      "source": "dist/media/woodland-colonies/clumps.webp"
+    },
+    "media/forest-floor/duff-albedo.webp": {
+      "bytes": 285094,
+      "sha256": "5395a1a3c555fa9c3c5c3972d99753195d528094002cac3154943767beebb9ae",
+      "source": "dist/media/humus/duff-albedo.webp"
+    },
+    "media/forest-floor/duff-surface.webp": {
+      "bytes": 845600,
+      "sha256": "f163468eb7e9445279138b17438a8f1b3debd3e5cd610eec0cd67998a7736412",
+      "source": "dist/media/humus/duff-surface.webp"
+    },
+    "media/forest-floor/fern0-mid.bin": {
+      "bytes": 284,
+      "sha256": "45bc339f27d088e09e434b390939ccf9f86320a2bcd2a2c414daa8150184f5d5",
+      "source": "dist/media/living-flora-lod/fern0.bin"
+    },
+    "media/forest-floor/fern0-near.bin": {
+      "bytes": 3246,
+      "sha256": "87e8f652859e431dc0c0ca6d566ca3fb94e1fb17ffe92e198d5a8337c29614c7",
+      "source": "dist/media/woodland-botany/fern0.bin"
+    },
+    "media/forest-floor/fern1-mid.bin": {
+      "bytes": 284,
+      "sha256": "d2e259fb34dc40aba596665aa418f80d8d858a93f8ca1f4824b01faeb0a73e6d",
+      "source": "dist/media/living-flora-lod/fern1.bin"
+    },
+    "media/forest-floor/fern1-near.bin": {
+      "bytes": 3222,
+      "sha256": "c0671d6a7102449a5a93d3727f030de4cbc47d77ce9b16604c17ceca32ec0f81",
+      "source": "dist/media/woodland-botany/fern1.bin"
+    },
+    "media/forest-floor/forest-relics-provenance.json": {
+      "bytes": 5190,
+      "sha256": "ff878c201eca7e300798ca16093cbc8011f3771be7d372df94226fdc0176767d",
+      "source": "dist/media/forest-relics/provenance.json"
+    },
+    "media/forest-floor/grass-color.webp": {
+      "bytes": 374018,
+      "sha256": "bbb8b5488de235c402ba66c03c8d6b1311b844801f450ccf0035ea67ee14f622",
+      "source": "dist/media/living-flora/grass-color.webp"
+    },
+    "media/forest-floor/grass-normal.webp": {
+      "bytes": 299436,
+      "sha256": "b69513bd70b74be96422ea2f69db44b5be3d8bd10e185289bd2db68439ee1a95",
+      "source": "dist/media/living-flora/grass-normal.webp"
+    },
+    "media/forest-floor/grass0-mid.bin": {
+      "bytes": 284,
+      "sha256": "ed77fb7e8287b01748856b4d7b887590b1985d6e90b22f16192e6fddf4ffade7",
+      "source": "dist/media/living-flora-lod/grass0.bin"
+    },
+    "media/forest-floor/grass0-near.bin": {
+      "bytes": 2838,
+      "sha256": "29bb24d10cd9a99d9f3dd3b4b61cbb8907e97f87edce7c296fc5a12aa8b9973f",
+      "source": "dist/media/living-flora/grass0.bin"
+    },
+    "media/forest-floor/grass1-mid.bin": {
+      "bytes": 284,
+      "sha256": "23a80f2afb62c6406fa0a5e18b87a17929d58f338541a2647974ba443d8f4caf",
+      "source": "dist/media/living-flora-lod/grass1.bin"
+    },
+    "media/forest-floor/grass1-near.bin": {
+      "bytes": 3740,
+      "sha256": "0fd4c1e9effa594237d61290cbe95275c88354558a8cd850cbe3eb9441771aa4",
+      "source": "dist/media/living-flora/grass1.bin"
+    },
+    "media/forest-floor/humus-provenance.json": {
+      "bytes": 4009,
+      "sha256": "5810b2eb9d02c3a9b271a564f961e54689dc6e3031d554b65f1be1672c29d0a9",
+      "source": "dist/media/humus/provenance.json"
+    },
+    "media/forest-floor/living-flora-lod-provenance.json": {
+      "bytes": 1963,
+      "sha256": "8bc328baee231998bf6a040de2d4335999200b59d9c520d5158feae0e67c2ecb",
+      "source": "dist/media/living-flora-lod/provenance.json"
+    },
+    "media/forest-floor/living-flora-provenance.json": {
+      "bytes": 6464,
+      "sha256": "4d0ceff81f8b5bb18aaf6ff7488636ff780a7c2a2c16cdd6a01f2c21a09d3383",
+      "source": "dist/media/living-flora/provenance.json"
+    },
+    "media/forest-floor/moss-bed-mid.bin": {
+      "bytes": 284,
+      "sha256": "57ee02641e4a7525d2ad263f393665a841d4acf8296968f192aa8460fd4b6f83",
+      "source": "dist/media/woodland-colonies/grass3-middle.bin"
+    },
+    "media/forest-floor/moss-bed-near.bin": {
+      "bytes": 6798,
+      "sha256": "776d59313fbfc89a98e35ab7c9baa39b7a716d9a3b26c8e563de2813f2d981c5",
+      "source": "dist/media/woodland-colonies/grass3.bin"
+    },
+    "media/forest-floor/relics.bin": {
+      "bytes": 31544,
+      "sha256": "ff02988e014d13122fe0d5991097700879332fd3774bd35e68fbcd9e97497966",
+      "source": "dist/media/forest-relics/floor.bin"
+    },
+    "media/forest-floor/relics.webp": {
+      "bytes": 286792,
+      "sha256": "9a143bd4a1885345f1dcf8c3589a593b033a6a4b3f8af426b5e8144e85357bb1",
+      "source": "dist/media/forest-relics/floor.webp"
+    },
+    "media/forest-floor/stones-color.webp": {
+      "bytes": 116672,
+      "sha256": "915b25f618a0e539d8e9ba582ed920a5b3c0155fa70ece24ae2ef2b6799fb4e9",
+      "source": "dist/media/alpine-sward/stone-color.webp"
+    },
+    "media/forest-floor/stones-normal.webp": {
+      "bytes": 153042,
+      "sha256": "bcf7867ffc9644cf2e37ea388ea168e3c1d6012b4d9d973a17c039b3f34713d6",
+      "source": "dist/media/alpine-sward/stone-normal.webp"
+    },
+    "media/forest-floor/stones.bin": {
+      "bytes": 21662,
+      "sha256": "7598f32ae98a4bff0e91e7d56f480695d0c3ac4dd88910090536de31f024e737",
+      "source": "dist/media/alpine-sward/erratics.bin"
+    },
+    "media/forest-floor/weed0-mid.bin": {
+      "bytes": 284,
+      "sha256": "3f3570d3e8780229d4312a9f1baeaf4ca7364dd19bd37cad6680ad5c09e4fcb8",
+      "source": "dist/media/woodland-colonies/weed0-middle.bin"
+    },
+    "media/forest-floor/weed0-near.bin": {
+      "bytes": 3954,
+      "sha256": "ceff89c11716206ac6451f3e5cd866a74e1423c34342fbec5bd6f93d4b1858ad",
+      "source": "dist/media/woodland-colonies/weed0.bin"
+    },
+    "media/forest-floor/weed1-mid.bin": {
+      "bytes": 284,
+      "sha256": "6906f1999165348255ace354d28009a1276c38458864d4eef2d69cc394404fbf",
+      "source": "dist/media/woodland-colonies/weed1-middle.bin"
+    },
+    "media/forest-floor/weed1-near.bin": {
+      "bytes": 3060,
+      "sha256": "24b154efc170ce0f5dd2d4d710b21dde104ef0e0dca4f0b45863b5e76f9956ea",
+      "source": "dist/media/woodland-colonies/weed1.bin"
+    },
+    "media/forest-floor/woodland-botany-provenance.json": {
+      "bytes": 5227,
+      "sha256": "d5c230aa134113e8af95d61269252e54886c0e55953582d749baf43c49fbadcb",
+      "source": "dist/media/woodland-botany/provenance.json"
+    },
+    "media/forest-floor/woodland-colonies-provenance.json": {
+      "bytes": 4032,
+      "sha256": "2eb570ceba17a0b2db39fb307b60b5143f132b273fc618c2d0151b10f13c758c",
+      "source": "dist/media/woodland-colonies/provenance.json"
+    },
+    "media/pilot-light/day.webp": {
+      "bytes": 120014,
+      "sha256": "177bf0caba3a06ac1b7e734d648ba0f539ec993ccfb10dd23bff790ddcfdd127",
+      "source": "dist/media/moving-sky/day.webp"
+    }
+  },
+  "generated": {
+    "media/forest-floor/duff-color-rgba8.bin": {
+      "bytes": 1048576,
+      "sha256": "590ac2c7b2bcdc6cf9fdaf7249b685c49e35d33d735eca558fb8f818c9f2afbd"
+    },
+    "media/forest-floor/duff-surface-rgba8.bin": {
+      "bytes": 1048576,
+      "sha256": "ce8b792dbd52f372c8bade5ea84f88f7223067c67a1ce926f3b1ddab0f2760d3"
+    },
+    "media/forest-floor/floor-field-rgba8.bin": {
+      "bytes": 589824,
+      "sha256": "253e56a317724db2210d8c6f427fdc2f0a16d3676581e44fc233fbd16781e717"
+    },
+    "media/forest-floor/floor-plan-report.json": {
+      "bytes": 1724,
+      "sha256": "218c311b332a5726594daff820afa97a008e51742dd7bf8e7a0b87f875f36924"
+    },
+    "media/forest-floor/floor-plan.json": {
+      "bytes": 2622508,
+      "sha256": "0ab9caf2a5777cc3091e1a426fd256c52f6160d937b82b0217ffad9e115896a0"
+    },
+    "media/outer-survey/appearance-u8.bin": {
+      "bytes": 307200,
+      "sha256": "7156da9c0ca7305f967971b8e30aefbcd95742db89d175428df4fdfaad9d8e88"
+    },
+    "media/outer-survey/dsm-f32le.bin": {
+      "bytes": 1228800,
+      "sha256": "3142dcf4cc2b4152ca7aa842dac9e56152f82b05c1cf29e6f589480b9e7ce367"
+    },
+    "media/outer-survey/dtm-f32le.bin": {
+      "bytes": 1228800,
+      "sha256": "aa453c3c9ff551337e59fd1db2db9cf43d3b11539be758fe2a95de79484301ef"
+    },
+    "media/outer-survey/lake-mask-u8.bin": {
+      "bytes": 307200,
+      "sha256": "a28b25787c52d21118f1889d4d0d97d668b2451722f192f72861db1baad4d8a7"
+    },
+    "media/outer-survey/outer-clips.json": {
+      "bytes": 293311,
+      "sha256": "45767905491e7c5bf07b90679386e31d874145a052fd47a134f28ed1e9d208b1"
+    },
+    "media/outer-survey/outer.json": {
+      "bytes": 7419,
+      "sha256": "69a207eac4ce2f85a0eb11db2e3865ad3406d00dceeb90b568ab8067da76317c"
+    }
+  },
+  "integratedManifestSHA256": "37f468b9f36aa90eaa8363c0d51d04ba4d37f55b9ff8c57804e443e18771f333",
+  "normalDist": "7f7a8a3c0ba54b7d7e46303d658843bc75448e2a",
+  "normalV67": "e1f31f12037ca42a489fc527bb3f945f58ed6a95",
+  "parent": "cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b",
+  "parentTree": "421822219ca2960d69febb7bf75c09bbab897f21",
+  "schema": "braies-integrated-hosted-staging-v1",
+  "staged": {
+    "BRAIES-FLOOR-CREDITS.md": {
+      "bytes": 1635,
+      "sha256": "5bd9e2c57df85fff31078fd1159a3a70ae77d4355708d0d2d1ac79e61e5e36f2"
+    },
+    "CREDITS-OUTER.md": {
+      "bytes": 1760,
+      "sha256": "e05afa96715a33f00a82a464e1f67c3440afe9a505aa39d30d769bcdb0712bc9"
+    },
+    "CREDITS.md": {
+      "bytes": 4059,
+      "sha256": "9ffe02f6c3fb3e8fd06bff4a74d29884aefd5dca8f1690d0c51c1970ef03884d"
+    },
+    "README-INTEGRATED.md": {
+      "bytes": 4274,
+      "sha256": "299fb5f82775a99192f29191623f5b543d18f8f2820f5ab711cd721b18ce035e"
+    },
+    "braies-lighting.mjs": {
+      "bytes": 21371,
+      "sha256": "61813d7ab3d1af3c572d6f12addec3af6e9a71e4e8758c58a498d4ce267dae17"
+    },
+    "canopy-cluster-material.mjs": {
+      "bytes": 4033,
+      "sha256": "950b6dcbade1beeb24487fc247826e0cac92b17031064390295bc32df551db09"
+    },
+    "canopy.mjs": {
+      "bytes": 21386,
+      "sha256": "28e20c1a8bb776ece953038fa75d75e41ec3d79f51ebc12d1f8fdd8e38bb11f1"
+    },
+    "controls.mjs": {
+      "bytes": 2141,
+      "sha256": "0a092bf9cdf4f403f9d02b71467f0c7e402328e446c254555e86ce68e0afa928"
+    },
+    "forest-floor-data.mjs": {
+      "bytes": 11271,
+      "sha256": "49c484844035cf5e47c6f0c6168b9b54d047671a73139c1a3bc73d6b680f8589"
+    },
+    "forest-floor-geometry.mjs": {
+      "bytes": 7181,
+      "sha256": "c4ae5feefde9d7f805e4acd75039b42512604181245de1152e2f6aff8f44bd6e"
+    },
+    "forest-floor.mjs": {
+      "bytes": 19305,
+      "sha256": "30be0efbc50ee65740aaf2135e7f66ba28af8b6519b1154d892437877f26ad24"
+    },
+    "index.html": {
+      "bytes": 1682,
+      "sha256": "53b6e3a061359d2e4dd52060ac92d07037d85c773337359275b3d8c0d7fded0e"
+    },
+    "lake-reflection.mjs": {
+      "bytes": 29716,
+      "sha256": "8c446630bc008e3fa5024f48e2d55d5c485d095a74636f46d233f789f95c277e"
+    },
+    "media/canopy/far-source-crowns.webp": {
+      "bytes": 111080,
+      "sha256": "904066477603b5ee011e27aea2eba7f0adbf4b8fe5d55b103e2ea50351e91d0c"
+    },
+    "media/canopy/far-source-geometry.json": {
+      "bytes": 13047,
+      "sha256": "625f64e293a3741b493234a33bd55c24d31b97af620c3fb053c776867957c6dc"
+    },
+    "media/canopy/fir-mid-full.brc": {
+      "bytes": 16600,
+      "sha256": "4e9a924a7326b2f4b189e250512a12e59a90b82625de531d4ef3d706b3b34380"
+    },
+    "media/canopy/fir-mid-full.webp": {
+      "bytes": 760466,
+      "sha256": "ed8f7f10de641d5068666f8403dea663e00a9cb5ddaddde6028d8e2072703a76"
+    },
+    "media/canopy/fir-near-relief.webp": {
+      "bytes": 722506,
+      "sha256": "5b16f567a13552d307d668c6e6e4d0f00219c024c60260dae929dc58b41a1fd5"
+    },
+    "media/canopy/fir-near.brc": {
+      "bytes": 433198,
+      "sha256": "ab61f27c571c465b1f51f401bc60721de545b603f0cf2fb57981f3fd8b4549ed"
+    },
+    "media/canopy/relief-manifest.json": {
+      "bytes": 3371,
+      "sha256": "a8db016aece3c4d6ebb5daf6fb02ccd9545d03192af7714d944cc9371f6288c0"
+    },
+    "media/forest-floor/provenance.json": {
+      "bytes": 7486,
+      "sha256": "434fb086b0f5bb57c0a4dc22eefe40b7a14f48e6caa9330041b4ebe0f39d9380"
+    },
+    "media/pilot-light/measured-day.mjs": {
+      "bytes": 865,
+      "sha256": "9419d1a4fc990abd4f80331e789ef72c375abdf4bf776aaf31d084423381fa9b"
+    },
+    "media/pilot-light/provenance.json": {
+      "bytes": 2726,
+      "sha256": "91d9d115d35823d19773688f0c5cac894b375f41b42cc47065c85b62da7c62a2"
+    },
+    "outer-context-data.mjs": {
+      "bytes": 6666,
+      "sha256": "bb4a2ff1d1286994938173f7d666d26799a85bc3a1cd2ce5d8064765184e4512"
+    },
+    "outer-context-render.mjs": {
+      "bytes": 7713,
+      "sha256": "078f103deb74b7b269e0e55a6d816bf1659aba590029c01db8bdcd0a07804552"
+    },
+    "package.json": {
+      "bytes": 336,
+      "sha256": "d98238cf56c9bf2a407f900d44b4833ec1c70ab9b21584cc6090953fbc5cc050"
+    },
+    "pilot.mjs": {
+      "bytes": 24282,
+      "sha256": "a3c696ad378a68b5b1e47f4ad28a1d667b1a562729c2a5cc0461182f3a076d4f"
+    },
+    "provenance/floor-module.sha256": {
+      "bytes": 4869,
+      "sha256": "677da455be26c12117de5e8b5e0609425b082e231e2810e97f676e37d6f1adf5"
+    },
+    "provenance/forest-module.json": {
+      "bytes": 3371,
+      "sha256": "a8db016aece3c4d6ebb5daf6fb02ccd9545d03192af7714d944cc9371f6288c0"
+    },
+    "provenance/lake-module.json": {
+      "bytes": 4611,
+      "sha256": "24895bf26e4978a860a70c0559588d1e8d5d64e8046b5e0f6004e6b868bd179a"
+    },
+    "provenance/lighting-module.sha256": {
+      "bytes": 828,
+      "sha256": "22bbcca25d153d790447118981c246fd659a7df7029effc32b5269096f762c8c"
+    },
+    "provenance/outer-module.sha256": {
+      "bytes": 1710,
+      "sha256": "347fb3e8e9b6126e899a4960c2e127b80f72b9a4997ad37333294e179464a710"
+    },
+    "qa-poses.mjs": {
+      "bytes": 4356,
+      "sha256": "bf500f556e797629af9ae11548e340426c08495c4e4a674acc76c2aaad8dbb70"
+    },
+    "source/dsm-outer.tif": {
+      "bytes": 1966500,
+      "sha256": "1c25094d13c8d240f301015981d6ea0a046f3257e876e462b5874bf1d7461f51"
+    },
+    "source/dtm-outer.tif": {
+      "bytes": 1966500,
+      "sha256": "5bd3c1398a414dabf4e075b173153652b64cef707c3cd3b6abac0608073edd77"
+    },
+    "source/historical-access-observation.json": {
+      "bytes": 3519,
+      "sha256": "fefcb99bfdaf51d206acd3b0f9c91e8007339df1d4bd53c4d2a673834e59fde8"
+    },
+    "source/ortho-outer.png": {
+      "bytes": 3230579,
+      "sha256": "2979552fbf1550b2cf1c4c09e9e754f54e8d4dd9417620142b130d8625e84865"
+    },
+    "source/outer-source-public-manifest.json": {
+      "bytes": 4966,
+      "sha256": "eecdc8659f137cb9eb4aed70540293c3c720652f8aa159022435c1efee6e192f"
+    },
+    "style.css": {
+      "bytes": 2762,
+      "sha256": "100d330905d3a6b12533b3c7918d5ad79afe83658f4cb2dcd6616d5e53aa42bc"
+    },
+    "terrain-data.mjs": {
+      "bytes": 5941,
+      "sha256": "5d76e90c7adfa57be168fd1532f781639203b355bd26b4474b138f663479aa47"
+    },
+    "terrain-render.mjs": {
+      "bytes": 10422,
+      "sha256": "33e5a3492932a28f1c4df5f72de6f8ee17fbbe4f752a4aec043c94e0592077d5"
+    },
+    "tests/braies-lighting.test.mjs": {
+      "bytes": 6363,
+      "sha256": "1a66254f32940c514eaab05e11506ea6c5965676f716affb0bf80b8faef391ce"
+    },
+    "tests/canopy-source.test.mjs": {
+      "bytes": 11425,
+      "sha256": "4d6288bead7a5c1662a1ecb211dff4a286990985f7f8412225260aff804328ab"
+    },
+    "tests/entry-http.test.mjs": {
+      "bytes": 2429,
+      "sha256": "d2c110d59a3e53d82901bcdd36ec77dee2de28caf6fb40b0a9a1e7a74ca8a718"
+    },
+    "tests/forest-floor.test.mjs": {
+      "bytes": 9492,
+      "sha256": "af97e8c41f0a8ab4413bf1c7d49b6fc338402ec23047cd2b27add50b4117c145"
+    },
+    "tests/lake-reflection-404.test.mjs": {
+      "bytes": 3289,
+      "sha256": "ffd6a078832d3fba56eca1ddcba9338ff6d746572ff5d7361b6c063e1831cc78"
+    },
+    "tests/lake-reflection-outer.test.mjs": {
+      "bytes": 7271,
+      "sha256": "b25e8f1e8343967b68e49d6ac609143c40277f4e3dbb64042a714cd0ab146016"
+    },
+    "tests/lake-reflection.test.mjs": {
+      "bytes": 6994,
+      "sha256": "cf9b4d0908929405c7ba8b101ee5058abd126b973f782757ce644b9354a4c34f"
+    },
+    "tests/outer-context.test.mjs": {
+      "bytes": 10334,
+      "sha256": "b73f06e388d1009c54e00c42ad59f673ff208cd1d7b337c695df6ad123c09c2d"
+    },
+    "tests/terrain-pilot.test.mjs": {
+      "bytes": 10437,
+      "sha256": "127a3252903a4cc50e64e2dea9d877f95ecd37e9c09609eb28c82628566e4f48"
+    },
+    "tools/bake-canopy-assets.mjs": {
+      "bytes": 4524,
+      "sha256": "63fb5c981da6ff2584fc72749ae660f803b3cde0b72993d488c72c577ff37c28"
+    },
+    "tools/bake-canopy-relief.py": {
+      "bytes": 18974,
+      "sha256": "74e9467adab9c7047c91ea16ca4de921fc6fd5e141cbfa0a7510abe84cb7eef9"
+    },
+    "tools/floor-native-witness.mjs": {
+      "bytes": 3719,
+      "sha256": "0d2796c43b94298c875a93e994de634bb184b4a2e10786d950c983b3ded96992"
+    },
+    "tools/integrated-native-qa.mjs": {
+      "bytes": 18545,
+      "sha256": "407a7341e83504f2cc1be6b874bb0069707902ce92822a1ab9dd59c829f876e5"
+    },
+    "tools/lake-native-qa.mjs": {
+      "bytes": 12549,
+      "sha256": "949759f7a0bcaae71e4286624c3ca4adb4a8a8dd36e5877f968ecd1581c8926f"
+    },
+    "tools/lighting-native-qa.mjs": {
+      "bytes": 13468,
+      "sha256": "db7aae8d570ae785d965c34a854de41cced986f3b03a8602382e39e63eaa2e2f"
+    },
+    "tools/local-server.mjs": {
+      "bytes": 1748,
+      "sha256": "229f7a1a7e27725b546da38df25317893461d3e8dc6eb29128f533d8c5fa22b4"
+    },
+    "tools/materialize-canopy-relief.py": {
+      "bytes": 2469,
+      "sha256": "6afceb157b9124e42ab34e0b362b091634364859f19a05553386de474ffffb6d"
+    },
+    "tools/pack-ground.py": {
+      "bytes": 2675,
+      "sha256": "1bef5af09fd37b5e97c568b68f02ae5749bdde719891e1f4b65001e84269c493"
+    },
+    "tools/prepare-forest-floor.mjs": {
+      "bytes": 3820,
+      "sha256": "03f73c9b87842d040672f5760df9273902df56b74631415770c7e534e7dbdc1b"
+    },
+    "tools/prepare-outer-survey.py": {
+      "bytes": 9575,
+      "sha256": "56c3be3e15f5f98b6d30f0b567da3085adeb258f7437d1857743e7fd2213b704"
+    },
+    "tools/prepare-survey.py": {
+      "bytes": 6133,
+      "sha256": "3fbb74613e4971a811f64e9ae9158f079466fa5d4e331a53e331597c38620c21"
+    },
+    "tools/relief-expected.json": {
+      "bytes": 3371,
+      "sha256": "a8db016aece3c4d6ebb5daf6fb02ccd9545d03192af7714d944cc9371f6288c0"
+    },
+    "tools/run-integrated-native-xvfb.sh": {
+      "bytes": 319,
+      "sha256": "b44c97fe14dc6be08083ca7bc3d6261215f293ecfdcd5000608eb704cd509cc5"
+    },
+    "tools/source-canopy-raster.c": {
+      "bytes": 954,
+      "sha256": "84b151f50229a8ab70092b132665654170cd3cb3be4734ca27fef3c98ab02e8b"
+    },
+    "tools/verify-integrated-files.mjs": {
+      "bytes": 827,
+      "sha256": "e47e39b0082679ee6dd7587995096aa737286cdf0fc663eb25dcdcfd41638566"
+    }
+  }
+}
