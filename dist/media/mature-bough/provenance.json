@@ -1,0 +1,69 @@
+{
+  "source": "https://polyhaven.com/a/fir_tree_01",
+  "variant": "fir_tree_01_b_LOD2",
+  "author": "Rico Cilliers, Rob Tuytel",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "inputs": {
+    "dist/media/mature-fir/tree.bin": "317cfc84ec9496d18899387edecdbd5b6575ac15e72d0a3d6d3756cdfad29f27",
+    "dist/media/montane-stand/fir-near.bin": "6d2bdc584b94fab62063dc153dd3d18f4ff100d328bbdd8dd40f52694b7a0099",
+    "dist/media/mature-fir/twigs.webp": "1983e0fe5641aa1dd5e30a82c4678113e1de0f5e3fe7e55840602052ccae1be2",
+    "dist/media/mature-fir/bark.webp": "c44a0c700389b34baecd588bdf714f55f8bcf853f61ff7b95d57585d1ecaf33a"
+  },
+  "exterior_selection": {
+    "views": 50,
+    "mid_faces_chosen": 17,
+    "selected_mid": [
+      22,
+      27,
+      33,
+      76,
+      2,
+      70,
+      15,
+      25,
+      53,
+      46,
+      73,
+      40,
+      11,
+      43,
+      16,
+      28,
+      13
+    ],
+    "mid_raw_fraction": 0.2335129474518088,
+    "mid_union_fraction": 0.4881077836323618,
+    "mid_layers_full": 1.995291135863403,
+    "mid_layers_selected": 1.1191549834658796,
+    "near_source_islands": 5248,
+    "near_selected_islands": 957,
+    "near_triangles": 4414,
+    "near_raw_fraction": 0.23995115059450628,
+    "near_weighted_outer_visibility": 0.4481190200048279
+  },
+  "near_original_leaf_triangles": 4414,
+  "source_leaf_triangles": 17920,
+  "source_branch_triangles": 4316,
+  "clusters": 39,
+  "projections": 78,
+  "outputs": {
+    "near": {
+      "faces": 8730,
+      "verts": 10334,
+      "sha256": "5e480a3035ba63820bda1110b8d3690a7f1bcb5a78aa56c3768ab98837a494c1",
+      "bytes": 217736
+    },
+    "mid": {
+      "faces": 102,
+      "verts": 136,
+      "sha256": "dd766b219384300d455f97fdfc6597707bb370fea14c592a4feb99c9e872a224",
+      "bytes": 2800
+    }
+  },
+  "atlas": {
+    "size": 1536,
+    "sha256": "8164ae92ad07f0f173b43952f5ab04303ae2a88ccdde4db099ffaffef5a48918",
+    "bytes": 713238
+  }
+}
