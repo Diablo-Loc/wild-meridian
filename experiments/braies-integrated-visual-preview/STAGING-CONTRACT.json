@@ -459,11 +459,13 @@
       "sha256": "69a207eac4ce2f85a0eb11db2e3865ad3406d00dceeb90b568ab8067da76317c"
     }
   },
-  "integratedManifestSHA256": "37f468b9f36aa90eaa8363c0d51d04ba4d37f55b9ff8c57804e443e18771f333",
+  "historicalBase": "cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b",
+  "historicalBaseTree": "421822219ca2960d69febb7bf75c09bbab897f21",
+  "integratedManifestSHA256": "a2fe8bdea861cca4a63cf8ee8d6add0a913517d3dd0bbcdd1c8e01022ac9b063",
   "normalDist": "7f7a8a3c0ba54b7d7e46303d658843bc75448e2a",
   "normalV67": "e1f31f12037ca42a489fc527bb3f945f58ed6a95",
-  "parent": "cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b",
-  "parentTree": "421822219ca2960d69febb7bf75c09bbab897f21",
+  "parent": "b25789fe846b67e1a0a6720a60cdc5f5d2e47d22",
+  "parentTree": "3400339b931b4029b5a66c0850dd9d7d94bad529",
   "schema": "braies-integrated-hosted-staging-v1",
   "staged": {
     "BRAIES-FLOOR-CREDITS.md": {
@@ -507,8 +509,8 @@
       "sha256": "c4ae5feefde9d7f805e4acd75039b42512604181245de1152e2f6aff8f44bd6e"
     },
     "forest-floor.mjs": {
-      "bytes": 19305,
-      "sha256": "30be0efbc50ee65740aaf2135e7f66ba28af8b6519b1154d892437877f26ad24"
+      "bytes": 19306,
+      "sha256": "d35b2d8f926a2dc0785ea29f602ac25cee903d67356636870bb1f36f4ba96c38"
     },
     "index.html": {
       "bytes": 1682,
@@ -643,8 +645,8 @@
       "sha256": "d2c110d59a3e53d82901bcdd36ec77dee2de28caf6fb40b0a9a1e7a74ca8a718"
     },
     "tests/forest-floor.test.mjs": {
-      "bytes": 9492,
-      "sha256": "af97e8c41f0a8ab4413bf1c7d49b6fc338402ec23047cd2b27add50b4117c145"
+      "bytes": 10507,
+      "sha256": "c370fe687e3829472a6873a53bf1708a808392b3d58afc88d9d87cfa58863b1a"
     },
     "tests/lake-reflection-404.test.mjs": {
       "bytes": 3289,

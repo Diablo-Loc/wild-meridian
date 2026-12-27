@@ -47,8 +47,8 @@
       "sha256": "c4ae5feefde9d7f805e4acd75039b42512604181245de1152e2f6aff8f44bd6e"
     },
     "forest-floor.mjs": {
-      "bytes": 19305,
-      "sha256": "30be0efbc50ee65740aaf2135e7f66ba28af8b6519b1154d892437877f26ad24"
+      "bytes": 19306,
+      "sha256": "d35b2d8f926a2dc0785ea29f602ac25cee903d67356636870bb1f36f4ba96c38"
     },
     "index.html": {
       "bytes": 1682,
@@ -547,8 +547,8 @@
       "sha256": "d2c110d59a3e53d82901bcdd36ec77dee2de28caf6fb40b0a9a1e7a74ca8a718"
     },
     "tests/forest-floor.test.mjs": {
-      "bytes": 9492,
-      "sha256": "af97e8c41f0a8ab4413bf1c7d49b6fc338402ec23047cd2b27add50b4117c145"
+      "bytes": 10507,
+      "sha256": "c370fe687e3829472a6873a53bf1708a808392b3d58afc88d9d87cfa58863b1a"
     },
     "tests/lake-reflection-404.test.mjs": {
       "bytes": 3289,
@@ -646,8 +646,15 @@
   "modules": {
     "floor": {
       "manifestSHA256": "677da455be26c12117de5e8b5e0609425b082e231e2810e97f676e37d6f1adf5",
-      "moduleSHA256": "30be0efbc50ee65740aaf2135e7f66ba28af8b6519b1154d892437877f26ad24",
-      "sourceFilesVerified": 46
+      "moduleSHA256": "d35b2d8f926a2dc0785ea29f602ac25cee903d67356636870bb1f36f4ba96c38",
+      "nativeRepair": {
+        "change": "One newline before actual standard shader source; no material/geometry/asset/gate tuning.",
+        "failure": "Actual native fragment preprocessor directive inline after helper closing brace (}#define STANDARD)",
+        "parent": "b25789fe846b67e1a0a6720a60cdc5f5d2e47d22",
+        "regression": "Actual Three r160 ShaderLib standard composition directive lines, fails before repair, passes after."
+      },
+      "sourceFilesVerified": 46,
+      "sourceModuleSHA256": "30be0efbc50ee65740aaf2135e7f66ba28af8b6519b1154d892437877f26ad24"
     },
     "forest": {
       "ZIP": "a9ee77cb81a26d98f07817b8205f79ea49e907ebff6436328f3edfdd51edf0c6",

@@ -58,3 +58,16 @@ test('atomic complete source mount, unchanged ground geometry and actual source 
  const peer=new T.Mesh(geometry,a.base);a.scene.add(peer);assert.equal(floor.bindGroundPeer(peer),true);assert.equal(peer.material,a.ground.material);floor.setVisible(false);assert.equal(peer.material,a.base);assert.equal(a.ground.material,a.base);assert.ok(floor.meshes.every(m=>!m.visible));floor.setVisible(true);assert.notEqual(a.ground.material,a.base);assert.ok(floor.meshes.some(m=>m.visible));floor.rollback('QA');assert.equal(a.ground.material,a.base);assert.deepEqual(a.scene.children,[a.ground,peer]);assert.equal(peer.material,a.base);
  const b=mock(),missing=createForestFloor(b.scene,data,{...b,fetchFn:u=>u.pathname.endsWith('fern0-near.bin')?Promise.resolve({ok:false}):b.fetchFn(u)});assert.equal(await missing.ready,false);assert.equal(missing.status,'fallback');assert.equal(b.ground.material,b.base);assert.deepEqual(b.scene.children,[b.ground]);
 });
+
+test('actual Three r160 standard shader composition keeps every GLSL preprocessor directive on its own line',()=>{
+ const mat=new T.MeshStandardMaterial(),shader={vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader,uniforms:{}};
+ assert.equal(shader.fragmentShader.split('\n')[0],'#define STANDARD');
+ installFloorScans(mat,{color:null,surface:null,field:null},98.75);
+ mat.onBeforeCompile(shader,{});
+ // Real renderer-standard shader, not an empty fake shader: the augmented
+ // helper must not concatenate its closing brace with #define STANDARD.
+ assert.equal((shader.fragmentShader.match(/^\s*#define STANDARD\s*$/gm)??[]).length,1);
+ for(const line of shader.fragmentShader.split('\n'))if(/#(?:define|include|if|endif|else|elif|extension|version|pragma)\b/.test(line))assert.match(line,/^\s*#/,'invalid inline GLSL directive: '+line);
+ assert(shader.fragmentShader.includes('floorScan(')&&shader.fragmentShader.includes('braiesFloorColor'));
+ mat.dispose();
+});

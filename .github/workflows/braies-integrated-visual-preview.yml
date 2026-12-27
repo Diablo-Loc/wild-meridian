@@ -20,16 +20,19 @@ jobs:
           test "$GITHUB_REF" = refs/heads/experiment/braies-integrated-visual-preview
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - name: Exact direct preview parent and unchanged normal game
         run: |
           set -euo pipefail
+          R1=b25789fe846b67e1a0a6720a60cdc5f5d2e47d22
           B=cd23c9a03011fa0a4c4805c1f27e0c1f5c800a6b
           V=e1f31f12037ca42a489fc527bb3f945f58ed6a95
           P="$RUNNER_TEMP/braies-integrated-proof"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git show -s --format=%P HEAD)" = "$B"
+          test "$(git show -s --format=%P HEAD)" = "$R1"
+          test "$(git rev-parse "$R1^{tree}")" = 3400339b931b4029b5a66c0850dd9d7d94bad529
+          test "$(git show -s --format=%P "$R1")" = "$B"
           test "$(git rev-parse "$B^{tree}")" = 421822219ca2960d69febb7bf75c09bbab897f21
           test "$(git show -s --format=%P "$B")" = "$V"
           test "$(git rev-parse "$V^{tree}")" = ed47ab19a4e8f8f8e93835b912259b10b5b46ee0
@@ -42,8 +45,16 @@ jobs:
               *) echo "Unexpected scope: $f" >&2; exit 1 ;;
             esac
           done < "$P/changed-files.txt"
+          git diff --name-only "$R1" HEAD | tee "$P/repair-files.txt"
+          test "$(wc -l < "$P/repair-files.txt")" -eq 6
+          while IFS= read -r f; do
+            case "$f" in
+              .github/workflows/braies-integrated-visual-preview.yml|experiments/braies-integrated-visual-preview/forest-floor.mjs|experiments/braies-integrated-visual-preview/tests/forest-floor.test.mjs|experiments/braies-integrated-visual-preview/INTEGRATED-ASSETS.json|experiments/braies-integrated-visual-preview/INTEGRATED-MANIFEST.sha256|experiments/braies-integrated-visual-preview/STAGING-CONTRACT.json) ;;
+              *) echo "Unexpected repair path: $f" >&2; exit 1 ;;
+            esac
+          done < "$P/repair-files.txt"
           git worktree add --detach "$RUNNER_TEMP/braies-base" "$B"
-          printf 'parent=%s\ntree=%s\ndist=%s\n' "$B" "$(git rev-parse HEAD^{tree})" "$(git rev-parse HEAD:dist)" >> "$P/identity.txt"
+          printf 'parent=%s\nhistoricalBase=%s\ntree=%s\ndist=%s\n' "$R1" "$B" "$(git rev-parse HEAD^{tree})" "$(git rev-parse HEAD:dist)" >> "$P/identity.txt"
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'

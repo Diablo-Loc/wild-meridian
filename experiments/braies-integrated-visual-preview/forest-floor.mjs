@@ -29,7 +29,8 @@ export function installFloorScans(mat,textures,extent){
   // Undo the UV rotation on tangent-space normal XY before physical blend.
   vec2 v=floorRotate(b.rg*2.-1.,vec2(cs.x,-cs.y));
   col+=a.rgb*w;surf+=vec4(v,b.ba)*w;
- }`+s.fragmentShader;
+ }
+`+s.fragmentShader;
  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
  vec2 fUV=vFloorXZ/(2.*braiesFloorExtent)+.5;
  float fEdge=braiesFloorExtent-max(abs(vFloorXZ.x),abs(vFloorXZ.y)),fBlend=smoothstep(0.,3.,fEdge);
