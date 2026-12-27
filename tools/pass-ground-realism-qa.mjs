@@ -1,3 +1,4 @@
+import {replyHistoricalPassResource} from './historical-pass-scenery.mjs';
 // Independent close-ground WebGL2 A/B and control check. Captures only the requested
 // frames to avoid rendering millions of idle triangles on software WebGL.
 // No synthetic material, alternate camera, scene object or pixel editing.
@@ -13,7 +14,12 @@ const root=resolve('dist'),out=process.env.WM_GROUND_CAPTURES,headless=!!process
 const browser=headless?await pw.chromium.launch({executablePath:process.env.WM_CHROMIUM,headless:true,args:['--no-sandbox','--no-zygote','--in-process-gpu','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--ignore-gpu-blocklist','--renderer-process-limit=1']}):await pw.firefox.launch({headless:false});
 const server=createServer(async(req,res)=>{try{
  const p=new URL(req.url,'http://localhost').pathname,f=resolve(root,'.'+(p==='/'?'/index.html':p));
- if(!f.startsWith(root+sep))throw Error();let data=await readFile(f);
+ if(!f.startsWith(root+sep))throw Error();
+ // The woody scan mounts only on refined ground. Exclude its separate +1 draw
+ // and 9,192 triangles from the original before/after terrain budget. This
+ // fixture already disables living flora, so do not also pin crown motion.
+ if(replyHistoricalPassResource(res,p.slice(1),{stillCanopy:false}))return;
+ let data=await readFile(f);
  if(p==='/game.mjs')data=String(data).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('render.render(scene,cam)',`if(!globalThis.__tillWarm||globalThis.__tillShot){const shot=globalThis.__tillShot;render.render(scene,cam);globalThis.__tillWarm=true;if(shot){globalThis.__tillShot=false;globalThis.__tillImage={png:canvas.toDataURL('image/png'),calls:render.info.render.calls,tri:render.info.render.triangles}}} `);
  // Disabled uses the unmodified original terrain; both captures reuse one
  // page, identical resources and a fixed canonical pose and daylight.

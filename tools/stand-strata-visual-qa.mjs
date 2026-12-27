@@ -8,12 +8,14 @@ import {createServer} from 'node:http';
 import {resolve,extname,sep,dirname} from 'node:path';
 import {buildGateBridge,instrumentFixedSource} from './integrated-v62-gate.mjs';
 import {stagePassFlora,textureProfileProbe,settleTextureProfile} from './settled-pass-flora.mjs';
+import {readVertexSlots,vertexSlotsWithin16} from './native-vertex-slots.mjs';
 const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE||'playwright'),bin=process.env.WM_CHROMIUM,cap=Number(process.env.WM_STRATA_CAP||16),width=Number(process.env.WM_STRATA_WIDTH||480),height=Math.round(width*9/16),out=resolve(process.env.WM_STRATA_OUT||'stand-strata-review'),root=resolve('dist');
 assert.ok(cap===16||cap===32);const mime={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.png':'image/png'};
 const bridges=buildGateBridge(await readFile('tools/terrain-compatibility-qa.mjs','utf8'),textureProfileProbe)+`
+const wmReadVertexSlots=${readVertexSlots.toString()};
 window.__wmStrata=()=>{const gl=render.getContext();return scene.children.filter(m=>m.isInstancedMesh&&m.name.startsWith('Montane ')).map(m=>{const p=render.properties.get(m.material).currentProgram?.program,linked=p&&gl.getProgramParameter(p,gl.LINK_STATUS),sources=linked?gl.getAttachedShaders(p).map(sh=>gl.getShaderSource(sh)):[];
- const used=[];if(linked){for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_ATTRIBUTES);i++){const attr=gl.getActiveAttrib(p,i);used.push([attr.name,gl.getAttribLocation(p,attr.name),attr.type===gl.FLOAT_MAT4?4:1]);}}
- return {name:m.name,count:m.count,rows:Array.from({length:m.count},(_,i)=>Array.from(m.instanceMatrix.array.subarray(i*16,i*16+16))),faces:m.geometry.index.count/3,profile:!!m.geometry.attributes.wmGapLight,linked:!!linked,shader:sources.some(s=>s.includes('float wmNeighbourReach=')),attr:used,max:gl.getParameter(gl.MAX_VERTEX_ATTRIBS)};
+ const slots=linked?wmReadVertexSlots(gl,p):{attrs:[],builtins:[],raw:[],maxAttributes:gl.getParameter(gl.MAX_VERTEX_ATTRIBS)};
+ return {name:m.name,count:m.count,rows:Array.from({length:m.count},(_,i)=>Array.from(m.instanceMatrix.array.subarray(i*16,i*16+16))),faces:m.geometry.index.count/3,profile:!!m.geometry.attributes.wmGapLight,linked:!!linked,shader:sources.some(s=>s.includes('float wmNeighbourReach=')),...slots};
 });};
 window.__wmReadRGB=()=>{const gl=render.getContext(),buf=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,buf);let s='';for(let i=0;i<buf.length;i+=16384)s+=String.fromCharCode(...buf.subarray(i,i+16384));return {rgba:btoa(s),png:canvas.toDataURL('image/png'),draw:render.info.render.calls,tris:render.info.render.triangles};};`;
 let phase=null,ledgers={base:[],new:[]},serverErr=[];
@@ -38,12 +40,13 @@ try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.
  for(const [name,pose] of Object.entries(poses)){
   await page.evaluate(v=>window.__wmJoinPose(v),pose);
   const raw=await page.evaluate(()=>__wmReadRGB()),trees=await page.evaluate(()=>__wmStrata()),depth=await page.evaluate(()=>__wmJoinShot());
-  const linked=trees.filter(t=>t.linked);assert.ok(linked.length>=1);assert.ok(linked.every(t=>t.shader===(mode==='new')&&t.attr.every(([,i,n])=>i>=0&&i+n<=t.max)));
-  assert.ok(depth.depth.oracleCovered>2000&&!depth.depth.missing&&!depth.depth.depthLeaks&&depth.depth.alphaMin===255);
-  assert.ok(depth.programs.flat().filter(Boolean).every(p=>p.linked&&p.samplers<=cap));assert.equal(depth.diag.fragmentUnits,cap);
   const tag=name+'-'+mode;await writeFile(resolve(out,tag+'.png'),Buffer.from(raw.png.split(',')[1],'base64'));
   const row={trees,camera:depth.camera,depth:depth.depth,geometry:depth.geometry,tris:raw.tris,draws:raw.draw};await writeFile(resolve(out,tag+'.json'),JSON.stringify(row));
-  pair[tag]={...row,rgba:Buffer.from(raw.rgba,'base64')};console.log('native frame',tag,raw.draw,raw.tris,linked.map(t=>[t.name,t.shader,t.attr.length]));
+  const linked=trees.filter(t=>t.linked);console.log('native vertex slots',tag,JSON.stringify(linked.map(({name,shader,attrs,builtins,raw,maxAttributes})=>({name,shader,attrs,builtins,raw,maxAttributes}))));
+  assert.ok(linked.length>=1);assert.ok(linked.every(t=>t.shader===(mode==='new')&&vertexSlotsWithin16(t)),'linked stand shader and complete user attribute slot proof');
+  assert.ok(depth.depth.oracleCovered>2000&&!depth.depth.missing&&!depth.depth.depthLeaks&&depth.depth.alphaMin===255);
+  assert.ok(depth.programs.flat().filter(Boolean).every(p=>p.linked&&p.samplers<=cap));assert.equal(depth.diag.fragmentUnits,cap);
+  pair[tag]={...row,rgba:Buffer.from(raw.rgba,'base64')};console.log('native frame',tag,raw.draw,raw.tris,linked.map(t=>[t.name,t.shader,t.attrs.length]));
  }
  assert.deepEqual(ledgers[mode],[mode==='base'?404:200]);assert.deepEqual(errs,[]);
  }finally{await page.close();}}

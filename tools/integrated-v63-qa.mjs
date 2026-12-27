@@ -10,15 +10,16 @@ import {createServer} from 'node:http';
 import {resolve,sep,extname} from 'node:path';
 import {buildGateBridge,instrumentFixedSource,verifyPose} from './integrated-v62-gate.mjs';
 import {stagePassFlora,settleTextureProfile,textureProfileProbe} from './settled-pass-flora.mjs';
+import {readVertexSlots,vertexSlotsWithin16} from './native-vertex-slots.mjs';
 const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright');
 const base=process.env.WM_V62_DIST,dir=process.env.WM_V63_OUT,cap=Number(process.env.WM_V63_CAP);
 assert.ok(base&&dir&&[16,32].includes(cap));const dist=resolve('dist');assert.notEqual(resolve(base),dist);
 const bridges=buildGateBridge(await readFile(new URL('./terrain-compatibility-qa.mjs',import.meta.url),'utf8'),textureProfileProbe)+`
+const wmReadVertexSlots=${readVertexSlots.toString()};
 window.__wm63Program=(gl,pr)=>{
  const types=new Set([0x8b5e,0x8b5f,0x8b60,0x8b62,0x8dc1,0x8dc4,0x8dc5,0x8dca,0x8dcb,0x8dcc,0x8dcf,0x8dd2,0x8dd3,0x8dd4,0x8dd7]);
- let samplers=0;const attrs=[];for(let i=0;i<gl.getProgramParameter(pr,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(pr,i);if(types.has(u.type))samplers+=u.size;}
- for(let i=0;i<gl.getProgramParameter(pr,gl.ACTIVE_ATTRIBUTES);i++){const u=gl.getActiveAttrib(pr,i);attrs.push([u.name,gl.getAttribLocation(pr,u.name),u.type===gl.FLOAT_MAT4?4:1]);}
- return {samplers,attrs,maxAttributes:gl.getParameter(gl.MAX_VERTEX_ATTRIBS)};
+ let samplers=0;for(let i=0;i<gl.getProgramParameter(pr,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(pr,i);if(types.has(u.type))samplers+=u.size;}
+ return {samplers,...wmReadVertexSlots(gl,pr)};
 };
 window.__wm63Components=()=>{
  const tree=scene.children.filter(o=>o.isInstancedMesh&&/^Montane (fir|pine)-(near|mid)$/.test(o.name)),gl=render.getContext();
@@ -65,7 +66,7 @@ const server=createServer(async(req,res)=>{const root=mode==='baseline'?resolve(
   const bytes=await readFile(f),src=m==='literal'?bytes:instrumentFixedSource(u.pathname,bytes,bridges);record(200);res.writeHead(200,{'Content-Type':mime[extname(f)]??'application/octet-stream','Cache-Control':'no-store'});res.end(src);
  }catch(e){if(e.code!=='ENOENT')serverErrors.push(String(e));res.writeHead(404);res.end();}
 });
-const budget=(p,cap)=>p.samplers>=0&&p.samplers<=cap&&p.attrs.length>0&&p.attrs.every(([,i,n])=>i>=0&&i+n<=Math.min(16,p.maxAttributes));
+const budget=(p,cap)=>p.samplers>=0&&p.samplers<=cap&&vertexSlotsWithin16(p);
 const frames={},report={base:'080e313b4db4c6060c558dc65149e62cbc2fdd4c',cap,images:[],paired:{},receipts:{}};let browser;
 try{
  await mkdir(dir,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await pw.firefox.launch({headless:false});
@@ -83,6 +84,8 @@ try{
   const {beauty,components,shot}=await p.evaluate(()=>({beauty:window.__wm63Beauty(),components:window.__wm63Components(),shot:window.__wmJoinShot()}));
   const file=kind+'-'+name+'.png',raw=Buffer.from(beauty.raw,'base64'),png=Buffer.from(beauty.png.split(',')[1],'base64');
   assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);await writeFile(resolve(dir,file),png);
+  await writeFile(resolve(dir,kind+'-'+name+'-programs.json'),JSON.stringify({cap,components,depth:shot.depth,programs:shot.programs},null,2));
+  console.log('native canopy program witness',cap,kind,name,JSON.stringify(components.compiled));
   verifyPose(shot,cap,false);assert.ok(components.compiled.length>0&&components.compiled.every(a=>a.linked&&budget(a,cap)&&a.strata===(kind==='candidate')&&a.wind===(kind==='candidate')),'actual linked canopy programs');
   assert.equal(components.static,kind!=='baseline');assert.equal(components.release,kind==='baseline'?null:'v63');
   assert.equal(raw.length,beauty.w*beauty.h*4);assert.ok(beauty.w>=400&&beauty.h>=225);assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
@@ -91,6 +94,8 @@ try{
   frames[kind+'-'+name]={row,raw};report.images.push(row);
  }
  const depthRows=await p.evaluate(()=>window.__wm63NearDepth());
+ await writeFile(resolve(dir,kind+'-near-depth-programs.json'),JSON.stringify({cap,depthRows},null,2));
+ console.log('native shadow program witness',cap,kind,JSON.stringify(depthRows));
  assert.equal(depthRows.length,2);for(const d of depthRows){assert.ok(d.linked&&d.hit>25&&budget(d,cap),'real near cutout depth program must rasterize');
  assert.equal(d.strata,kind==='candidate');assert.equal(d.wind,kind==='candidate');if(kind==='candidate')assert.equal(d.order,true);}
  (report.nearDepth??={})[kind]=depthRows;

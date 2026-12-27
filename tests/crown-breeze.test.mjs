@@ -47,3 +47,26 @@ test('late named/added and grafted instances share anchored colour/depth wind un
  m.material=new T.MeshLambertMaterial();b.update(3,9,15,0);assert.equal(compile(m.material).uniforms.wmCrownAir,d.uniforms.wmCrownAir);assert.equal(compile(non.material).uniforms.wmCrownAir,undefined);
  scene.remove(m);b.update(0,0,16,1);assert.equal(b.tracked,0);
 });
+test('east wind reaches the real mature low-LOD canopy without bending its rooted core or increasing submissions',async()=>{
+ const {decodeBoughVolume}=await import('../dist/bough-volume.mjs');
+ const g=decodeBoughVolume(await file('descent-canopy/bough-volume.bin')),p=g.attributes.position;
+ let active=0;const scale=24.3,distance=61.6,angle=119.3*Math.PI/180;
+ const rootX=-606+Math.sin(angle)*distance,rootZ=635-Math.cos(angle)*distance;
+ const d=(i,t,dist, strength=1,keyed=false)=>branchDelta(p.getX(i),p.getY(i),p.getZ(i),rootX,rootZ,t,dist,.89442719,.44721360,strength,keyed);
+ for(let i=0;i<p.count;i++){
+  const a=d(i,14,distance),b=d(i,16.5,distance),r=p.getX(i)**2+p.getZ(i)**2;
+  if(p.getY(i)<=.17||r<=.0016)assert.deepEqual(a,[0,0,0]);
+  const excursion=Math.hypot(...a.map((v,j)=>v-b[j]))*scale;
+  if(excursion>.05)active++;
+  assert.ok(Math.hypot(...a)*scale<.44,'sub-half metre exposed crown bend');
+  assert.deepEqual(d(i,14,distance,0),[0,0,0]);assert.deepEqual(d(i,14,160),[0,0,0]);
+  assert.deepEqual(d(i,14,100),a);assert.deepEqual(d(i,14,distance,1,true),[0,0,0],'sheltered original excluded this tree');
+  assert.ok(Math.hypot(...d(i,14,130))<=Math.hypot(...a));
+ }
+ assert.ok(active>80,'real authored crown has substantial elastic movement at mature distance');
+ const scene=new T.Scene(),layer=createCrownBreeze(scene),east=new T.InstancedMesh(g,new T.MeshLambertMaterial(),69);east.name='East apron fir / source boughs';scene.add(east);
+ layer.update(-606,635,14,1);const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:'noop'};east.material.onBeforeCompile(shader);
+ assert.match(shader.vertexShader,/if\(ds<25600\./);assert.match(shader.vertexShader,/smoothstep\(10000\.,25600\.,ds\)/);assert.match(shader.vertexShader,/wmCrownAir.y\*1.25/);
+ assert.equal(shader.fragmentShader,'noop');assert.equal(Object.keys(g.attributes).length,3);assert.equal(g.attributes.position.count,570);assert.equal(east.count,69);
+ console.log('East source actual vertices >5cm movement at 61.6m:',active);
+});

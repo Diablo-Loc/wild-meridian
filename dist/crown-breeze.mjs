@@ -3,13 +3,20 @@
 // Nothing writes root transforms, terrain, camera state, pixels or shadow maps.
 const montane=/^Montane (?:fir|pine)-(?:near|mid)$/;
 const east='East apron fir / source boughs';
+// The open east apron is a middle-distance landscape: its large trees are
+// mainly 60–130 m from the overlook (the near stems are mostly saplings).
+// A west-forest 60 m radius freezes every visible mature east crown. Wind
+// in open terrain is lightly stronger than beneath the sheltered canopy.
+const sheltered={inner2:900,outer2:3600,amplitude:1},exposed={inner2:10000,outer2:25600,amplitude:1.25};
+const profile=keyed=>keyed?sheltered:exposed;
 const cut=(a,b,v)=>{const f=Math.max(0,Math.min(1,(v-a)/(b-a)));return f*f*(3-2*f);};
 const wave=t=>{const q=Math.abs(2*(t-Math.floor(t))-1);return 2*q*q*(3-2*q)-1;};
 
 // Source shape oracle, in normalized mesh units. windX/Z are the prevailing
 // world wind's projections onto the species instance's horizontal axes.
-export function branchDelta(x,y,z,rootX,rootZ,time,distance,windX,windZ,strength=1){
- const radius=x*x+z*z,weight=cut(.0016,.030,radius)*cut(.17,.50,y)*(1-cut(900,3600,distance*distance))*strength;
+export function branchDelta(x,y,z,rootX,rootZ,time,distance,windX,windZ,strength=1,keyed=true){
+ const f=profile(keyed);
+ const radius=x*x+z*z,weight=cut(.0016,.030,radius)*cut(.17,.50,y)*(1-cut(f.inner2,f.outer2,distance*distance))*strength*f.amplitude;
  if(weight===0)return [0,0,0];
  const a=wave(rootX*.022+rootZ*.011-time*.194-y*.09-(x*windX+z*windZ)*.31);
  const b=wave(rootX*.039-rootZ*.027-time*.331+y*.19+x*.47-z*.43);
@@ -31,17 +38,18 @@ export function firstStem(g){
  stemBounds.set(g,end);return end;
 }
 function source(keyed){
+ const p=profile(keyed),gain=keyed?'':'*1.25';
  return `#if defined(USE_INSTANCING) && __VERSION__ >= 300
  if(wmCrownAir.y>0. && position.y>.17 ${keyed?'&& gl_VertexID<wmCrownStem && wmPart!=1.0':''}){
   vec2 root=instanceMatrix[3].xz, d=root-wmCrownAir.zw;
   float ds=dot(d,d),rr=dot(position.xz,position.xz);
-  if(ds<3600. && rr>.0016){
+  if(ds<${p.outer2}. && rr>.0016){
    // Trunks and within-limb junctions are fixed. No per-vertex trig,
    // texture reads, derivatives or displacement along the ground plane.
    vec2 W=vec2(.89442719,.44721360);
    vec2 axis=vec2(dot(instanceMatrix[0].xz,W),dot(instanceMatrix[2].xz,W));
    axis*=inversesqrt(max(.0001,dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz)));
-   float t=wmCrownAir.x,weight=smoothstep(.0016,.030,rr)*smoothstep(.17,.50,position.y)*(1.-smoothstep(900.,3600.,ds))*wmCrownAir.y;
+   float t=wmCrownAir.x,weight=smoothstep(.0016,.030,rr)*smoothstep(.17,.50,position.y)*(1.-smoothstep(${p.inner2}.,${p.outer2}.,ds))*wmCrownAir.y${gain};
    vec2 phase=vec2(dot(root,vec2(.022,.011))-t*.194-position.y*.09-dot(position.xz,axis)*.31,
                    dot(root,vec2(.039,-.027))-t*.331+dot(position,vec3(.47,.19,-.43)));
    vec2 q=abs(2.*fract(phase)-1.),w=2.*q*q*(3.-2.*q)-1.;
@@ -68,7 +76,7 @@ export function createCrownBreeze(scene){
    s.uniforms.wmCrownAir=air;if(keyed)s.uniforms.wmCrownStem=state.stem;
    s.vertexShader='uniform vec4 wmCrownAir;\n'+(keyed?'uniform int wmCrownStem;\n':'')+s.vertexShader.replace(project,source(keyed));
   };
-  m.customProgramCacheKey=()=>key+':rooted-crown-breeze-1:'+Number(keyed);
+  m.customProgramCacheKey=()=>key+':rooted-crown-breeze-'+(keyed?'1:1':'2:0');
   m.needsUpdate=true;
  }
  function update(x,z,t,strength){
