@@ -54,6 +54,32 @@ export function applyClosure(shader,kind,map,day){
 export function createCanopyTransfer(get=fetch,renderer=null,inspect=null){
  let map=null,closed=false,status='loading',weight=0,healthy=false,shadow=renderer?.shadowMap?.enabled??false;
  const rows=new Map(),native=new WeakMap(),day={value:0},receipts=[];
+ // This shipped Three revision caches a program per material/key, yet its
+ // renderer keeps only one current uniform dictionary. A cached program
+ // re-selection does NOT restore the dictionary from its earlier compile.
+ // Reattach these same two owned references before the native draw. No
+ // direct GL uniform calls, extra texture units, new light or shader stage.
+ function syncUniformRefs(m,on){
+  const p=renderer?.properties?.get(m),u=p?.uniforms;if(!u)return;
+  let dirty=false;
+  if(on&&map&&!closed){if(u.wmCanopyClosure!==map){u.wmCanopyClosure=map;dirty=true;}if(u.wmCanopyDay!==day){u.wmCanopyDay=day;dirty=true;}}
+  else{if(map&&u.wmCanopyClosure===map){delete u.wmCanopyClosure;dirty=true;}if(u.wmCanopyDay===day){delete u.wmCanopyDay;dirty=true;}}
+  // Three rebuilds the upload list against the selected real program.
+  if(dirty)p.uniformsList=null;
+ }
+ // Full-cover groups delegate onBeforeCompile to the original terrain
+ // source. A High shadow transition can change that source AFTER the
+ // existing frame's split.sync(). Match the actual attached groups with the
+ // source flag *before* issuing any draw, so the program cache cannot store
+ // a no-transfer source under an enabled define (or the inverse).
+ function syncDerived(source,attached){
+  const r=rows.get(source);if(!r||!map||!Array.isArray(attached))return;
+  const on=r.on&&!closed;
+  for(const m of attached){if(!m||m===source)continue;
+   if(!!m.defines?.WM_LOCAL_CROWN_TRANSFER!==on){const defs={...m.defines};if(on)defs.WM_LOCAL_CROWN_TRANSFER=1;else delete defs.WM_LOCAL_CROWN_TRANSFER;m.defines=defs;m.needsUpdate=true;}
+   syncUniformRefs(m,on);
+  }
+ }
  function toggle(m,r,on){
   if(r.on===on)return;r.on=on;
   // Even if a later legacy hook has captured a cache key, an actual Three
@@ -63,14 +89,17 @@ export function createCanopyTransfer(get=fetch,renderer=null,inspect=null){
    m.onBeforeCompile=function(s,gl){prev.call(this,s,gl);if(r.on&&!closed)applyClosure(s,r.k,map,day);};
    m.customProgramCacheKey=()=>r.on&&!closed?key+':wm-crown-transfer-v66:'+r.k:key;
   }
-  r.seen=null;m.needsUpdate=true;
+  syncUniformRefs(m,on);r.seen=null;m.needsUpdate=true;
  }
  function decline(reason){if(closed)return false;closed=true;status='fallback';day.value=0;
   for(const [m,r] of rows)toggle(m,r,false);map?.value.dispose();if(reason)receipts.push({decision:'retain-original',reason});return true;
  }
  function before(){
-  if(!renderer||!map||closed)return;const enabled=renderer.shadowMap?.enabled??false;if(enabled===shadow)return;
-  shadow=enabled;for(const [m,r]of rows){toggle(m,r,false);r.seen=null;}
+  if(!renderer||!map||closed)return;const enabled=renderer.shadowMap?.enabled??false;
+  if(enabled!==shadow){shadow=enabled;for(const [m,r]of rows){toggle(m,r,false);r.seen=null;}}
+  // A later existing material hook may have rebuilt its uniform dictionary.
+  // The identity check is cheap and does nothing while references are live.
+  for(const [m,r]of rows)if(r.on)syncUniformRefs(m,true);
  }
  function after(){
   if(!renderer||!inspect||!map||closed||!healthy)return false;
@@ -92,6 +121,6 @@ export function createCanopyTransfer(get=fetch,renderer=null,inspect=null){
   const tex=new T.DataTexture(b,field.w,field.h,T.RGBAFormat,T.UnsignedByteType);tex.minFilter=tex.magFilter=T.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;map={value:tex};status='ready';return true;
  }catch{status='fallback';rows.clear();return false;}})();
  return {ready,get status(){return status;},get receipts(){return receipts;},register(m,k){if(!m||closed||status==='fallback'||rows.has(m))return;rows.set(m,{k,on:false,hooked:false,seen:null});},
-  before,after,sun(y){weight=skyDay(y);day.value=healthy?weight:0;},stand(active){healthy=!!active;day.value=healthy?weight:0;},
+  before,after,syncDerived,sun(y){weight=skyDay(y);day.value=healthy?weight:0;},stand(active){healthy=!!active;day.value=healthy?weight:0;},
   rollback(){return [...rows.values()].some(r=>r.on)&&decline('restore-original-before-terrain-recovery');}};
 }

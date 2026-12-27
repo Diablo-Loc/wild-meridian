@@ -1,0 +1,47 @@
+// Actual native Three shader cache regression on a tiny scene, not a game
+// screenshot or GPU performance metric. Real original/derived shader hooks,
+// actual directional shadow maps, actual cached linked programs/uniforms.
+import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {createServer} from 'node:http';import {readFile,mkdir,writeFile} from 'node:fs/promises';import {execFileSync} from 'node:child_process';import {resolve,extname,sep} from 'node:path';
+const cap=Number(process.env.WM_CAP??16),out=resolve(process.env.WM_OUT??'.qa/canopy-cache-native'),old=process.env.WM_CANOPY_PRIOR==='1',root=resolve('dist');assert.ok([16,32].includes(cap));
+assert.equal(process.env.WM_TRANSFER_NATIVE,'yes','explicit native-render opt-in');
+const pw=createRequire(import.meta.url)(process.env.WM_PLAYWRIGHT_PACKAGE??'playwright'),exe=process.env.WM_CHROMIUM,ff=process.env.WM_FIREFOX;
+const html=`<!doctype html><meta charset="utf-8"><script type="module">
+import * as T from './dist/vendor/three.module.min.js';
+import {createCanopyTransfer} from './dist/canopy-transfer.mjs';
+import {inspectProgram} from './dist/terrain-compatibility.mjs';
+import {materialFor} from './dist/terrain-specializer.mjs';
+const render=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});render.setSize(64,64);document.body.append(render.domElement);render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.1,200),target=new T.Vector3(-700,79,620);
+cam.position.copy(target).add(new T.Vector3(4.5,5,9));cam.lookAt(target);cam.updateMatrixWorld(true);
+scene.add(new T.HemisphereLight(0xeef5ff,0x665f47,1.8));
+const sun=new T.DirectionalLight(0xffebcc,2);sun.position.copy(target).add(new T.Vector3(8,14,7));sun.target.position.copy(target);sun.castShadow=true;sun.shadow.mapSize.set(64,64);sun.shadow.camera.left=-7;sun.shadow.camera.right=7;sun.shadow.camera.top=7;sun.shadow.camera.bottom=-7;sun.shadow.camera.near=1;sun.shadow.camera.far=50;scene.add(sun,sun.target);
+const source=new T.MeshStandardMaterial({name:'actual terrain source fixture',color:0x837566,roughness:1});source.onBeforeCompile=s=>{s.vertexShader='varying vec3 vWmCompatWorld;\\n'+s.vertexShader.replace('#include <project_vertex>','vWmCompatWorld=(modelMatrix*vec4(transformed,1.)).xyz;\\n#include <project_vertex>');s.fragmentShader='varying vec3 vWmCompatWorld;\\n'+s.fragmentShader;};source.customProgramCacheKey=()=>'wm-transition-real-terrain-fixture';
+// Same shipped materialFor wrapper delegates to original source and specializes
+// if the real large terrain markers are present. This deliberately tiny plane
+// avoids building any terrain partition; the shader cache path is actual.
+const humus=materialFor(source,'humus'),close=materialFor(source,'close'),plant=new T.MeshStandardMaterial({name:'actual local receiver fixture',color:0x67834a,roughness:1});
+const mats=[source,humus,close,plant],names=['source','humus','close','plant'];for(let i=0;i<mats.length;i++){const mesh=new T.Mesh(new T.BoxGeometry(1.7,.65,1.7),mats[i]);mesh.position.copy(target).add(new T.Vector3((i%2)*2-1,i===3?.65:0,Math.floor(i/2)*2-1));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);}
+const ctl=createCanopyTransfer(fetch,render,inspectProgram);ctl.register(source,'terrain');ctl.register(plant,'understory');ctl.stand(true);await ctl.ready;let lastVersion=source.version;
+// Actual source version/define sync from the shipped split just before the
+// production guard; no fake uniform values and no fake GL program receipts.
+function priorSplitSync(){if(lastVersion!==source.version){for(const m of [humus,close]){if(source.defines?.WM_LOCAL_CROWN_TRANSFER)m.defines={...m.defines,WM_LOCAL_CROWN_TRANSFER:1};else if(m.defines?.WM_LOCAL_CROWN_TRANSFER){const d={...m.defines};delete d.WM_LOCAL_CROWN_TRANSFER;m.defines=d;}m.needsUpdate=true;}lastVersion=source.version;}}
+function nativeRows(){const gl=render.getContext();return mats.map((m,i)=>{const p=render.properties.get(m),program=p.currentProgram?.program;const l=program&&gl.getUniformLocation(program,'wmCanopyDay'),units=program?inspectProgram(gl,program,${cap}):null;let hs=2166136261;if(program)for(const shader of gl.getAttachedShaders(program)){const s=gl.getShaderSource(shader);for(let k=0;k<s.length;k++)hs=Math.imul(hs^s.charCodeAt(k),16777619);}
+ return {name:names[i],actualFlag:!!m.defines?.WM_LOCAL_CROWN_TRANSFER,active:!!l,day:l?gl.getUniform(program,l):null,linked:units?.linked??false,units:units?.samplers??null,within:units?.within??false,version:m.version,actualVersion:p.__version,uniformDayRef:p.uniforms?.wmCanopyDay?.value??null,uniformFieldRef:!!p.uniforms?.wmCanopyClosure,shaderHash:hs>>>0};});}
+function draw(){priorSplitSync();ctl.before();ctl.syncDerived?.(source,[source,humus,close]);render.render(scene,cam);const rows=nativeRows();ctl.after();return rows;}
+const stages=[],run=(name,high,day)=>{render.shadowMap.enabled=high;sun.castShadow=high;ctl.sun(day?0.14:-0.20);const frames=[];for(let i=0;i<6;i++)frames.push(draw());stages.push({name,shadow:high,day:day?1:0,frames});};
+run('high-dawn',true,true);run('atmo-night-before-shadow-off',true,false);run('night-no-shadow',false,false);run('high-again',true,true);run('second-night-before-shadow-off',true,false);
+// Force a genuine original native variant cache miss via a temporary real
+// local receiver alpha-test change while the guard is reset. Restore its
+// ordinary property before the next draw, selecting the earlier cached
+// enabled shader with the renderer's most recent original uniform dictionary.
+render.shadowMap.enabled=false;sun.castShadow=false;ctl.sun(-.2);plant.alphaTest=.2;plant.needsUpdate=true;const one=draw();plant.alphaTest=0;plant.needsUpdate=true;
+const recycled=[];for(let i=0;i<6;i++)recycled.push(draw());stages.push({name:'cached-after-original-miss',shadow:false,day:0,frames:[one,...recycled]});run('high-after-cache-miss',true,true);
+const gl=render.getContext();window.proof={native:window.__physical,cap:gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),renderer:gl.getParameter(gl.RENDERER),status:ctl.status,stages,receipts:ctl.receipts};
+</script>`;
+let browser;const server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;}assert.ok(path.startsWith('/dist/'));const name=path.slice(6),file=resolve(root,name);assert.ok(file.startsWith(root+sep));const body=old&&name==='canopy-transfer.mjs'?execFileSync('git',['show','18a1d737bbc9f1d449f663ae6848a82b1303af0b:dist/canopy-transfer.mjs']):await readFile(file);res.writeHead(200,{'Content-Type':extname(name)==='.mjs'||extname(name)==='.js'?'text/javascript':'application/octet-stream','Cache-Control':'no-store'});res.end(body);}catch(e){res.writeHead(404);res.end(String(e));}});
+try{await mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=exe?await pw.chromium.launch({executablePath:exe,headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}):await pw.firefox.launch({headless:false,...(ff?{executablePath:ff}:{})});const page=await browser.newPage({viewport:{width:64,height:64},deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Native fixture page error:',e.message);});page.on('console',m=>{if(m.type()==='error'&&/shader|validate_status|context lost|too many|invalid_operation/i.test(m.text()))errors.push(m.text());});await page.addInitScript(n=>{const p=WebGL2RenderingContext.prototype,get=p.getParameter;p.getParameter=function(k){const v=get.call(this,k);if(k===this.MAX_TEXTURE_IMAGE_UNITS){window.__physical=v;return n===16?Math.min(16,v):v;}return k===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS&&n===16?Math.min(32,v):v;};},cap);await page.goto('http://127.0.0.1:'+server.address().port);try{await page.waitForFunction(()=>window.proof,null,{timeout:90000});}catch(e){await writeFile(resolve(out,'canopy-cache-failed-'+cap+(old?'-prior':'')+'.json'),JSON.stringify({error:String(e),errors},null,2));throw e;}const r=await page.evaluate(()=>window.proof);r.errors=errors;r.exactPriorDiagnostic=old;await writeFile(resolve(out,'canopy-cache-native-'+cap+(old?'-prior':'')+'.json'),JSON.stringify(r,null,2));
+ assert.equal(r.cap,cap);assert.ok(r.native>=32);assert.equal(r.status,'ready');assert.deepEqual(errors,[]);
+ const defects=[];for(const s of r.stages){for(let i=0;i<s.frames.length;i++){const rows=s.frames[i];for(const a of rows){if(!a.linked||!a.within||a.version!==a.actualVersion||a.active!==a.actualFlag||a.active&&(a.day!==s.day||a.uniformDayRef!==s.day||!a.uniformFieldRef))defects.push({stage:s.name,frame:i,...a});} }for(const a of s.frames.at(-1))if(!a.active||a.day!==s.day)defects.push({stage:s.name,settled:true,...a});}
+ console.log(JSON.stringify({cap,old,defects: defects.slice(0,20),defectCount:defects.length,stages:r.stages.map(s=>({name:s.name,settled:s.frames.at(-1)}))},null,2));
+ if(old){const days=new Map(r.stages.map(s=>[s.name,s.day]));assert.ok(defects.some(d=>d.active&&d.day!==days.get(d.stage)),'prior exact runtime must demonstrate an actual stale native day uniform');}else assert.deepEqual(defects,[]);
+}finally{await browser?.close();await new Promise(r=>server.close(r));}

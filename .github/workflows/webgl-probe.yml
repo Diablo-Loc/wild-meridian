@@ -167,6 +167,10 @@ jobs:
             quality="${WM_BROWSER_PHASE#v66-}"
             quality="${quality%-*}"
             printf '%s %s %s\n' "$prior" "$(git rev-parse "$prior:dist")" "$(git rev-parse HEAD:dist)" > "$out/distributions.txt"
+            if [[ "$quality" == high ]]; then
+              WM_TRANSFER_NATIVE=yes WM_CAP="$cap" WM_OUT="$out" xvfb-run -a node tools/canopy-cache-transition-native.mjs
+              test -s "$out/canopy-cache-native-$cap.json"
+            fi
             WM_TRANSFER_NATIVE=yes WM_BASE="$RUNNER_TEMP/wm-pristine-v65/dist" WM_CAP="$cap" WM_QUALITY="$quality" WM_OUT="$out" xvfb-run -a node tools/forest-transfer-native.mjs
             test -s "$out/report.json"
             test -n "$(find "$out" -type f -name '*.rgba.gz' -size +1024c -print -quit)"

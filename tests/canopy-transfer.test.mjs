@@ -26,3 +26,24 @@ test('in-budget Balanced program is removed *before* High draw; full original Hi
  const {m,key,ctl,renderer,bind}=harness(32);await ctl.ready;bind(30);ctl.after();bind(31);ctl.after();assert.equal(ctl.status,'ready');renderer.shadowMap.enabled=true;ctl.before();assert.equal(key,m.customProgramCacheKey());ctl.after();assert.equal(ctl.receipts.length,2);bind(32);assert(ctl.after());assert.equal(key,m.customProgramCacheKey());assert.equal(ctl.status,'fallback');assert.equal(renderer.shadowMap.enabled,true);assert.equal(ctl.receipts.at(-1).reason,'no-measured-sampler-headroom');});
 test('unexpected rejected candidate links restore originals before the existing terrain-recovery path',async()=>{
  const {m,key,ctl,bind}=harness();await ctl.ready;bind(15);ctl.after();bind(17,false);assert(ctl.after());assert.equal(ctl.status,'fallback');assert.equal(key,m.customProgramCacheKey());assert.equal(ctl.receipts.at(-1).reason,'driver-rejected-program');assert.equal(ctl.rollback(),false);});
+
+test('cached Three material variant uniform dictionary is rebound before rendering after night/shadow and late rebuild',async()=>{
+ const {m,ctl,renderer,props,bind}=harness();await ctl.ready;props.uniforms={old:{value:7}};props.uniformsList=[];bind(11);ctl.after();
+ const day=props.uniforms.wmCanopyDay,closure=props.uniforms.wmCanopyClosure;assert.equal(day.value,1);assert.ok(closure.value.isDataTexture);assert.equal(props.uniformsList,null);assert.equal(props.uniforms.old.value,7);
+ // The renderer cache hit retains its last dictionary (the shipped Kt only
+ // resets it on a cache miss). Model exactly that stale-dictionary shape.
+ renderer.shadowMap.enabled=true;ctl.sun(-.1);ctl.before();assert.equal(props.uniforms.wmCanopyDay,undefined);assert.equal(props.uniforms.wmCanopyClosure,undefined);
+ bind(11);ctl.after();assert.equal(props.uniforms.wmCanopyDay,day);assert.equal(day.value,0);props.uniforms={old:{value:9}};props.uniformsList=[];ctl.sun(.15);ctl.before();assert.equal(props.uniforms.wmCanopyDay,day);assert.equal(props.uniforms.wmCanopyClosure,closure);assert.equal(day.value,1);assert.equal(props.uniforms.old.value,9);assert.equal(props.uniformsList,null);
+});
+
+test('actual attached source-derived groups synchronize flag and references after shadow guard, before any possible cache compile',async()=>{
+ const a=new T.MeshStandardMaterial(),h=a.clone(),c=a.clone(),props=new Map([a,h,c].map(m=>[m,{currentProgram:null,__version:-1,uniforms:{},uniformsList:[]}])) ;
+ const renderer={getContext:()=>({}),properties:{get:m=>props.get(m)},capabilities:{maxTextures:32},shadowMap:{enabled:true}};
+ const ctl=createCanopyTransfer(async()=>({ok:true,arrayBuffer:async()=>Uint8Array.from(b).buffer}),renderer,(_,p)=>({linked:true,within:true,samplers:p.units}));ctl.register(a,'terrain');ctl.stand(true);ctl.sun(.14);await ctl.ready;
+ const bind=units=>{const p=props.get(a);p.currentProgram={program:{units}};p.__version=a.version;};bind(30);ctl.after();ctl.syncDerived(a,[a,h,c]);
+ for(const m of [a,h,c]){assert.equal(m.defines.WM_LOCAL_CROWN_TRANSFER,1);assert.equal(props.get(m).uniforms.wmCanopyDay.value,1);assert.equal(props.get(m).uniformsList,null);}
+ renderer.shadowMap.enabled=false;ctl.sun(-.2);ctl.before(); // world split may have synced earlier in this same frame
+ assert.equal(h.defines.WM_LOCAL_CROWN_TRANSFER,1);ctl.syncDerived(a,[a,h,c]);
+ for(const m of [a,h,c]){assert.equal(m.defines.WM_LOCAL_CROWN_TRANSFER,undefined);assert.equal(props.get(m).uniforms.wmCanopyDay,undefined);}
+ bind(30);ctl.after();ctl.syncDerived(a,[a,h,c]);for(const m of [a,h,c]){assert.equal(m.defines.WM_LOCAL_CROWN_TRANSFER,1);assert.equal(props.get(m).uniforms.wmCanopyDay.value,0);}
+});

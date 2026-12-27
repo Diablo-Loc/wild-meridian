@@ -21,3 +21,12 @@ test('paired gate refuses false depth, geometry, missing/transparent or near-bla
  for(const mutate of [a=>a[2].pixels[1]++,a=>a[1].depthPixels[0]++,a=>a[1].geometry.hash++,a=>a[1].draws++,a=>a[1].sourceRows[0][0]++,a=>a[1].camera[0]++,a=>a[1].pixels[3]=0,a=>a[1].pixels.fill(0,0,3),a=>a[1].coverage.missing++,a=>a[1].pixels=a[1].pixels.subarray(4)]){const f=create();for(let i=0;i<400*4;i+=4)f[1].pixels[i]-=14;mutate(f);assert.throws(()=>compareTransferNative(...f,'dawn293'));}
  for(const v of ['east114','forestNight','bayEast']){const f=create();f[1].pixels[0]--;assert.throws(()=>compareTransferNative(...f,v));}assert.throws(()=>compareTransferNative(...create(),'dawn293'));const sat=create();sat[1].disposition='saturated-original';assert.equal(compareTransferNative(...sat,'dawn293').changed,0);
 });
+
+
+test('High actual native transition regression and focused resource receipts augment, never replace, complete original comparisons',()=>{
+ const w=read('.github/workflows/webgl-probe.yml'),g=read('tools/forest-transfer-native.mjs'),m=read('tools/canopy-cache-transition-native.mjs'),land=read('dist/landscape.mjs');
+ for(const x of ['canopy-cache-transition-native.mjs','canopy-cache-native-$cap.json','if [[ "$quality" == high ]]'])assert.ok(w.includes(x),x);
+ for(const x of ['wm66Resource','resourceRows','wm66UniformValue','uploadedVersion','wm66Geometry','poseTextures=await settleTextureProfile(page)','JSON.stringify(a.resourceRows)===JSON.stringify(b.resourceRows)','compareTransferNative(a,b,c,name)'])assert.ok(g.includes(x),x);
+ for(const x of ['actualFlag','wmCanopyDay','wmCanopyClosure','getUniform(program,l)','materialFor(source,','priorSplitSync();ctl.before();ctl.syncDerived','atmo-night-before-shadow-off','cached-after-original-miss','render.shadowMap.enabled=high','sun.castShadow=high','assert.deepEqual(defects,[])'])assert.ok(m.includes(x),x);
+ assert.ok(land.includes('closure?.before();closure?.syncDerived(groundMaterial,groundMesh.material);sward?.cull(cam)'));
+});
