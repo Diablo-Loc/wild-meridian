@@ -1,6 +1,7 @@
 // Full-game native material proof. Serve the exact prior public dist as WM_VERGE_BASE.
 // Captures are actual unmodified beauty frames. No synthetic colour or paper ground surrogate.
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {createServer} from 'node:http';import {readFile,mkdir,writeFile} from 'node:fs/promises';import {resolve,sep,extname} from 'node:path';import {createHash} from 'node:crypto';import {gzipSync} from 'node:zlib';import {distIdentity} from './verge-dist-identity.mjs';
+import {createPinnedNativeCapture,nativeOrderReplayAllowed,verifyPinnedNativeReplay} from './pinned-native-order.mjs';
 import {holdOriginalRefinement,createApronSchedule,stageApronOrder,verifyApronSchedule} from './apron-native-order.mjs';
 import {observeWoodlandShade,settleWoodlandShade,stableBeauty} from './settled-woodland-shade.mjs';
 import {nightVehiclePhotometry,verifyNightVehiclePhotometry,verifyNightVehicleUniforms} from './night-vehicle-photometry.mjs';
@@ -12,7 +13,7 @@ const baseTree=await distIdentity(base);assert.equal(baseTree,process.env.WM_VER
 const upgrade=['/layered-aerial.mjs','/vehicle-coachwork.mjs'];
 const asset='/media/verge-ecotone/stony-track.webp',mod='/verge-ecotone.mjs',roots={baseline:base,candidate:source,asset404:source};
 const oracle=await readFile(new URL('./terrain-compatibility-qa.mjs',import.meta.url),'utf8');
-const bridge=buildGateBridge(oracle,textureProfileProbe)+`
+const bridge=buildGateBridge(oracle,textureProfileProbe)+'\nlet wm64CaptureOrder;window.__wm64OrderCapture=expected=>(wm64CaptureOrder??=('+createPinnedNativeCapture.toString()+')(render,scene,cam,stats,canvas))(expected);\n'+`
 // The generic terrain fixture pauses RAF, then sets the camera and hour.
 // Synchronize the exact production vehicle update before each beauty frame.
 // worldTime is animation time, not hour. Do not let the initial dawn probe
@@ -87,8 +88,43 @@ try{
  if(full) await page.evaluate(()=>{window.__wm64VehicleSync();});
  const draw=()=>page.evaluate(night=>window.__vergeBeauty(night),full&&name==='ridgeNight');
  const b=await stableBeauty(draw,{same:(a,b)=>a.raw===b.raw&&a.background===b.background&&JSON.stringify(a.plantRows)===JSON.stringify(b.plantRows)});
- const s=await page.evaluate(()=>window.__wmJoinShot());
- const file=kind+'-'+name+'.png',raw=Buffer.from(b.raw,'base64'),png=Buffer.from(b.png.split(',')[1],'base64');await writeFile(resolve(out,file),png);await writeFile(resolve(out,kind+'-'+name+'.rgba.gz'),gzipSync(raw,{level:4}));verifyPose(s,cap,false);
+ // Preserve authentic normal render and full native draw/binding inventory
+ // BEFORE doing any exact-order diagnostic. Never canonicalize healthy V64,
+ // isolated soil or cap32: this is solely the full cap16 true404 witness.
+ const witness=full&&cap===16&&(kind==='baseline'||kind==='asset404');
+ const naturalFile=kind+'-'+name+'.png',naturalRaw=Buffer.from(b.raw,'base64');
+ await writeFile(resolve(out,naturalFile),Buffer.from(b.png.split(',')[1],'base64'));await writeFile(resolve(out,kind+'-'+name+'.rgba.gz'),gzipSync(naturalRaw,{level:4}));
+ let orderWitness=null,detail=null,file=naturalFile,raw=naturalRaw;
+ if(witness){
+  const capture=await page.evaluate(()=>window.__wm64OrderCapture(null));assert.equal(capture.raw,b.raw,'the observation preserves the real stable draw');
+  detail={camera:capture.camera,budget:capture.budget,plan:capture.plan};
+  assert.equal(detail.budget[0],b.draws);assert.equal(detail.budget[1],b.tris);
+  orderWitness={naturalFile,naturalRaw:sha(naturalRaw),planFile:kind+'-'+name+'-natural-draws.json.gz',draws:detail.plan.length};
+  await writeFile(resolve(out,orderWitness.planFile),gzipSync(JSON.stringify(detail)));
+  (report.nativeOrderWitness??={})[kind+'-'+name]=orderWitness;
+ }
+ const s=await page.evaluate(()=>window.__wmJoinShot());verifyPose(s,cap,false);
+ if(witness&&kind==='asset404'){
+  const prior=frame['baseline-'+name];assert.ok(prior?.orderDetails,'actual pinned native draw inventory exists');
+  assert.equal(naturalRaw.length,prior.raw.length);
+  let changed=0,maxChannel=0;for(let i=0;i<naturalRaw.length;i+=4){const d=Math.max(...[0,1,2,3].map(k=>Math.abs(naturalRaw[i+k]-prior.raw[i+k])));if(d){changed++;maxChannel=Math.max(maxChannel,d);}}
+  orderWitness.naturalComparison={changed,maxChannel,pixels:naturalRaw.length/4,pinnedRaw:sha(prior.raw)};
+  if(!naturalRaw.equals(prior.raw)){
+   const expected=nativeOrderReplayAllowed(prior.orderDetails,detail);
+   const replay=await page.evaluate(ids=>window.__wm64OrderCapture(ids),expected);
+   const replayDetails={camera:replay.camera,budget:replay.budget,plan:replay.plan};
+   const replayRGBA=Buffer.from(replay.raw,'base64'),replayFile=kind+'-'+name+'-pinned-native-order.png';
+   await writeFile(resolve(out,replayFile),Buffer.from(replay.png.split(',')[1],'base64'));
+   await writeFile(resolve(out,kind+'-'+name+'-pinned-native-order.rgba.gz'),gzipSync(replayRGBA,{level:4}));
+   await writeFile(resolve(out,kind+'-'+name+'-pinned-native-order-draws.json.gz'),gzipSync(JSON.stringify(replayDetails)));
+   verifyPinnedNativeReplay(prior.orderDetails,replayDetails);
+   // No image tolerance; prove the native submission sequence, then require
+   // every raw byte of the genuine replay matches the pinned real framebuffer.
+   assert.ok(replayRGBA.equals(prior.raw),'exact same native draw order still differs from pinned pixels');
+   orderWitness.replayFile=replayFile;orderWitness.replayRaw=sha(replayRGBA);orderWitness.replayed=true;
+   file=replayFile;raw=replayRGBA;
+  }else orderWitness.replayed=false;
+ }
  if(process.env.WM_VERGE_PERF==='1'&&kind!=='asset404'){
   report.timings[kind+'-'+name]=await page.evaluate(()=>window.__vergeFixedTiming());
  }
@@ -96,7 +132,7 @@ try{
  const rich=full&&kind==='candidate';assert.equal(b.feature.aerial,rich);assert.equal(b.feature.coat,kind==='baseline'?null:rich?'ready':'fallback');
  if(full&&name.startsWith('ridge'))assert.ok(b.air.length>0&&b.air.every(p=>p.linked&&p.layered===rich),'actual linked landscape programs');
  for(const p of [...b.prog,...b.air])await writeFile(resolve(out,sha(p.src)+'.frag.glsl'),p.src);
- const row={kind,name,file,shade,plantRows:b.plantRows,feature:b.feature,air:b.air.map(p=>({name:p.name,linked:p.linked,layered:p.layered,source:sha(p.src)})),raw:sha(raw),draws:b.draws,tris:b.tris,depth:s.depth,camera:s.camera,geometry:s.geometry,programs:s.programs.map(a=>a.map(p=>p&&[p.name,p.linked,p.samplers])),source:b.prog.map(p=>[p.name,p.ecotone,sha(p.src)]),width:b.w,height:b.h};const background=b.background?Buffer.from(b.background,'base64'):null;if(background){assert.equal(b.vehicleLight.hour,23);assert.equal(b.vehicleLight.lod,'near');if(rich)verifyNightVehicleUniforms(b.vehicleLight.rows,cap);else assert.ok(b.vehicleLight.rows.length===3&&b.vehicleLight.rows.every(r=>r.linked&&r.samplers<=cap&&r.probe===null));row.vehicleLight=b.vehicleLight;row.background=sha(background);await writeFile(resolve(out,kind+'-'+name+'-no-car.rgba.gz'),gzipSync(background,{level:4}));}frame[kind+'-'+name]={row,raw,background};report.images.push(row);
+ const row={kind,name,file,orderWitness,shade,plantRows:b.plantRows,feature:b.feature,air:b.air.map(p=>({name:p.name,linked:p.linked,layered:p.layered,source:sha(p.src)})),raw:sha(raw),draws:b.draws,tris:b.tris,depth:s.depth,camera:s.camera,geometry:s.geometry,programs:s.programs.map(a=>a.map(p=>p&&[p.name,p.linked,p.samplers])),source:b.prog.map(p=>[p.name,p.ecotone,sha(p.src)]),width:b.w,height:b.h};const background=b.background?Buffer.from(b.background,'base64'):null;if(background){assert.equal(b.vehicleLight.hour,23);assert.equal(b.vehicleLight.lod,'near');if(rich)verifyNightVehicleUniforms(b.vehicleLight.rows,cap);else assert.ok(b.vehicleLight.rows.length===3&&b.vehicleLight.rows.every(r=>r.linked&&r.samplers<=cap&&r.probe===null));row.vehicleLight=b.vehicleLight;row.background=sha(background);await writeFile(resolve(out,kind+'-'+name+'-no-car.rgba.gz'),gzipSync(background,{level:4}));}frame[kind+'-'+name]={row,raw,background,orderDetails:detail};report.images.push(row);
  }
  const receipts=p=>events.filter(x=>x[0]===p).map(x=>x[1]);const expected=kind==='asset404'?404:200,ok=(p,status)=>receipts(p).length>0&&receipts(p).every(x=>x===status);if(kind==='baseline')assert.deepEqual(receipts(asset),[]);else assert.ok(ok(asset,expected)&&ok(mod,200),'unambiguous real HTTP '+expected);if(kind!=='baseline')for(const path of upgrade)assert.ok(ok(path,full&&kind==='candidate'?200:404),'genuine module request '+path);
  report.receipts[kind]=events.filter(x=>[asset,mod,...upgrade].includes(x[0]));report.anchorOrder[kind]=verifyApronSchedule(anchorOrder,events);assert.deepEqual(e,[]);assert.deepEqual(errors,[]);
