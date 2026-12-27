@@ -107,6 +107,14 @@ for(const spec of process.argv.slice(2).length?process.argv.slice(2):['pass-bole
   const orderedRoad=fallback&&pass&&process.env.WM_GROWTH_CAP==='16'?await stageRoadOrder(p):null;
   await p.route('**/alpine-sward.mjs',r=>r.fulfill({status:404,body:'not found'})); // pinned historical tree scene
   await p.route('**/massif-stone.mjs',r=>r.abort()); // isolate v58 tree contract against its real v57 predecessor
+  // The v57 pair measures only the old-growth bole contract. v62's optional
+  // soil, calibrated transport, near-pine crown and apron tree redistribution
+  // deliberately alter unrelated pixels, triangles or spatial draw buckets.
+  // Use their actual module-unavailable paths, leaving the original moving
+  // sky, ground, tree and old-growth assets available. integrated-v62 tests
+  // these new features together through healthy and genuine 404 routes.
+  for(const module of ['pedon-floor','sky-transport','specimen-pine','forest-edge-ecology'])
+   await p.route('**/'+module+'.mjs',r=>r.fulfill({status:404,body:'not found'}));
   if(kind==='fallback')await p.route(fallback==='photo'?'**/media/old-growth/fir-bark.webp':'**/old-growth.mjs',r=>r.fulfill({status:404,body:'not found'}));
   p.on('pageerror',e=>{errors.push(e.message);console.log('page',e.message);});p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid|too many/i.test(m.text())){errors.push(m.text().slice(0,1600));console.log('console',errors.at(-1));}});
   p.on('request',r=>{if(/old-growth|woodland-shadow-worker/.test(r.url()))requests.push(r.url().split('/').at(-1));});

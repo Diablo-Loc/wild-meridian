@@ -263,6 +263,8 @@ try{
   const [,k,...parts]=new URL(q.url,'http://localhost').pathname.split('/');assert.ok(['base','new','fallback','feature-fallback','feature-context'].includes(k));
   const name=parts.join('/')||'index.html',dir=k==='base'?resolve(temp,'dist'):root,path=resolve(dir,name);assert.ok(path.startsWith(dir+sep));
   if(name==='vehicle-hero.mjs'){r.statusCode=404;r.end();return;} // isolate later car upgrade
+  // The pinned mountain comparison predates Pedon; test its real module fallback.
+  if(name==='pedon-floor.mjs'){r.statusCode=404;r.end();return;}
   // Historical v50 → v51 native image and program equality contract.
   // The unrelated later spur uses its genuine optional-module fallback here;
   // its enabled integration is exercised independently in massif-stone-qa.

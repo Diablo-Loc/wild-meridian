@@ -1,3 +1,4 @@
+import {isolateHistoricalGround} from './historical-ground-fixture.mjs';
 import {createServer}from'node:http';import{createRequire}from'node:module';import{resolve,extname,sep}from'node:path';import{readFile,writeFile,mkdir}from'node:fs/promises';import assert from'node:assert/strict';import{execFileSync}from'node:child_process';import{mkdtemp,rm}from'node:fs/promises';import{tmpdir}from'node:os';
 // The real browser still has its native 32-unit implementation. Force only
 // the reported capability to WebGL2's guaranteed 16; measure actual linked
@@ -95,6 +96,9 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await pw.fire
 const poses=[[15,.032],[265,.032],[80,.032],[104,.032],[249,-.72],[293,-.23],[311,-.24]];
 const results={};const run=async(kind,force,poses,route='?graphics=balanced')=>{
  activeRoot=kind;const p=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1.25}),errors=[],expected=kind.startsWith('bad-');p.on('pageerror',e=>{errors.push(e.message);console.log(kind,'PAGE ERROR',e.message);});p.on('console',m=>{if(m.type()==='error'&&/shader error|validate_status|context lost|gl_invalid|too many/i.test(m.text())){errors.push(m.text());console.log(kind,'CONSOLE ERROR',m.text().slice(0,1000));}});
+ // Only the strict v54 full-shader identity pair; keep current cap16,
+ // real driver recovery and all integrated checks on actual new materials.
+ if(kind==='full')await isolateHistoricalGround(p);
  if(force)await p.addInitScript(()=>{const proto=WebGL2RenderingContext.prototype,k=proto.getParameter;proto.getParameter=function(val){const n=k.call(this,val);if(val===this.MAX_TEXTURE_IMAGE_UNITS){window.__nativeTextureLimit=n;return 16;}if(val===this.MAX_COMBINED_TEXTURE_IMAGE_UNITS)return 32;return n;}});
  const fixed=route.includes('view='),high=route.includes('high');
  await p.goto('http://127.0.0.1:'+server.address().port+'/'+route,{waitUntil:'domcontentloaded',timeout:150000});if(!fixed)await p.getByRole('button',{name:'Bắt đầu khám phá'}).click({timeout:150000});

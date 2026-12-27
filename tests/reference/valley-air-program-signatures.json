@@ -1,0 +1,56 @@
+{
+  "provenance": {
+    "legacy": "f996cb395cf66129f14bed643283dcc9e1c41c28",
+    "matched": "b5589227e184ebe481d7c73ffdd2488db93b78ee",
+    "legacySourceSHA256": "ae165d627bdb7957338828cd75bad13a02e1a744192758386444d8b8d8dc89ef",
+    "matchedSourceSHA256": "0d048d5609bcc9d1f4386bd8db97f2f461b0dfba2281120d4646cc7619a89b79"
+  },
+  "legacy": {
+    "standard": {
+      "vertex": "2fc7c50d3005780a8ca97d426a4fd15af4ca8af3093f35fa3fd65f37440578a6",
+      "fragment": "32eb9ce30672368e5c73a43d5c6a028c57eeb67b09ec0b8ec09d475b7c2b8815",
+      "key": "standard:prior-material:valley-air-v1",
+      "uniforms": [
+        "wmAirSun",
+        "wmMorningAir",
+        "wmPrior"
+      ]
+    },
+    "lambert": {
+      "vertex": "d39558187c5419dafb09cea88cbf062776fd0d87b5fde47ef87bdb3013132450",
+      "fragment": "4dfb8a207c3631ec76c1ff5a20378346ec83f0c272896b1bde661369be70a711",
+      "key": "lambert:prior-material:valley-air-v1",
+      "uniforms": [
+        "wmAirSun",
+        "wmMorningAir",
+        "wmPrior"
+      ]
+    }
+  },
+  "matched": {
+    "standard": {
+      "vertex": "2fc7c50d3005780a8ca97d426a4fd15af4ca8af3093f35fa3fd65f37440578a6",
+      "fragment": "31ac2f707cb4d13c0a54e134a871886aeb11c8c0a170ba68550fc0beb646b7fb",
+      "key": "standard:prior-material:valley-air-matched-v2",
+      "uniforms": [
+        "wmAirBack",
+        "wmAirFront",
+        "wmAirSun",
+        "wmMorningAir",
+        "wmPrior"
+      ]
+    },
+    "lambert": {
+      "vertex": "d39558187c5419dafb09cea88cbf062776fd0d87b5fde47ef87bdb3013132450",
+      "fragment": "e3dbd74c955c29394037da9c6b2636c211abf365242fa13dd85c958f03d86755",
+      "key": "lambert:prior-material:valley-air-matched-v2",
+      "uniforms": [
+        "wmAirBack",
+        "wmAirFront",
+        "wmAirSun",
+        "wmMorningAir",
+        "wmPrior"
+      ]
+    }
+  }
+}

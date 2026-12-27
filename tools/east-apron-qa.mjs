@@ -1,4 +1,7 @@
-// Test-only native comparisons of exact released v55 terrain and new east planting.
+// Test-only native comparisons of exact released v55 terrain and current east planting.
+// Keep newer independent visual layers in genuine module-failure fallback
+// only within this historical comparison; the full v62 and isolated R3
+// gates in the workflow use the full current runtime.
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {resolve,extname,sep} from 'node:path';
@@ -15,7 +18,7 @@ execFileSync('tar',['-xf','-','-C',temp],{input:execFileSync('git',['archive',pi
 await mkdir(out,{recursive:true});
 const hook=`
 ${textureProfileProbe}
-window.__wmState=()=>({...game.dataset,diag:stats?.terrainDiagnostics?.(),status:stats?.terrainStatus?.(),active:stats?.passGroundActive,tri:stats?.passGroundTriangles,foot:walkerGround(p.x,p.z),camera:cam?.position.toArray(),x:p.x,z:p.z,nativeCap:window.__nativeTextureLimit,trees:stats?.eastApronTrees,herbs:stats?.eastApronHerbs,treeState:stats?.eastApronTreeState,plantState:stats?.eastApronPlantState,apronTris:stats?.eastApronTriangles,districts:stats?.roadsideDistricts,shadow:qualityControl?.state.shadow,terrainShadow:window.__wmGround()?.receiveShadow,till:stats?.tillRegion,shadowReceiver:window.__wmGround()?.material?.customProgramCacheKey?.().includes('local-real-shadow-weight-v1')});
+window.__wmState=()=>({...game.dataset,diag:stats?.terrainDiagnostics?.(),status:stats?.terrainStatus?.(),active:stats?.passGroundActive,tri:stats?.passGroundTriangles,foot:walkerGround(p.x,p.z),camera:cam?.position.toArray(),x:p.x,z:p.z,nativeCap:window.__nativeTextureLimit,trees:stats?.eastApronTrees,herbs:stats?.eastApronHerbs,treeState:stats?.eastApronTreeState,plantState:stats?.eastApronPlantState,apronTris:stats?.eastApronTriangles,districts:stats?.roadsideDistricts,shadow:qualityControl?.state.shadow,terrainShadow:window.__wmGround()?.receiveShadow,till:stats?.tillRegion,measuredSky:!!scene?.userData.measuredSkyAir,shadowReceiver:window.__wmGround()?.material?.customProgramCacheKey?.().includes('local-real-shadow-weight-v1')});
 window.__wmFreeze=()=>{window.__wmPaused=true;};
 window.__wmPose=(yaw,h=6.35,pitch0=.032)=>{p.yaw=freeYaw=yaw*Math.PI/180;pitch=pitch0;hour=h;cameraInit=true;cam.lookAt(new T.Vector3(cam.position.x+Math.sin(freeYaw)*Math.cos(pitch)*100,cam.position.y+Math.sin(pitch)*100,cam.position.z-Math.cos(freeYaw)*Math.cos(pitch)*100));let fog=basinMist(mist,cam.position.y,smooth(-.15,.14,Math.sin((hour-6)*Math.PI/12)));atmo(14,hour,cam,fog);cam.updateMatrixWorld();};
 window.__wmGround=()=>scene.children.find(o=>o.isMesh&&o.geometry?.attributes?.headwallPhotoCover&&o.geometry.attributes.position.count>30000);
@@ -27,7 +30,8 @@ window.__eaFrame=(shot=true)=>{
   const p=render.properties.get(m).currentProgram?.program;if(!p)return null;
   const linked=gl.getProgramParameter(p,gl.LINK_STATUS),types=[0x8b5e,0x8b60,0x8b5f,0x8b62,0x8dc1,0x8dc4,0x8dc5,0x8dca,0x8dcb,0x8dd2,0x8dd3,0x8dd4,0x8dd7],uniforms=[];
   if(linked)for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(p,i);if(types.includes(u.type))uniforms.push([u.name,u.size]);}
-  return {name:m.name,linked,samplers:uniforms.reduce((n,u)=>n+u[1],0),field:uniforms.some(u=>u[0]==='wmEastApron'),uniforms};
+  const pedon=linked&&gl.getAttachedShaders(p).some(sh=>gl.getShaderParameter(sh,gl.SHADER_TYPE)===gl.FRAGMENT_SHADER&&gl.getShaderSource(sh).includes('wm_pedon_physical_v1'));
+  return {name:m.name,linked,samplers:uniforms.reduce((n,u)=>n+u[1],0),field:uniforms.some(u=>u[0]==='wmEastApron'),pedon,uniforms};
  });
  let png=null,rgba=null;if(shot){gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,buf);let st='';for(let i=0;i<buf.length;i+=16384)st+=String.fromCharCode(...buf.subarray(i,i+16384));rgba=btoa(st);png=canvas.toDataURL('image/png');}
  return {ms,draws,tris,programs,rgba,png,size:[canvas.width,canvas.height],camera:cam.position.toArray(),quat:cam.quaternion.toArray(),hour,state:window.__wmState()};
@@ -103,7 +107,12 @@ window.__wmShot=({drop=false,legacyRoad=false}={})=>{
 };`;
 const server=createServer(async(q,r)=>{try{
  const request=new URL(q.url,'http://localhost'),[,kind,...parts]=request.pathname.split('/'),name=parts.join('/')||'index.html',dir=kind==='base'?base:root,f=resolve(dir,name);assert.ok(f.startsWith(dir+sep));
- if(name==='alpine-sward.mjs'||name==='massif-stone.mjs'||name==='old-growth.mjs'||name==='vehicle-hero.mjs'||kind==='module-fallback'&&name==='east-pass-apron.mjs'||kind==='scan-fallback'&&name==='media/humus/moss-albedo.webp'||kind==='art-fallback'&&(name==='media/woodland-botany/clumps.webp'||name==='media/descent-canopy/bough-volume.webp'&&!request.search)){r.statusCode=404;r.end();return;}
+ // This gate compared v55 against east-only changes before v62. Pedon
+ // intentionally alters the west underfoot, calibrated sky alters both
+ // hemispheres, and specimen-pine is already unable to commit when the
+ // historical old-growth module is absent. Use each real fallback here,
+ // never replace the current east planner or the rest of the current world.
+ if(name==='alpine-sward.mjs'||name==='massif-stone.mjs'||name==='old-growth.mjs'||name==='vehicle-hero.mjs'||name==='pedon-floor.mjs'||name==='sky-transport.mjs'||name==='specimen-pine.mjs'||kind==='module-fallback'&&name==='east-pass-apron.mjs'||kind==='scan-fallback'&&name==='media/humus/moss-albedo.webp'||kind==='art-fallback'&&(name==='media/woodland-botany/clumps.webp'||name==='media/descent-canopy/bough-volume.webp'&&!request.search)){r.statusCode=404;r.end();return;}
  let data=await readFile(f);if(name==='game.mjs')data=String(data).replace('canvas,antialias:true,alpha:false','canvas,preserveDrawingBuffer:true,antialias:true,alpha:false').replace('function frame(ts){requestAnimationFrame(frame);','function frame(ts){if(window.__wmPaused){window.__wmStopped=true;return;}requestAnimationFrame(frame);')+hook;
  r.setHeader('Content-Type',({'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'})[extname(f)]??'application/octet-stream');r.setHeader('Cache-Control','no-store');r.end(data);
 }catch(e){r.statusCode=404;r.end();}});
@@ -137,7 +146,10 @@ async function capture(p,kind,cap,quality,views=poses){
   await writeFile(resolve(out,key+'.png'),Buffer.from(png.split(',')[1],'base64'));await writeFile(resolve(out,key+'.json'),JSON.stringify(f,null,2));
   records[key]={...f,rgba};
   assert.ok(f.programs.every(m=>m?.linked&&m.samplers<=cap),'actual native linked program within fragment limit');
-  if(kind==='candidate')assert.ok(f.programs[0].field&&f.state.trees>=45&&f.state.herbs>=900&&f.state.apronTris<39000);
+  assert.equal(f.state.measuredSky,false,'historical test uses v61 lighting fallback');
+  assert.ok(f.programs.every(m=>!m.pedon),'historical test uses v61 soil fallback');
+  if(kind==='candidate'){assert.ok(f.programs[0].field&&f.state.trees>=45&&f.state.herbs>=900&&f.state.apronTris<39000);
+   assert.equal(f.state.trees,69);assert.equal(f.state.herbs,1230);}
   if(kind==='scan-fallback')assert.ok(f.programs[0].field&&f.state.diag.scan==='fallback'&&f.state.treeState==='ready'&&f.state.plantState==='ready');
   if(kind==='art-fallback')assert.ok(f.programs[0].field&&f.state.treeState==='fallback'&&f.state.plantState==='fallback'&&f.state.trees>=45&&f.state.herbs>=900);
   if(quality==='high')assert.ok(f.state.shadow&&f.state.terrainShadow&&f.programs[0].uniforms.some(u=>/shadowmap/i.test(u[0])),'real High receiver is linked and samples the local shadow map');
